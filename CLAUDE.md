@@ -11,7 +11,7 @@ e diga o que mudou e como testar no celular.
 - Rotas por hash simples: `#agenda`, `#tarefas`… (nunca `#/rota?param`, porque o claude.ai só repassa `#nome`).
 - Três formas de rodar o **mesmo código**:
   1. **Navegador / GitHub Pages**: dados no LocalStorage.
-  2. **Link do claude.ai** (artifact `ae6f85e3-cb62-466a-a3c1-f707cc0d62dd`): `js/cloud.js` salva na conta (capability `db`),
+  2. **Link do claude.ai** (artifact `c2d9c2f5-b081-4b2d-92c5-21a2f8fcf587`, https://claude.ai/artifact/R4YADrS9NuVmyAunYDzqxA; o antigo `ae6f85e3…` ficou na conta anterior): `js/cloud.js` salva na conta (capability `db`),
      downloads via `downloads`. Impressão e `<a download>` são bloqueados nesse modo.
   3. **App Android** (`android-app/`, Capacitor): `js/native.js` (Filesystem/Share/App + plugin próprio `PrinterPlugin.java`).
 - `python3 build.py` gera `dist/gestao-rotina.html` (arquivo único). É ele que vai para o APK e para o artifact.
