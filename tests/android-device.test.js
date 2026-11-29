@@ -55,7 +55,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
     if (ataCalls === 1) return r.fulfill({ status: 503, json: { error: { message: 'high demand' } } });   // 1º modelo sobrecarregado → tenta o próximo
     return ok(JSON.stringify({ tratados: [1, 2], combinados: ['Carlos monta a escala', 'Comprar luvas até quarta'], ata: 'ATA DE REUNIÃO — Equipe Teste Data: 09/11/2026 Assunto: Escala e EPI 1. Escala do sábado • Carlos fica no dia 14. 2. Uso de EPI • Comprar luvas até quarta.' }));
   });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); await p.clock.install({ time: new Date('2026-11-11T10:02:00-03:00') });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !m.text().includes('status of 503')) errs.push(m.text()); });   // 503 simulado da IA
   const URL = 'http://localhost:8765/android-app/www/index.html';
   const W = (ms = 250) => p.waitForTimeout(ms);

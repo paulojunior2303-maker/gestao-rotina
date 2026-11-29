@@ -22,7 +22,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
       window.claude = { use: (n) => new Promise(r => setTimeout(() => r({ db, user, downloads }[n] || null), 300)) };
       window.print = () => { throw new Error('print bloqueado'); };
     });
-    const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.errs = errs; return p;
+    const p = await ctx.newPage(); await p.clock.install({ time: new Date('2026-11-11T10:02:00-03:00') }); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.errs = errs; return p;
   };
   const p = await mk();
   await p.goto('http://localhost:8765/dist/gestao-rotina.html'); await p.waitForTimeout(1200);

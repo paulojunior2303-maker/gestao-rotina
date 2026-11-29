@@ -15,7 +15,7 @@ const phone = { viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, 
       Filesystem: { writeFile: async () => ({ uri: 'file:///x' }), readFile: async () => { throw new Error('nf'); } },
       Share: { share: async (o) => { await window.__share(o); return {}; } }, Printer: { print: async () => {} } } };
   });
-  const a = await ctxA.newPage(); const errs = []; a.on('pageerror', e => errs.push('APK: ' + e.message));
+  const a = await ctxA.newPage(); await a.clock.install({ time: new Date('2026-11-11T10:02:00-03:00') }); const errs = []; a.on('pageerror', e => errs.push('APK: ' + e.message));
   await a.goto('http://localhost:8765/android-app/www/index.html'); await a.waitForTimeout(700);
   // dados "reais" volumosos: demo + 120 dias de agenda + 300 lançamentos
   await a.evaluate(() => {
@@ -42,7 +42,7 @@ const phone = { viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, 
   // ---------- Web (GitHub Pages / navegador) ----------
   console.log('[Web → Receber dados]');
   const ctxW = await b.newContext({ viewport: { width: 1366, height: 900 }, locale: 'pt-BR' });
-  const w = await ctxW.newPage(); w.on('pageerror', e => errs.push('WEB: ' + e.message));
+  const w = await ctxW.newPage(); await w.clock.install({ time: new Date('2026-11-11T10:02:00-03:00') }); w.on('pageerror', e => errs.push('WEB: ' + e.message));
   await w.goto('http://localhost:8765/index.html'); await w.waitForTimeout(700);
   await w.evaluate(() => location.hash = '#config'); await w.waitForTimeout(300);
   await w.locator('[data-act=xferIn]').click(); await w.waitForTimeout(300);
@@ -88,7 +88,7 @@ const phone = { viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, 
       doc: (id) => ({ set: (d) => window.__dbSet(col + '/' + id, JSON.parse(JSON.stringify(d))), delete: () => window.__dbDel(col + '/' + id) }) }) };
     window.claude = { use: (n) => new Promise(r => setTimeout(() => r({ db, user: { id: async () => 'u1' }, downloads: null }[n] || null), 200)) };
   });
-  const c = await ctxC.newPage(); c.on('pageerror', e => errs.push('CLAUDE: ' + e.message));
+  const c = await ctxC.newPage(); await c.clock.install({ time: new Date('2026-11-11T10:02:00-03:00') }); c.on('pageerror', e => errs.push('CLAUDE: ' + e.message));
   await c.goto('http://localhost:8765/dist/gestao-rotina.html'); await c.waitForTimeout(1200);
   await c.evaluate(() => location.hash = '#config'); await c.waitForTimeout(300);
   await c.locator('[data-act=xferIn]').tap(); await c.waitForTimeout(300);

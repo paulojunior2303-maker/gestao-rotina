@@ -5,7 +5,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1366, height: 900 }, acceptDownloads: true });
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); await p.clock.install({ time: new Date('2026-11-11T10:02:00-03:00') });
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
