@@ -243,12 +243,25 @@ const Updater = {
     if (!Native.available()) return;
     try {
       const cur = (await Native.P().App.getInfo()).version;
-      const r = await fetch(`https://api.github.com/repos/${this.REPO}/releases/latest`, { cache: 'no-store' });
-      if (!r.ok) return;
-      const rel = await r.json();
-      const v = String(rel.tag_name || '').replace(/^v/, '');
+      let v, url;
+      if (CANAL_ESSENCIAL) {
+        /* FlowFire Essencial: as versões dele são pré-lançamentos "essencial-v1.0.N" (nunca a "mais recente" do repositório,
+           que é a que o FlowFire procura); o arquivo é FlowFireEssencial.apk */
+        const r = await fetch(`https://api.github.com/repos/${this.REPO}/releases?per_page=30`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const rel = (await r.json()).find(x => !x.draft && /^essencial-v\d/.test(x.tag_name || ''));
+        if (!rel) return;
+        v = rel.tag_name.replace(/^essencial-v/, '');
+        url = `https://github.com/${this.REPO}/releases/download/${rel.tag_name}/FlowFireEssencial.apk`;
+      } else {
+        const r = await fetch(`https://api.github.com/repos/${this.REPO}/releases/latest`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const rel = await r.json();
+        v = String(rel.tag_name || '').replace(/^v/, '');
+        url = `https://github.com/${this.REPO}/releases/download/v${v}/GestaoRotina.apk`;
+      }
       if (!v || !this.newer(v, cur) || localStorage.getItem('gr-update-later') === v) return;
-      this.info = { v, url: `https://github.com/${this.REPO}/releases/download/v${v}/GestaoRotina.apk` };
+      this.info = { v, url };
       if (App.route === 'dashboard' && !document.querySelector('.modal-wrap')) App.render();
     } catch (e) { /* sem internet: tenta na próxima abertura */ }
   },

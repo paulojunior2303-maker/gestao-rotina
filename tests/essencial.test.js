@@ -106,6 +106,22 @@ const OFICIAL = 'http://localhost:8765/dist/gestao-rotina.html', ESS = 'http://l
   const iconeEss = await p.evaluate(() => document.querySelector('link[rel=icon]').href);
   check(atobSafe(iconeEss).includes('#f4eeff') && (await p.evaluate(() => document.querySelector('link[rel=apple-touch-icon]').href)).endsWith('/essencial/icon-180.png'), '[6] ícone do Essencial no site e no iPhone');
 
+  // [7] Aviso de versão nova: o Essencial só olha os pré-lançamentos "essencial-v…" (o oficial continua com a "latest")
+  await p.route('https://api.github.com/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(
+    r.request().url().includes('/releases/latest') ? { tag_name: 'v1.1.300' }
+      : [{ tag_name: 'v1.1.300', draft: false, prerelease: false }, { tag_name: 'essencial-v1.0.7', draft: false, prerelease: true }, { tag_name: 'essencial-v1.0.3', draft: false, prerelease: true }]) }));
+  const upd = async cur => p.evaluate(async c => {
+    const nat = Native.available, pp = Native.P; Native.available = () => true; Native.P = () => ({ App: { getInfo: async () => ({ version: c }) } });
+    Updater.info = null; await Updater.check(); Native.available = nat; Native.P = pp; return Updater.info;
+  }, cur);
+  const u1 = await upd('1.0.5');
+  check(u1 && u1.v === '1.0.7' && u1.url.endsWith('/releases/download/essencial-v1.0.7/FlowFireEssencial.apk'), '[7] Essencial oferece a versão essencial-v1.0.7 (não a do FlowFire): ' + JSON.stringify(u1));
+  check(!(await upd('1.0.7')), '[7] sem aviso quando já está na última do Essencial');
+  await p.goto(OFICIAL); await W(500);
+  const u2 = await upd('1.1.299');
+  check(u2 && u2.v === '1.1.300' && u2.url.endsWith('/download/v1.1.300/GestaoRotina.apk'), '[7] FlowFire continua oferecendo só a versão dele');
+  await p.unroute('https://api.github.com/**');
+
   // volta ao oficial: dados intactos
   await p.goto(OFICIAL); await W(500);
   check(await p.evaluate(() => S.tasks.some(t => t.title === 'Tarefa REAL') && !S.tasks.some(t => t.title === 'Tarefa ESSENCIAL')), 'oficial continua com os próprios dados');

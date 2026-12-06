@@ -1,0 +1,142 @@
+# FlowFire Essencial: gera o APK próprio (outro pacote, instala ao lado do FlowFire) a cada mudança no ramo essencial.
+# Não roda no main e não mexe no APK oficial (android-apk.yml).
+# A Release sai como PRÉ-LANÇAMENTO "essencial-v1.0.N", nunca como a "mais recente" do repositório:
+# o aviso de atualização do FlowFire lê releases/latest e continua vendo só as versões dele.
+# Usa os mesmos secrets de assinatura do FlowFire (a chave nunca vai para o Git):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+name: APK Android (Essencial)
+
+on:
+  push:
+    branches: [essencial]
+    paths:
+      - 'index.html'
+      - 'css/**'
+      - 'fonts/**'
+      - 'js/**'
+      - 'icon-essencial.svg'
+      - 'build.py'
+      - 'android-app/**'
+      - '.github/workflows/essencial-apk.yml'
+      - 'tests/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: essencial-apk
+  cancel-in-progress: false
+
+jobs:
+  # Antes do APK, todos os testes automáticos (tests/run.sh). Se algum falhar, o APK não é gerado.
+  testes:
+    if: github.ref == 'refs/heads/essencial'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Navegador dos testes (Playwright + Chromium)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Rodar os testes
+        run: |
+          bash tests/run.sh | tee resultado-testes.txt
+          ! grep -q '^FALHOU' resultado-testes.txt
+      - name: Imagens dos testes (para ver o que falhou)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: testes-falharam-essencial
+          path: tests/output/
+
+  apk:
+    needs: testes
+    runs-on: ubuntu-24.04
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Versão
+        run: |
+          NAME="1.0.${VERSION_CODE}"
+          echo "APP_VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
+          echo "Versão $NAME (code ${VERSION_CODE})"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" > /dev/null
+
+      - name: Gerar o app web do Essencial (arquivo único)
+        run: |
+          python3 build.py --essencial
+          mkdir -p android-app/www
+          cp dist/gestao-rotina-essencial.html android-app/www/index.html
+
+      - name: Preparar o projeto Android como FlowFire Essencial
+        run: bash android-app/essencial/aplicar.sh
+
+      - name: Capacitor
+        working-directory: android-app
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Chave de assinatura
+        working-directory: android-app
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::error::Secret ANDROID_KEYSTORE_BASE64 não configurado"; exit 1; fi
+          mkdir -p keystore
+          echo "$KS_B64" | base64 -d > keystore/gestao-rotina.jks
+          printf 'storeFile=gestao-rotina.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KS_PASS" "$KEY_ALIAS" "$KEY_PASS" > keystore/keystore.properties
+
+      - name: Compilar APK
+        working-directory: android-app/android
+        run: ./gradlew assembleRelease --no-daemon -PappVersionCode=$APP_VERSION_CODE -PappVersionName=$APP_VERSION_NAME
+
+      - name: Conferir assinatura e pacote
+        run: |
+          APK=android-app/android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep "SHA-256"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | grep -q "package: name='app.gestaorotina.essencial'"
+          mv "$APK" "FlowFireEssencial-$APP_VERSION_NAME.apk"
+          cp "FlowFireEssencial-$APP_VERSION_NAME.apk" FlowFireEssencial.apk
+          rm -rf android-app/keystore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FlowFireEssencial-${{ env.APP_VERSION_NAME }}
+          path: FlowFireEssencial-${{ env.APP_VERSION_NAME }}.apk
+
+      # Pré-lançamento e nunca "latest": o FlowFire oficial não enxerga esta versão
+      - name: Publicar Release (pré-lançamento)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "essencial-v$APP_VERSION_NAME" "FlowFireEssencial-$APP_VERSION_NAME.apk" FlowFireEssencial.apk \
+            --target "$GITHUB_SHA" \
+            --title "FlowFire Essencial $APP_VERSION_NAME" \
+            --notes "APK do FlowFire Essencial (app separado, instala ao lado do FlowFire), gerado a partir de ${GITHUB_SHA::7}. Instale por cima da versão anterior do Essencial: os dados são mantidos." \
+            --prerelease --latest=false
