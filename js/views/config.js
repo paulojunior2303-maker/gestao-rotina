@@ -15,12 +15,13 @@ Views.config = {
     const lsSize = (() => { try { return Math.round((localStorage.getItem(STORAGE_KEY) || '').length / 1024); } catch (e) { return 0; } })();
 
     return `
-    <nav class="cfg-nav">${[['voce', 'Você'], ['aparencia', 'Aparência'], ...(Fire.supported() ? [['conta', 'Conta']] : []), ['drive', 'Google Drive'], ['lembretes', 'Lembretes'], ['ia', 'IA'], ['jornada', 'Jornada'], ['rotina', 'Rotina padrão'], ['categorias', 'Categorias'], ['prioridades', 'Prioridades e status'], ['tecnicos', 'Equipe'], ['dados', 'Dados']].map(([id, l]) => `<a href="#config" data-act="cfgJump" data-id="${id}">${l}</a>`).join('')}</nav>
+    <nav class="cfg-nav">${(CANAL_ESSENCIAL ? [['voce', 'Você'], ['aparencia', 'Aparência'], ['lembretes', 'Lembretes'], ['ia', 'IA'], ['jornada', 'Horário de trabalho'], ['dados', 'Dados']]
+      : [['voce', 'Você'], ['aparencia', 'Aparência'], ...(Fire.supported() ? [['conta', 'Conta']] : []), ['drive', 'Google Drive'], ['lembretes', 'Lembretes'], ['ia', 'IA'], ['jornada', 'Jornada'], ['rotina', 'Rotina padrão'], ['categorias', 'Categorias'], ['prioridades', 'Prioridades e status'], ['tecnicos', 'Equipe'], ['dados', 'Dados']]).map(([id, l]) => `<a href="#config" data-act="cfgJump" data-id="${id}">${l}</a>`).join('')}</nav>
 
     ${sec('voce', 'Você', 'Seu nome aparece na saudação e é usado pela IA: quem fala nas gravações e no relatório do dia é você, e o que você disser que vai fazer entra na sua agenda.', `
       <label class="field cfg-usuario"><span class="lbl">Seu nome</span><input type="text" value="${U.esc(st.usuario || '')}" placeholder="Ex.: Paulo Júnior" data-change="cfgUsuario" maxlength="40" autocomplete="name"></label>`)}
 
-    ${sec('aparencia', 'Aparência', 'Escolha o visual do app e quais telas aparecem no menu.', `
+    ${sec('aparencia', 'Aparência', CANAL_ESSENCIAL ? 'Escolha o visual do app.' : 'Escolha o visual do app e quais telas aparecem no menu.', `
       <div class="theme-pick" role="radiogroup" aria-label="Tema">${[
         ['escuro', 'Escuro', 'Grafite e roxo'],
         ['claro', 'Claro', 'Fundo claro'],
@@ -28,11 +29,11 @@ Views.config = {
         ['sol', 'Sol forte', 'Contraste alto, para a rua'],
       ].map(([v, l, d]) => `<button class="theme-opt ${(st.theme || 'escuro') === v ? 'on' : ''}" role="radio" aria-checked="${(st.theme || 'escuro') === v}" data-act="themeSet" data-v="${v}">
           <span class="theme-prev tp-${v}"><i></i><i></i><i></i></span><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>
-      <label class="field cfg-empresa"><span class="lbl">Nome da empresa ou equipe <small class="muted">(opcional, aparece no menu)</small></span><input type="text" value="${U.esc(st.empresa || '')}" placeholder="Ex.: Equipe de manutenção" data-change="cfgEmpresa" maxlength="40"></label>`)}
+      ${CANAL_ESSENCIAL ? '' : `<label class="field cfg-empresa"><span class="lbl">Nome da empresa ou equipe <small class="muted">(opcional, aparece no menu)</small></span><input type="text" value="${U.esc(st.empresa || '')}" placeholder="Ex.: Equipe de manutenção" data-change="cfgEmpresa" maxlength="40"></label>`}`)}
 
-    ${Fire.section(sec)}
+    ${CANAL_ESSENCIAL ? '' : Fire.section(sec)}
 
-    ${Drive.section(sec)}
+    ${CANAL_ESSENCIAL ? '' : Drive.section(sec)}
 
     ${Reminders.section(sec)}
 
@@ -53,23 +54,23 @@ Views.config = {
         <li>Abra <strong>aistudio.google.com</strong> e entre com sua conta Google.</li>
         <li>Toque em <strong>Get API key</strong> e depois em <strong>Create API key</strong>.</li>
         <li>Copie a chave e cole no campo acima.</li></ol></details>
-      <p class="muted small mt">A chave fica guardada neste aparelho e na sua conta (FlowFire/Drive), mas <strong>não vai</strong> no arquivo de backup nem no código de transferência. O app só manda algo para a IA quando você grava, envia um áudio ou toca em “Preencher com IA”. No plano gratuito, o Google pode usar o conteúdo para treinar os modelos; para evitar, ative o faturamento no AI Studio.</p>`)}
+      <p class="muted small mt">A chave fica guardada neste aparelho${CANAL_ESSENCIAL ? '' : ' e na sua conta (FlowFire/Drive)'}, mas <strong>não vai</strong> no arquivo de backup nem no código de transferência. O app só manda algo para a IA quando você grava, envia um áudio ou toca em “Preencher com IA”. No plano gratuito, o Google pode usar o conteúdo para treinar os modelos; para evitar, ative o faturamento no AI Studio.</p>`)}
 
-    ${sec('jornada', 'Jornada de trabalho', 'Horários usados para alertas de “fora do expediente” e para encaixar imprevistos.', `
+    ${sec('jornada', CANAL_ESSENCIAL ? 'Horário de trabalho' : 'Jornada de trabalho', CANAL_ESSENCIAL ? 'Usado para sugerir horários livres às tarefas e para lembrar do relatório no fim do dia.' : 'Horários usados para alertas de “fora do expediente” e para encaixar imprevistos.', `
       <form class="form-grid cfg-form" data-submit="cfgJornada">
         <div class="field"><label>Entrada</label><input type="time" name="workStart" value="${st.workStart}" required></div>
         <div class="field"><label>Saída</label><input type="time" name="workEnd" value="${st.workEnd}" required></div>
-        <div class="field full"><label for="cfg-break">Intervalo de almoço</label><select id="cfg-break" name="breakMode" data-change="cfgBreakMode">${UI.opts([['flexivel', 'Flexível: marco na hora, pela Agenda'], ['fixo', 'Horário fixo todos os dias'], ['nenhum', 'Sem intervalo']], st.breakMode || 'fixo')}</select>
+        ${CANAL_ESSENCIAL ? '' : `<div class="field full"><label for="cfg-break">Intervalo de almoço</label><select id="cfg-break" name="breakMode" data-change="cfgBreakMode">${UI.opts([['flexivel', 'Flexível: marco na hora, pela Agenda'], ['fixo', 'Horário fixo todos os dias'], ['nenhum', 'Sem intervalo']], st.breakMode || 'fixo')}</select>
           <small class="hint">${(st.breakMode || 'fixo') === 'flexivel' ? 'Na Agenda, toque em <strong>Intervalo agora</strong> (no topo do dia) quando for almoçar: as atividades seguintes são empurradas.' : (st.breakMode || 'fixo') === 'fixo' ? 'O intervalo entra na agenda de todos os dias úteis, no horário abaixo.' : 'Nenhum intervalo é colocado na agenda.'}</small></div>
         ${(st.breakMode || 'fixo') === 'fixo' ? `<div class="field"><label>Início do intervalo</label><input type="time" name="breakStart" value="${st.breakStart}"></div>
-        <div class="field"><label>Fim do intervalo</label><input type="time" name="breakEnd" value="${st.breakEnd}"></div>` : (st.breakMode || 'fixo') === 'flexivel' ? `<div class="field"><label>Duração do intervalo</label><select name="breakDur">${UI.opts([[30, '30 min'], [45, '45 min'], [60, '1 hora'], [90, '1h30'], [120, '2 horas']], st.breakDur || 60)}</select></div>` : ''}
+        <div class="field"><label>Fim do intervalo</label><input type="time" name="breakEnd" value="${st.breakEnd}"></div>` : (st.breakMode || 'fixo') === 'flexivel' ? `<div class="field"><label>Duração do intervalo</label><select name="breakDur">${UI.opts([[30, '30 min'], [45, '45 min'], [60, '1 hora'], [90, '1h30'], [120, '2 horas']], st.breakDur || 60)}</select></div>` : ''}`}
         <div class="field full"><span class="lbl">Dias de trabalho</span><div class="wd-pick">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" name="workDays" value="${d}" ${st.workDays.includes(d) ? 'checked' : ''}><span>${U.WD_SHORT[d]}</span></label>`).join('')}</div></div>
-        <div class="field"><label>Alertar prazos com antecedência de (dias)</label><input type="number" name="alertDays" min="0" max="30" value="${st.alertDays}"></div>
-        ${(st.breakMode || 'fixo') === 'fixo' ? '<div class="field full"><label class="check"><input type="checkbox" name="syncBreak" checked> <span>Atualizar também o horário do bloco “Intervalo” na rotina padrão</span></label></div>' : ''}
-        <div class="full"><button class="btn primary">Salvar jornada</button></div>
+        ${CANAL_ESSENCIAL ? '' : `<div class="field"><label>Alertar prazos com antecedência de (dias)</label><input type="number" name="alertDays" min="0" max="30" value="${st.alertDays}"></div>`}
+        ${!CANAL_ESSENCIAL && (st.breakMode || 'fixo') === 'fixo' ? '<div class="field full"><label class="check"><input type="checkbox" name="syncBreak" checked> <span>Atualizar também o horário do bloco “Intervalo” na rotina padrão</span></label></div>' : ''}
+        <div class="full"><button class="btn primary">${CANAL_ESSENCIAL ? 'Salvar horário' : 'Salvar jornada'}</button></div>
       </form>`)}
 
-    ${sec('rotina', 'Rotina padrão (horários das atividades)', 'Modelo usado para montar a agenda de cada dia útil. Alterações valem para os dias que ainda não foram editados.', `
+    ${CANAL_ESSENCIAL ? '' : sec('rotina', 'Rotina padrão (horários das atividades)', 'Modelo usado para montar a agenda de cada dia útil. Alterações valem para os dias que ainda não foram editados.', `
       <div class="table-wrap"><table class="table">
         <thead><tr><th>Horário</th><th>Atividade</th><th>Categoria</th><th>Prioridade</th><th>Frequência</th><th></th></tr></thead>
         <tbody>${routine.length ? '' : `<tr><td colspan="6" class="rt-empty">Sua rotina está em branco. Toque em <strong>Nova atividade recorrente</strong> para cadastrar o que se repete no seu dia (ex.: alinhamento com a equipe às 08:30).</td></tr>`}${routine.map(r => `<tr><td class="nowrap">${r.start}–${r.end}</td><td>${U.esc(r.title)}${r.fixed ? ' <span class="badge">fixo</span>' : ''}</td><td>${H.cat(r.category)}</td><td>${H.prio(r.priority)}</td><td>${freqTxt(r)}</td>
@@ -77,21 +78,22 @@ Views.config = {
       </table></div>
       <div class="row-actions"><button class="btn sm" data-act="rtNew">${U.icon('plus', 15)} Nova atividade recorrente</button>${routine.length ? `<button class="btn sm ghost danger-text" data-act="rtClear">${U.icon('trash', 15)} Limpar rotina</button>` : ''}</div>`)}
 
-    ${sec('categorias', 'Categorias de atividades', 'Usadas na agenda e nas tarefas. A cor identifica a categoria em todo o aplicativo.', `
+    ${CANAL_ESSENCIAL ? '' : sec('categorias', 'Categorias de atividades', 'Usadas na agenda e nas tarefas. A cor identifica a categoria em todo o aplicativo.', `
       <div class="cfg-list">${st.categories.map(c => `<div class="cfg-item"><input type="color" value="${c.color}" data-change="catColor" data-id="${c.id}" aria-label="Cor"><input type="text" value="${U.esc(c.name)}" data-change="catName" data-id="${c.id}" aria-label="Nome"><button class="icon-btn xs" data-act="catDel" data-id="${c.id}" title="Excluir">${U.icon('trash', 14)}</button></div>`).join('')}</div>
       <form class="inline-add" data-submit="catAdd"><input type="color" name="color" value="#0ea5e9"><input name="name" placeholder="Nova categoria…" required><button class="btn sm">${U.icon('plus', 15)} Adicionar</button></form>`)}
 
-    ${sec('prioridades', 'Prioridades e status', 'Você pode renomear e mudar as cores. Os quatro níveis são fixos porque orientam alertas e ordenação.', `
+    ${CANAL_ESSENCIAL ? '' : sec('prioridades', 'Prioridades e status', 'Você pode renomear e mudar as cores. Os quatro níveis são fixos porque orientam alertas e ordenação.', `
       <div class="grid-2 tight">
         <div><h4>Prioridades</h4><div class="cfg-list">${['baixa', 'media', 'alta', 'urgente'].map(k => `<div class="cfg-item"><input type="color" value="${st.priorities[k].color}" data-change="prColor" data-k="${k}"><input type="text" value="${U.esc(st.priorities[k].label)}" data-change="prLabel" data-k="${k}"></div>`).join('')}</div></div>
         <div><h4>Status</h4><div class="cfg-list">${['pendente', 'andamento', 'concluida', 'cancelada'].map(k => `<div class="cfg-item"><input type="color" value="${st.statuses[k].color}" data-change="stColor" data-k="${k}"><input type="text" value="${U.esc(st.statuses[k].label)}" data-change="stLabel" data-k="${k}"></div>`).join('')}</div></div>
       </div>`)}
 
-    ${sec('tecnicos', 'Equipe', 'As pessoas da sua equipe: usadas como responsáveis, nos feedbacks e na produtividade individual.', `
+    ${CANAL_ESSENCIAL ? '' : sec('tecnicos', 'Equipe', 'As pessoas da sua equipe: usadas como responsáveis, nos feedbacks e na produtividade individual.', `
       <div class="cfg-list">${st.technicians.length ? st.technicians.map(t => `<div class="cfg-item"><input type="text" value="${U.esc(t.name)}" data-change="tecName" data-id="${t.id}">${H.demo(t)}<button class="icon-btn xs" data-act="tecDel" data-id="${t.id}">${U.icon('trash', 14)}</button></div>`).join('') : '<p class="muted small">Ninguém cadastrado ainda.</p>'}</div>
       <form class="inline-add" data-submit="tecAdd"><input name="name" placeholder="Nome da pessoa…" required><button class="btn sm">${U.icon('plus', 15)} Adicionar</button></form>`)}
 
-    ${sec('dados', 'Dados e armazenamento', `Os dados ficam salvos ${Guide.whereData()} (~${lsSize} KB)${Drive.connected() ? ' e sincronizados com o seu Google Drive.' : '. Cada versão (app Android, site) guarda os seus próprios dados; conecte o Google Drive (acima) para deixá-los iguais.'}`, `
+    ${sec('dados', 'Dados e armazenamento', `Os dados ficam salvos ${Guide.whereData()} (~${lsSize} KB)${CANAL_ESSENCIAL ? '. O FlowFire Essencial guarda os dados à parte do FlowFire: um não mexe no outro.' : Drive.connected() ? ' e sincronizados com o seu Google Drive.' : '. Cada versão (app Android, site) guarda os seus próprios dados; conecte o Google Drive (acima) para deixá-los iguais.'}`, `
+      ${CANAL_ESSENCIAL ? '<p class="muted small">Para trazer os dados do FlowFire: no FlowFire, toque em <strong>Configurações → Dados → Enviar meus dados</strong>; aqui, toque em <strong>Receber dados</strong> e cole o código. A rotina padrão não vem (o Essencial não usa).</p>' : ''}
       <h4>Levar dados para outra versão ou aparelho</h4>
       <p class="muted small">Gera um <strong>código de texto</strong> com todos os seus dados. Mande para você mesmo (WhatsApp, e-mail, Keep) e cole na outra versão.</p>
       <div class="row-actions wrap">
@@ -103,11 +105,11 @@ Views.config = {
         <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar backup (arquivo)</button>
         <label class="btn">${U.icon('upload', 15)} Importar backup<input type="file" data-change="dataImport" hidden></label>
       </div>
-      <h4>Dados de demonstração</h4>
+      ${CANAL_ESSENCIAL ? '' : `<h4>Dados de demonstração</h4>
       <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
       <div class="row-actions wrap">
         ${Store.hasDemo() ? `<button class="btn warn" data-act="demoRemove">${U.icon('trash', 15)} Remover dados de demonstração</button>` : `<button class="btn" data-act="demoLoad">${U.icon('plus', 15)} Carregar dados de demonstração</button>`}
-      </div>
+      </div>`}
       <h4>Ajuda</h4>
       <div class="row-actions wrap"><a class="btn" href="#guia">${U.icon('info', 15)} Abrir guia de uso</a></div>
       <h4>Zona de risco</h4>
@@ -170,6 +172,7 @@ Object.assign(Actions, {
   cfgJornada(_, form) {
     const fd = new FormData(form);
     const v = { workStart: fd.get('workStart'), workEnd: fd.get('workEnd'), breakMode: fd.get('breakMode') || 'fixo', workDays: fd.getAll('workDays').map(Number), alertDays: Number(fd.get('alertDays') || 0) };
+    if (CANAL_ESSENCIAL) { v.breakMode = 'nenhum'; v.alertDays = S.settings.alertDays; }   // o Essencial não tem intervalo nem esse campo
     if (fd.get('breakStart')) { v.breakStart = fd.get('breakStart'); v.breakEnd = fd.get('breakEnd'); }
     if (fd.get('breakDur')) v.breakDur = Number(fd.get('breakDur'));
     if (U.toMin(v.workEnd) <= U.toMin(v.workStart)) return UI.toast('A saída deve ser depois da entrada.', 'error');
@@ -182,7 +185,7 @@ Object.assign(Actions, {
       if (br) { br.start = v.breakStart; br.end = v.breakEnd; }
       else if (v.breakMode === 'fixo') S.routine.push({ id: U.uid(), start: v.breakStart, end: v.breakEnd, title: 'Intervalo', category: 'intervalo', priority: 'media', notes: '', fixed: true, freq: 'semanal', days: [...v.workDays], monthDay: 1 });
     }
-    commit(); UI.toast('Jornada salva.');
+    commit(); UI.toast(CANAL_ESSENCIAL ? 'Horário salvo.' : 'Jornada salva.');
   },
   rtNew() { Routine.form(null); },
   rtEdit({ id }) { Routine.form(S.routine.find(r => r.id === id)); },

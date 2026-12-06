@@ -83,6 +83,24 @@ const OFICIAL = 'http://localhost:8765/dist/gestao-rotina.html', ESS = 'http://l
   });
   check(await p.evaluate(() => { const t = U.today(); return S.routine.length === 0 && S.settings.breakMode === 'nenhum' && S.days[t].length === 1 && S.days[t][0].id === 'b2' && S.days[U.addDays(t, -1)].length === 1; }), '[4] dados recebidos do oficial ficam sem rotina (imprevisto e histórico mantidos)');
 
+  // [5] Configurações, menu e Guia
+  await go('#config');
+  const secs = await p.locator('section.cfg').evaluateAll(els => els.map(e => e.id.replace('cfg-', '')));
+  check(JSON.stringify(secs) === '["voce","aparencia","lembretes","ia","jornada","dados"]', '[5] Configurações só com Você, Aparência, Lembretes, IA, Horário e Dados: ' + secs.join(','));
+  check(await p.locator('.cfg-empresa').count() === 0 && await p.locator('#cfg-break').count() === 0 && await p.locator('[data-act=demoLoad]').count() === 0, '[5] sem empresa, intervalo e dados de demonstração');
+  check(await p.locator('[data-act=xferIn]').count() === 1 && await p.locator('[data-act=dataExport]').count() === 1, '[5] dá para receber dados do FlowFire e fazer backup');
+  check(!(await p.textContent('#cfg-ia')).includes('FlowFire/Drive'), '[5] IA não fala de conta nem Drive');
+  await p.fill('#cfg-jornada [name=workEnd]', '17:30'); await p.click('#cfg-jornada button.primary'); await W(300);
+  check(await p.evaluate(() => S.settings.workEnd === '17:30' && S.settings.breakMode === 'nenhum'), '[5] salvar o horário mantém sem intervalo');
+  check(await p.evaluate(() => document.documentElement.scrollWidth <= 393), '[5] Configurações cabem em 393 px');
+  await p.screenshot({ path: 'tests/output/essencial-config.png' });
+  const menu = await p.evaluate(() => NAV_GROUPS.flatMap(([, ids]) => ids));
+  check(JSON.stringify(menu) === '["dashboard","gravacoes","tarefas","imprevistos","config","guia"]', '[5] menu: Calendário, Gravações, Tarefas, Imprevistos, Configurações e Guia');
+  check((await p.textContent('.brand')).includes('Essencial'), '[5] nome FlowFire Essencial no menu');
+  await go('#guia');
+  const guia = await p.textContent('#view');
+  check(guia.includes('FlowFire Essencial') && !guia.includes('Reorganizar') && !guia.includes('conta FlowFire'), '[5] Guia do Essencial, sem Reorganizar nem conta');
+
   // volta ao oficial: dados intactos
   await p.goto(OFICIAL); await W(500);
   check(await p.evaluate(() => S.tasks.some(t => t.title === 'Tarefa REAL') && !S.tasks.some(t => t.title === 'Tarefa ESSENCIAL')), 'oficial continua com os próprios dados');

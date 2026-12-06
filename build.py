@@ -30,6 +30,8 @@ if ENXUTO:
     html = html.replace('<script>/* js/utils.js */', "<script>window.APP_CHANNEL = 'enxuto';</script>\n<script>/* js/utils.js */", 1)
 if ESSENCIAL:
     html = html.replace('<title>FlowFire</title>', '<title>FlowFire Essencial</title>')
+    html = html.replace('<meta name="apple-mobile-web-app-title" content="FlowFire">', '<meta name="apple-mobile-web-app-title" content="Essencial">')
+    html = html.replace('<div><strong>FlowFire</strong>', '<div><strong>FlowFire <span class="brand-ess">Essencial</span></strong>', 1)
     html = html.replace('<script>/* js/utils.js */', "<script>window.APP_CHANNEL = 'essencial';</script>\n<script>/* js/utils.js */", 1)
 (root / 'dist').mkdir(exist_ok=True)
 out = 'dist/gestao-rotina-essencial.html' if ESSENCIAL else 'dist/gestao-rotina-enxuto.html' if ENXUTO else 'dist/gestao-rotina-teste.html' if TESTE else 'dist/gestao-rotina.html'

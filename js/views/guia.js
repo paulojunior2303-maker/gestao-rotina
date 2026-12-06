@@ -71,7 +71,38 @@ Views.guia = {
       'Uma tarefa que se repete (todo dia, toda semana, todo mês) cria a próxima quando você conclui.',
     ]))}`;
   },
-  render() { return this.renderEnxuto(); },
+  /* FlowFire Essencial: guia curto, só com o que existe nele */
+  renderEssencial() {
+    const sec = (id, icon, title, html, open) => `<details class="guide-sec card" ${open ? 'open' : ''} id="g-${id}"><summary>${U.icon(icon)}<span>${title}</span>${U.icon('right', 16)}</summary><div class="guide-body">${html}</div></details>`;
+    const li = arr => `<ul>${arr.map(x => `<li>${x}</li>`).join('')}</ul>`;
+    return `<div class="card guide-hero"><div><h2>FlowFire Essencial</h2><p class="muted">Tarefas, calendário, imprevistos e gravações com IA. Só o essencial do seu dia.</p></div></div>
+    ${sec('adicionar', 'plus', 'Anotar uma tarefa, imprevisto ou compromisso', li([
+      'Toque no <strong>+</strong> e escolha <strong>Tarefa</strong>, <strong>Imprevisto</strong> ou <strong>Compromisso</strong>. Escreva do seu jeito: "ligar para o cliente amanhã às 10h" já preenche o dia e o horário.',
+      'Toda tarefa tem dia e horário. O app mostra os <strong>horários livres</strong>; um toque escolhe.',
+    ]), true)}
+    ${sec('calendario', 'calendar', 'Calendário e agenda do dia', li([
+      'A tela inicial mostra o mês inteiro. Toque num dia para ver o que tem nele.',
+      'Em <strong>Agenda do dia</strong> você vê o dia por horário: tarefas, compromissos, reuniões gravadas e imprevistos.',
+    ]))}
+    ${sec('tarefas', 'tasks', 'Tarefas', li([
+      'Use ▶ para começar e ✓ para concluir. Só uma tarefa fica em execução por vez; para trocar, use <strong>⏸ Pausar</strong>.',
+      'Veja a lista <strong>Por dia</strong> ou <strong>Por prioridade</strong>. A busca e os <strong>Filtros</strong> ajudam a achar o que precisa.',
+    ]))}
+    ${sec('imprevistos', 'alert', 'Imprevistos', li([
+      'Imprevisto aberto aparece num quadro vermelho no topo. <strong>Começar</strong> encaixa na agenda agora e pausa a tarefa em execução.',
+      'Enquanto um imprevisto estiver em andamento, nenhuma tarefa começa. Toque em <strong>Resolver</strong> quando terminar.',
+    ]))}
+    ${sec('gravar', 'mic', 'Gravar com IA', li([
+      'Toque em <strong>Gravar</strong>, no meio da barra de baixo: reunião, feedback, relatório do dia ou áudio/texto do WhatsApp.',
+      'A IA transcreve, resume e separa o que é tarefa, compromisso ou imprevisto. Você confere e toca em <strong>Anotar no app</strong>.',
+      'A IA precisa da sua chave em <strong>Configurações → IA</strong>. Cadastre também o seu nome em <strong>Configurações → Você</strong>.',
+    ]))}
+    ${sec('dados', 'check', 'Seus dados', li([
+      'O Essencial guarda tudo <strong>neste aparelho</strong>, separado do FlowFire. Não há conta nem Google Drive.',
+      'Faça um backup de vez em quando em <strong>Configurações → Dados</strong>. Lá também dá para trazer os dados do FlowFire.',
+    ]))}`;
+  },
+  render() { return CANAL_ESSENCIAL ? this.renderEssencial() : this.renderEnxuto(); },
 };
 
 Object.assign(Actions, {
