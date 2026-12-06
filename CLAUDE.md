@@ -79,6 +79,22 @@ e diga o que mudou e como testar no celular.
   `Gravador.ouvirCompartilhar/compartilhado` abre a tela do pedido já preenchida. Só funciona no APK (testado com build local `assembleDebug`).
 - **Nome de quem usa o app** (`settings.usuario`; cartão "Como você se chama?" no Calendário enquanto estiver vazio e Configurações → Você): vai na saudação e em `IA.system`
   (quem fala na primeira pessoa nas gravações é essa pessoa). No relatório do dia, item do próprio usuário fica com `responsavel` vazio (agenda/tarefa dele); de outra pessoa, com o nome dela.
+- **FlowFire Essencial** (ramo `essencial`, pedido do usuário: app **separado**, só o essencial; nada vai para o oficial nem para o teste):
+  site https://paulojunior2303-maker.github.io/gestao-rotina/essencial/ (`bash tools/publicar-essencial.sh "msg"`, rodar no ramo `essencial`: grava só `essencial/` no `main`;
+  o `pages.yml` do `main` copia a pasta) e APK próprio pelo `.github/workflows/essencial-apk.yml` (só em push no ramo `essencial`).
+  `python3 build.py --essencial` → `dist/gestao-rotina-essencial.html` com `APP_CHANNEL = 'essencial'` → `CANAL_ESSENCIAL` (não é `CANAL_TESTE`, sem marca TESTE).
+  Os cortes ficam atrás de `CANAL_ESSENCIAL` no código comum (o app oficial não muda; `tests/essencial.test.js` testa o build do Essencial):
+  dados à parte (LocalStorage `…:essencial`, `AudioDB` `flowfire-audio:essencial`); sem conta FlowFire e sem Drive (o login Google depende do pacote oficial);
+  "+" só com Tarefa, Imprevisto e Compromisso (Compromisso sem Pauta e sem "adicionar na agenda"); Início sem `diaHero` e sem os cartões do nome/iPhone;
+  Tarefas sem Foco de hoje, Rápidas e marca de tarefa grande (`Tasks.foco/rapida/grande`), sem filtro de categoria; **sem Rotina padrão e sem intervalo**
+  (`Store.semRotina` no `migrate`, também para dados vindos do oficial; `D.routineFor` vazio; Agenda sem "Intervalo agora"/"Reorganizar");
+  sem "Quem faz/Quem resolve" (`D.techNames` vazio); Configurações só com Você, Aparência, Lembretes, IA, Horário de trabalho e Dados (receber do FlowFire, backup);
+  Guia próprio (`Views.guia.renderEssencial`). Ficam os quatro modos de Gravar, lembretes, quadro de imprevistos, relatório do dia e Agenda do dia.
+  **Android**: `android-app/essencial/aplicar.sh` (só no build, nada versionado muda) troca o `applicationId` para `app.gestaorotina.essencial`
+  (instala ao lado do FlowFire; o `namespace` Java continua), o nome para "FlowFire Essencial" e copia `android-app/essencial/res/` (labaredas lilás em fundo claro,
+  `node android-app/tools/icones-essencial.js` gera tudo, inclusive `icon-essencial.svg` e `android-app/essencial/icon-180.png`).
+  **Releases**: pré-lançamento `essencial-v1.0.N` com `FlowFireEssencial.apk`, `--prerelease --latest=false`, para o `Updater` do oficial (`releases/latest`)
+  nunca oferecer o APK errado; o `Updater` do Essencial lista as releases e pega a primeira `essencial-v…`. Mesmos secrets de assinatura.
 - **Cópia enxuta** (ramo `enxuto`, site https://paulojunior2303-maker.github.io/gestao-rotina/enxuto/): `python3 build.py --enxuto` → `dist/gestao-rotina-enxuto.html`
   (`APP_CHANNEL = 'enxuto'` → `CANAL_ENXUTO`, também `CANAL_TESTE`; LocalStorage `…:enxuto`; sem Drive e sem conta FlowFire por enquanto). Publicar: `bash tools/publicar-enxuto.sh "msg"`
   (grava `enxuto/index.html` no `main`; o `pages.yml` copia a pasta). O app oficial agora é igual a ela (mesmo código); a cópia só muda os dados (aparelho) e a falta de conta/Drive.
