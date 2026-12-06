@@ -39,12 +39,12 @@ const Store = {
 
   defaults() {
     // Rotina quase em branco: só uma atividade de exemplo; cada pessoa monta a sua
-    const routine = [{ id: U.uid(), start: '08:30', end: '09:00', title: 'Alinhamento com a equipe (exemplo)', category: 'equipe', priority: 'media', notes: 'Atividade de exemplo: edite ou exclua em Configurações → Rotina padrão.', fixed: false, freq: 'semanal', days: [1, 2, 3, 4, 5], monthDay: 1 }];
+    const routine = CANAL_ESSENCIAL ? [] : [{ id: U.uid(), start: '08:30', end: '09:00', title: 'Alinhamento com a equipe (exemplo)', category: 'equipe', priority: 'media', notes: 'Atividade de exemplo: edite ou exclua em Configurações → Rotina padrão.', fixed: false, freq: 'semanal', days: [1, 2, 3, 4, 5], monthDay: 1 }];
     return {
       version: 1,
       settings: {
         workStart: '08:00', workEnd: '18:00', breakStart: '12:00', breakEnd: '13:00',
-        breakMode: 'flexivel',   // flexivel (marca na hora) | fixo (bloco da rotina) | nenhum
+        breakMode: CANAL_ESSENCIAL ? 'nenhum' : 'flexivel',   // flexivel (marca na hora) | fixo (bloco da rotina) | nenhum
         breakDur: 60,            // duração padrão do intervalo flexível (min)
         workDays: [1, 2, 3, 4, 5],
         alertDays: 2,
@@ -136,6 +136,7 @@ const Store = {
     if (!s.meta.v5) { if (s.settings && s.settings.empresa === 'Wi-bicam, CFTV IP') s.settings.empresa = ''; s.meta.v5 = true; }
     // v6: lembretes ligados por padrão (pedido do usuário); quem já usava também passa a receber (dá para desligar em Configurações)
     if (!s.meta.v6) { if (s.settings.lembretes) s.settings.lembretes.on = true; s.meta.v6 = true; }
+    if (CANAL_ESSENCIAL) this.semRotina(s);
     return this.sanear(s);
   },
 
@@ -156,6 +157,16 @@ const Store = {
     };
     try { anda(s, 0); } catch (e) { /* estado fora do padrão: segue como está */ }
     return s;
+  },
+
+  /* FlowFire Essencial: sem Rotina padrão e sem intervalo (pedido do usuário). Vale também para dados vindos do app oficial
+     (backup/código): a rotina fica vazia e os blocos da rotina ainda não mexidos de hoje em diante saem da agenda.
+     Imprevistos encaixados e o que já foi feito continuam. */
+  semRotina(s) {
+    s.routine = [];
+    if (s.settings) s.settings.breakMode = 'nenhum';
+    const t = U.today();
+    for (const [k, blocks] of Object.entries(s.days || {})) if (k >= t && Array.isArray(blocks)) s.days[k] = blocks.filter(b => !(b.routineId && b.status === 'pendente'));
   },
 
   /* v4/v5: o app ficou genérico (para qualquer equipe), sem nome de empresa. Quem já usava mantém os nomes dos indicadores de antes. */
@@ -307,13 +318,13 @@ const D = {
   cat(id) { return S.settings.categories.find(c => c.id === id) || { id: '', name: 'Sem categoria', color: '#8e87a3' }; },
   prio(p) { return S.settings.priorities[p] || { label: '—', color: '#8e87a3' }; },
   status(s) { return S.settings.statuses[s] || { label: '—', color: '#8e87a3' }; },
-  techNames() { return S.settings.technicians.map(t => t.name); },
+  techNames() { return CANAL_ESSENCIAL ? [] : S.settings.technicians.map(t => t.name); },
 
   isWorkday(k) { return S.settings.workDays.includes(U.weekday(k)); },
   nextWorkday(k) { let n = U.addDays(k, 1); for (let i = 0; i < 14 && !D.isWorkday(n); i++) n = U.addDays(n, 1); return n; },
 
   routineFor(k) {
-    if (!D.isWorkday(k)) return [];
+    if (CANAL_ESSENCIAL || !D.isWorkday(k)) return [];
     const wd = U.weekday(k), dom = U.parse(k).getDate();
     const fixedBreak = (S.settings.breakMode || 'fixo') === 'fixo';
     return S.routine

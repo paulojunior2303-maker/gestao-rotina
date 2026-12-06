@@ -96,7 +96,7 @@ const Occ = {
     const obs = [o.description, o.notes].filter(Boolean).join('\n');
     const fields = [
       { name: 'title', label: 'O que aconteceu?', required: true, value: o.title },
-      { name: 'responsible', label: 'Quem resolve?', value: o.responsible, list: D.techNames(), placeholder: 'Você', half: true },
+      ...(CANAL_ESSENCIAL ? [] : [{ name: 'responsible', label: 'Quem resolve?', value: o.responsible, list: D.techNames(), placeholder: 'Você', half: true }]),
       { name: 'priority', label: 'Prioridade', type: 'select', options: H.prioOptions(), value: o.priority, half: true },
       { name: 'date', label: 'Aconteceu em', type: 'date', required: true, value: o.date, half: true },
       { name: 'time', label: 'Horário', type: 'time', value: o.time, half: true },

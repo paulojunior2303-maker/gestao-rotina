@@ -100,11 +100,11 @@ Views.tarefas = {
       <div class="stat-chips tk-abas" role="tablist">${stat('abertas', 'Abertas')}${stat('andamento', 'Em andamento', 'c-blue')}${stat('atrasadas', 'Atrasadas', 'c-red')}${stat('concluida', 'Concluídas', 'c-green')}${stat('todas', 'Todas')}</div>
     </div>
     <div class="tk-busca">
-      <input type="search" placeholder="Buscar tarefa ou pessoa" value="${U.esc(f.q)}" data-input="tkSearch" aria-label="Buscar">
+      <input type="search" placeholder="${CANAL_ESSENCIAL ? 'Buscar tarefa' : 'Buscar tarefa ou pessoa'}" value="${U.esc(f.q)}" data-input="tkSearch" aria-label="Buscar">
       <button class="btn ghost tk-fbtn ${App.ui.taskFOpen ? 'on' : ''}" data-act="tkFiltros" aria-expanded="${App.ui.taskFOpen || nFiltros ? 'true' : 'false'}">${U.icon('filter', 16)} Filtros${nFiltros ? ` <b class="tk-fn">${nFiltros}</b>` : ''}</button>
     </div>
     <div class="filters card tk-filtros ${App.ui.taskFOpen || nFiltros ? 'aberto' : ''}">
-      ${sel('category', H.catOptions(), 'Todas as categorias')}
+      ${CANAL_ESSENCIAL ? '' : sel('category', H.catOptions(), 'Todas as categorias')}
       ${sel('priority', H.prioOptions(), 'Todas as prioridades')}
       ${sel('period', [['hoje', 'Prazo hoje'], ['semana', 'Prazo nesta semana'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Sem prazo']], 'Qualquer prazo')}
       <label class="inline">De <input type="date" value="${f.from}" data-change="tkFilter" data-k="from"></label>
@@ -138,7 +138,7 @@ const Tasks = {
         { name: 'dueDate', label: 'Dia', type: 'date', value: dia0, required: true, half: true },
         { name: 'dueTime', label: 'Horário', type: 'time', value: x.dueTime, required: true, half: true },
         { type: 'html', html: '<div class="tk-livres"></div>' },
-        { name: 'responsible', label: 'Quem faz?', value: x.responsible, list: D.techNames(), placeholder: 'Você', half: true },
+        ...(CANAL_ESSENCIAL ? [] : [{ name: 'responsible', label: 'Quem faz?', value: x.responsible, list: D.techNames(), placeholder: 'Você', half: true }]),
         { name: 'repeat', label: 'Repetir', type: 'select', options: Tasks.REPEAT, value: x.repeat || '', half: true },
         { name: 'description', label: 'Observação', type: 'textarea', rows: 2, value: obs, placeholder: 'Opcional' },
         { type: 'html', html: `<p class="muted small tk-form-dica">Dia e horário são obrigatórios: toda tarefa entra na agenda.${isNew ? '' : ` Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.`}</p>` },

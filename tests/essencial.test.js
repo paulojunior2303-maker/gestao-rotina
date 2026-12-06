@@ -54,6 +54,35 @@ const OFICIAL = 'http://localhost:8765/dist/gestao-rotina.html', ESS = 'http://l
   await go('#dashboard');
   check(await p.locator('.tk-foco').count() === 0, '[3] sem Foco de hoje no Início');
 
+  // [4] Sem Rotina padrão, sem Intervalo agora / Reorganizar e sem "Quem faz"
+  check(await p.evaluate(() => S.routine.length === 0 && S.settings.breakMode === 'nenhum' && D.routineFor(U.today()).length === 0), '[4] rotina padrão vazia e sem intervalo');
+  await go('#agenda');
+  check(await p.locator('[data-act=agBreak]').count() === 0 && await p.locator('[data-act=agMenu]').count() === 0, '[4] Agenda sem "Intervalo agora" e sem "Reorganizar"');
+  check(!(await p.textContent('#view')).includes('Rotina padrão'), '[4] Agenda não manda cadastrar rotina');
+  await p.locator('#fab').tap(); await W(300);
+  check(await p.locator('#cap-who').count() === 0 && await p.locator('#cap-time').count() === 1, '[4] "+" de Tarefa sem "Quem faz?"');
+  check(!(await p.textContent('.modal-wrap.open')).includes('rotina'), '[4] horários livres sem aviso de rotina');
+  await p.locator('.cap-tipo[data-type=imprevisto]').tap(); await W(200);
+  check(await p.locator('#cap-who').count() === 0, '[4] "+" de Imprevisto sem "Quem resolve?"');
+  await p.keyboard.press('Escape'); await W(300);
+  await p.evaluate(() => { if (document.querySelector('.modal-wrap.open')) UI.closeAll ? UI.closeAll() : document.querySelector('.modal-wrap.open [data-close]')?.click(); });
+  await p.evaluate(() => Tasks.form(S.tasks.find(x => x.id === 'u1'))); await W(300);
+  check(await p.locator('.modal-wrap.open [name=responsible]').count() === 0 && await p.locator('.modal-wrap.open [name=dueTime]').count() === 1, '[4] editar tarefa sem "Quem faz?"');
+  await p.click('.modal-wrap.open [data-submit]'); await W(300);
+  await p.evaluate(() => Occ.form(S.occurrences[0])); await W(300);
+  check(await p.locator('.modal-wrap.open [name=responsible]').count() === 0, '[4] editar imprevisto sem "Quem resolve?"');
+  await p.click('.modal-wrap.open [data-submit]'); await W(300);
+  // dados do oficial com rotina: a rotina some ao receber (blocos futuros da rotina saem; o que foi feito fica)
+  await p.evaluate(() => {
+    const t = U.today(), ontem = U.addDays(t, -1), s = JSON.parse(JSON.stringify(S));
+    s.routine = [{ id: 'rt1', start: '08:00', end: '09:00', title: 'Rotina do oficial', category: 'equipe', priority: 'media', freq: 'semanal', days: [0, 1, 2, 3, 4, 5, 6] }];
+    s.settings.breakMode = 'flexivel';
+    s.days = { [t]: [{ id: 'b1', routineId: 'rt1', start: '08:00', end: '09:00', title: 'Rotina do oficial', status: 'pendente' }, { id: 'b2', start: '10:00', end: '10:30', title: 'Imprevisto encaixado', category: 'imprevisto', status: 'pendente' }],
+      [ontem]: [{ id: 'b3', routineId: 'rt1', start: '08:00', end: '09:00', title: 'Rotina feita', status: 'concluida' }] };
+    Store.replace(s);
+  });
+  check(await p.evaluate(() => { const t = U.today(); return S.routine.length === 0 && S.settings.breakMode === 'nenhum' && S.days[t].length === 1 && S.days[t][0].id === 'b2' && S.days[U.addDays(t, -1)].length === 1; }), '[4] dados recebidos do oficial ficam sem rotina (imprevisto e histórico mantidos)');
+
   // volta ao oficial: dados intactos
   await p.goto(OFICIAL); await W(500);
   check(await p.evaluate(() => S.tasks.some(t => t.title === 'Tarefa REAL') && !S.tasks.some(t => t.title === 'Tarefa ESSENCIAL')), 'oficial continua com os próprios dados');
