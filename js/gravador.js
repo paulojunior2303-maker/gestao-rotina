@@ -11,7 +11,7 @@
      resumo, combinados: [], ref: { kind: ev|fb, id }, audio: bool, recuperada }] */
 
 const AudioDB = {
-  NAME: 'flowfire-audio' + (typeof CANAL_ENXUTO !== 'undefined' && CANAL_ENXUTO ? ':enxuto' : typeof CANAL_TESTE !== 'undefined' && CANAL_TESTE ? ':teste' : ''),
+  NAME: 'flowfire-audio' + (typeof CANAL_ESSENCIAL !== 'undefined' && CANAL_ESSENCIAL ? ':essencial' : typeof CANAL_ENXUTO !== 'undefined' && CANAL_ENXUTO ? ':enxuto' : typeof CANAL_TESTE !== 'undefined' && CANAL_TESTE ? ':teste' : ''),
   db: null, mem: null,
   open() {
     if (this.db) return Promise.resolve(this.db);

@@ -21,7 +21,7 @@ const Fire = {
   user: null, api: null, last: {}, timer: null, unsub: null, msg: '',
   dev: (() => { try { let d = localStorage.getItem('ff-dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('ff-dev', d); } return d; } catch (e) { return 'x'; } })(),
 
-  supported() { return (typeof CANAL_ENXUTO === 'undefined' || !CANAL_ENXUTO) && (typeof Cloud === 'undefined' || !Cloud.available()); },
+  supported() { return (typeof CANAL_ENXUTO === 'undefined' || !CANAL_ENXUTO) && (typeof CANAL_ESSENCIAL === 'undefined' || !CANAL_ESSENCIAL) && (typeof Cloud === 'undefined' || !Cloud.available()); },
   canal() { return typeof CANAL_TESTE !== 'undefined' && CANAL_TESTE ? 'teste' : 'oficial'; },
   wanted() { try { return localStorage.getItem(this.KEY) === '1'; } catch (e) { return false; } },
   setWanted(v) { try { v ? localStorage.setItem(this.KEY, '1') : localStorage.removeItem(this.KEY); } catch (e) { /* sem armazenamento */ } },

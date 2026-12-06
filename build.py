@@ -1,9 +1,11 @@
 """Gera dist/gestao-rotina.html: um único arquivo com CSS e JS embutidos (abre com duplo clique).
    python3 build.py --teste  → dist/gestao-rotina-teste.html (canal de teste: dados separados, sem Google Drive).
-   python3 build.py --enxuto → dist/gestao-rotina-enxuto.html (cópia enxuta: calendário + gravar; dados separados)."""
+   python3 build.py --enxuto → dist/gestao-rotina-enxuto.html (cópia enxuta: calendário + gravar; dados separados).
+   python3 build.py --essencial → dist/gestao-rotina-essencial.html (FlowFire Essencial: app à parte, dados separados)."""
 import re, base64, pathlib, sys
-ENXUTO = '--enxuto' in sys.argv
-TESTE = '--teste' in sys.argv and not ENXUTO
+ESSENCIAL = '--essencial' in sys.argv
+ENXUTO = '--enxuto' in sys.argv and not ESSENCIAL
+TESTE = '--teste' in sys.argv and not ENXUTO and not ESSENCIAL
 root = pathlib.Path(__file__).parent
 html = (root / 'index.html').read_text(encoding='utf-8')
 css = (root / 'css/styles.css').read_text(encoding='utf-8')
@@ -26,7 +28,10 @@ if TESTE:
 if ENXUTO:
     html = html.replace('<title>FlowFire</title>', '<title>FlowFire Enxuto (TESTE)</title>')
     html = html.replace('<script>/* js/utils.js */', "<script>window.APP_CHANNEL = 'enxuto';</script>\n<script>/* js/utils.js */", 1)
+if ESSENCIAL:
+    html = html.replace('<title>FlowFire</title>', '<title>FlowFire Essencial</title>')
+    html = html.replace('<script>/* js/utils.js */', "<script>window.APP_CHANNEL = 'essencial';</script>\n<script>/* js/utils.js */", 1)
 (root / 'dist').mkdir(exist_ok=True)
-out = 'dist/gestao-rotina-enxuto.html' if ENXUTO else 'dist/gestao-rotina-teste.html' if TESTE else 'dist/gestao-rotina.html'
+out = 'dist/gestao-rotina-essencial.html' if ESSENCIAL else 'dist/gestao-rotina-enxuto.html' if ENXUTO else 'dist/gestao-rotina-teste.html' if TESTE else 'dist/gestao-rotina.html'
 (root / out).write_text(html, encoding='utf-8')
 print(out, len(html) // 1024, 'KB')

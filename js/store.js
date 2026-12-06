@@ -2,8 +2,11 @@
 /* Estado, persistência (LocalStorage) e regras de domínio */
 /* Canal de teste (site …/teste/): dados guardados à parte, para nunca misturar com os reais */
 const CANAL_ENXUTO = typeof window !== 'undefined' && window.APP_CHANNEL === 'enxuto';   // cópia enxuta (calendário + gravar)
+/* FlowFire Essencial (ramo essencial, site …/essencial/, APK próprio): só Tarefas, Calendário/Agenda, Imprevistos e Gravar.
+   Dados guardados à parte do app oficial; sem Drive e sem conta FlowFire. Não é canal de teste (sem a marca TESTE). */
+const CANAL_ESSENCIAL = typeof window !== 'undefined' && window.APP_CHANNEL === 'essencial';
 const CANAL_TESTE = typeof window !== 'undefined' && (window.APP_CHANNEL === 'teste' || CANAL_ENXUTO);
-const STORAGE_KEY = 'gestao-rotina-wibicam:v1' + (CANAL_ENXUTO ? ':enxuto' : CANAL_TESTE ? ':teste' : '');
+const STORAGE_KEY = 'gestao-rotina-wibicam:v1' + (CANAL_ESSENCIAL ? ':essencial' : CANAL_ENXUTO ? ':enxuto' : CANAL_TESTE ? ':teste' : '');
 
 /* Indicadores lançados por dia. As chaves são fixas (dados guardados); os nomes podem ser trocados em
    Configurações → Metas (settings.metricNames). Os nomes padrão são genéricos, para qualquer equipe. */

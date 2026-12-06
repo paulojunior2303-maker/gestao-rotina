@@ -18,7 +18,7 @@ const Drive = {
   error: '',
   token: null, tokenExp: 0, busy: false, again: false, timer: null, lastAuto: 0,
 
-  supported() { return !CANAL_TESTE && !Cloud.available() && (Native.available() || /^https?:/.test(location.protocol)); },
+  supported() { return !CANAL_TESTE && !CANAL_ESSENCIAL && !Cloud.available() && (Native.available() || /^https?:/.test(location.protocol)); },
   info() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
   setInfo(o) { try { localStorage.setItem(this.KEY, JSON.stringify({ ...this.info(), ...o })); } catch (e) { /* sem armazenamento */ } },
   connected() { return !!this.info().email; },
