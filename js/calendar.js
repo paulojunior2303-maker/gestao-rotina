@@ -133,7 +133,7 @@ const Cal = {
         : agora ? '' : `<p class="calx-empty muted small">${D.isWorkday(k) ? 'Nada marcado para este dia.' : 'Dia livre. Nada marcado.'}</p>`}
       ${this.semDataLinha(k)}
       <button class="calx-agenda" data-act="goAgenda" data-d="${k}">
-        ${U.icon('clock', 16)}<span><strong>Agenda do dia</strong><small class="muted">${ag.length ? `${U.plural(prog.total, 'atividade')}${prog.pct !== null ? ` · ${prog.pct}% concluído` : ''}` : D.isWorkday(k) ? 'Sem atividades' : 'Dia de folga'}</small></span>
+        ${U.icon('clock', 16)}<span><strong>Agenda do dia</strong><small class="muted">${CANAL_ESSENCIAL ? 'O dia por horário' : ag.length ? `${U.plural(prog.total, 'atividade')}${prog.pct !== null ? ` · ${prog.pct}% concluído` : ''}` : D.isWorkday(k) ? 'Sem atividades' : 'Dia de folga'}</small></span>
         ${ag.length && prog.pct !== null ? H.bar(prog.pct) : ''}${U.icon('right', 15)}
       </button>
     </div>`;

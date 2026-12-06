@@ -40,6 +40,8 @@ const OFICIAL = 'http://localhost:8765/dist/gestao-rotina.html', ESS = 'http://l
   await p.click('.modal-wrap.open [data-submit]'); await W(300);
   check(await p.evaluate(() => S.events.some(e => e.title.startsWith('Visita ao cliente') && !e.reuniao)), '[2] Compromisso salvo');
 
+  check((await p.textContent('.cal-home .calx-agenda')).includes('O dia por horário'), '[2] atalho "Agenda do dia" não fala de atividades da rotina');
+
   // [3] Tarefas: sem Foco de hoje, sem Rápidas e sem "tarefa grande"; ficam Por dia/Por prioridade e Filtros
   await p.evaluate(() => {
     const t = U.today(), base = { category: 'administrativo', status: 'pendente', createdAt: new Date().toISOString(), startDate: t, dueDate: t };
