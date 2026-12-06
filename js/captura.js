@@ -7,7 +7,8 @@
 const Capture = {
   /* Tarefa e "Na agenda" viraram uma coisa só (pedido do usuário): a tarefa tem dia, horário e duração opcionais
      e aparece na Agenda e no Calendário. Tipo 'agenda' antigo é tratado como tarefa. */
-  TYPES: [['tarefa', 'Tarefa', 'tasks'], ['imprevisto', 'Imprevisto', 'alert'], ['reuniao', 'Reunião', 'users'], ['compromisso', 'Compromisso', 'calendar'], ['feedback', 'Feedback', 'chat']],
+  TYPES: [['tarefa', 'Tarefa', 'tasks'], ['imprevisto', 'Imprevisto', 'alert'], ['reuniao', 'Reunião', 'users'], ['compromisso', 'Compromisso', 'calendar'], ['feedback', 'Feedback', 'chat']]
+    .filter(([v]) => !CANAL_ESSENCIAL || !['reuniao', 'feedback'].includes(v)),   // Essencial: só Tarefa, Imprevisto e Compromisso
   /* Tudo pelo "+" (pedido do usuário: escolhe o dia no calendário e adiciona o que quiser, num lugar só).
      Tarefa e Imprevisto são preenchidos aqui; Reunião, Compromisso e Feedback abrem o formulário próprio, já no dia escolhido
      e com o texto digitado. */

@@ -33,12 +33,12 @@ Views.dashboard = {
     const atencao = Gravador.list().filter(g => g.status !== 'gravando' && (!g.tipo || g.status === 'pendente')).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4);
     return `
     ${Updater.banner()}
-    ${Views.dashboard.diaHero()}
+    ${CANAL_ESSENCIAL ? '' : Views.dashboard.diaHero()}
     ${Occ.painel()}
     ${Tasks.focoHtml()}
-    ${Views.dashboard.iphoneCard()}
+    ${CANAL_ESSENCIAL ? '' : Views.dashboard.iphoneCard()}
     ${Reminders.webCard()}
-    ${(S.settings.usuario || '').trim() ? '' : `<form class="card eu-card" data-submit="euNome">
+    ${CANAL_ESSENCIAL || (S.settings.usuario || '').trim() ? '' : `<form class="card eu-card" data-submit="euNome">
       <div><strong>Como você se chama?</strong><small>Seu nome vai no relatório do dia, nas atas e na saudação. O que você disser que vai fazer entra na sua agenda.</small></div>
       <div class="eu-row"><input name="nome" placeholder="Seu nome" maxlength="40" autocomplete="name" required><button class="btn primary">Salvar</button></div></form>`}
     <button class="gv-rec-big ${rec ? 'on' : ''}" data-act="${rec ? 'gvTela' : 'gvRec'}">

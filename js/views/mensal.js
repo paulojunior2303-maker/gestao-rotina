@@ -3,7 +3,7 @@
 const Events = {
   /* Pauta guardada como lista; no formulário, um assunto por linha (mantém os ids dos que já existiam) */
   pautaFromText(txt, old = []) {
-    return txt.split('\n').map(l => l.trim()).filter(Boolean).map(text => { const o = old.find(x => x.text === text); return { id: o ? o.id : U.uid(), text }; });
+    return String(txt || '').split('\n').map(l => l.trim()).filter(Boolean).map(text => { const o = old.find(x => x.text === text); return { id: o ? o.id : U.uid(), text }; });
   },
   form(e, date, opts = {}) {
     const isNew = !e;
@@ -21,9 +21,9 @@ const Events = {
         { name: 'date', label: 'Data', type: 'date', required: true, value: e.date, half: true },
         { name: 'time', label: 'Horário', type: 'time', value: e.time, half: true },
         ...(meet && pautaIA ? [{ type: 'html', html: pautaIA }] : []),
-        { name: 'pauta', label: meet ? 'Pauta' : 'Pauta (se for reunião)', type: 'textarea', rows: meet ? 4 : 2, value: (e.pautas || []).map(x => x.text).join('\n'), placeholder: 'Um assunto por linha', hint: 'Depois da reunião, abra-a e toque em “Registrar reunião” para marcar o que foi tratado e anotar os combinados.' },
+        ...(CANAL_ESSENCIAL && !meet ? [] : [{ name: 'pauta', label: meet ? 'Pauta' : 'Pauta (se for reunião)', type: 'textarea', rows: meet ? 4 : 2, value: (e.pautas || []).map(x => x.text).join('\n'), placeholder: 'Um assunto por linha', hint: 'Depois da reunião, abra-a e toque em “Registrar reunião” para marcar o que foi tratado e anotar os combinados.' }]),
         { name: 'notes', label: 'Observações', type: 'textarea', rows: 2, value: e.notes },
-        ...(isNew ? [{ name: 'toAgenda', label: 'Adicionar também na agenda do dia (30 min)', type: 'checkbox', value: false }] : []),
+        ...(isNew && !CANAL_ESSENCIAL ? [{ name: 'toAgenda', label: 'Adicionar também na agenda do dia (30 min)', type: 'checkbox', value: false }] : []),
       ],
       extra: isNew ? [] : [{ label: `${U.icon('trash', 15)} Excluir`, cls: 'ghost danger-text', onClick: (_, m) => { m.close(); S.events = S.events.filter(x => x.id !== e.id); commit(); UI.toast(meet ? 'Reunião excluída.' : 'Compromisso excluído.'); } }],
       validate: v => v.toAgenda && !v.time ? 'Informe o horário para adicionar à agenda.' : null,

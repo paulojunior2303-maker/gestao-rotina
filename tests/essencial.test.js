@@ -22,6 +22,23 @@ const OFICIAL = 'http://localhost:8765/dist/gestao-rotina.html', ESS = 'http://l
   check(real.tasks.some(t => t.title === 'Tarefa REAL') && !real.tasks.some(t => t.title === 'Tarefa ESSENCIAL'), '[1] mexer no Essencial não altera os dados do oficial');
   check(await p.evaluate(() => !Fire.supported() && !Drive.supported()), '[1] sem conta FlowFire e sem Google Drive');
 
+  // [2] Botão "+" e Início
+  await go('#dashboard');
+  check(await p.locator('.dia-hero').count() === 0 && await p.locator('.eu-card').count() === 0, '[2] Início sem a data grande e sem o cartão do nome');
+  check(await p.locator('.cal-home').count() === 1 && await p.locator('#bottom-nav .bn-rec').count() === 1, '[2] Início com o calendário e o botão Gravar');
+  await p.evaluate(() => { S.occurrences.push({ id: 'oc1', title: 'Câmera offline', status: 'pendente', priority: 'urgente', date: U.today(), time: '09:00', createdAt: new Date().toISOString() }); commit(); });
+  await go('#dashboard');
+  check(await p.locator('.oc-card').count() === 1, '[2] quadro de imprevistos no Início');
+  await p.locator('#fab').tap(); await W(300);
+  const tipos = await p.locator('.cap-tipo').evaluateAll(els => els.map(e => e.dataset.type));
+  check(JSON.stringify(tipos) === '["tarefa","imprevisto","compromisso"]', '[2] "+" só com Tarefa, Imprevisto e Compromisso: ' + tipos.join(','));
+  await p.fill('.modal-wrap.open textarea', 'Visita ao cliente às 15h');
+  await p.locator('.cap-tipo[data-type=compromisso]').tap(); await W(300);
+  check(await p.locator('.modal-wrap.open [name=pauta]').count() === 0 && await p.locator('.modal-wrap.open [name=toAgenda]').count() === 0, '[2] Compromisso sem Pauta e sem "adicionar na agenda"');
+  check(await p.inputValue('.modal-wrap.open [name=title]') === 'Visita ao cliente às 15h' && await p.inputValue('.modal-wrap.open [name=time]') === '15:00', '[2] Compromisso já vem com o texto e o horário');
+  await p.click('.modal-wrap.open [data-submit]'); await W(300);
+  check(await p.evaluate(() => S.events.some(e => e.title.startsWith('Visita ao cliente') && !e.reuniao)), '[2] Compromisso salvo');
+
   // volta ao oficial: dados intactos
   await p.goto(OFICIAL); await W(500);
   check(await p.evaluate(() => S.tasks.some(t => t.title === 'Tarefa REAL') && !S.tasks.some(t => t.title === 'Tarefa ESSENCIAL')), 'oficial continua com os próprios dados');
