@@ -39,6 +39,21 @@ const OFICIAL = 'http://localhost:8765/dist/gestao-rotina.html', ESS = 'http://l
   await p.click('.modal-wrap.open [data-submit]'); await W(300);
   check(await p.evaluate(() => S.events.some(e => e.title.startsWith('Visita ao cliente') && !e.reuniao)), '[2] Compromisso salvo');
 
+  // [3] Tarefas: sem Foco de hoje, sem Rápidas e sem "tarefa grande"; ficam Por dia/Por prioridade e Filtros
+  await p.evaluate(() => {
+    const t = U.today(), base = { category: 'administrativo', status: 'pendente', createdAt: new Date().toISOString(), startDate: t, dueDate: t };
+    S.tasks.push({ ...base, id: 'u1', title: 'Urgente do dia', priority: 'urgente', dueTime: '10:00', dur: 90 });
+    S.tasks.push({ ...base, id: 'r1', title: 'Coisa rápida', priority: 'media', dueTime: '11:00', dur: 10 });
+    commit();
+  });
+  await go('#tarefas');
+  check(await p.locator('.tk-foco').count() === 0, '[3] sem Foco de hoje em Tarefas');
+  check(await p.locator('.g-rapidas').count() === 0 && await p.locator('.tk-grande').count() === 0, '[3] sem grupo de Rápidas e sem marca de tarefa grande');
+  check(await p.locator('.task', { hasText: 'Urgente do dia' }).count() === 1 && await p.locator('.task', { hasText: 'Coisa rápida' }).count() === 1, '[3] as duas tarefas aparecem na lista');
+  check(await p.locator('.tk-visao').count() === 1 && await p.locator('[data-act=tkFiltros]').count() === 1, '[3] ficam a troca Por dia/Por prioridade e o botão Filtros');
+  await go('#dashboard');
+  check(await p.locator('.tk-foco').count() === 0, '[3] sem Foco de hoje no Início');
+
   // volta ao oficial: dados intactos
   await p.goto(OFICIAL); await W(500);
   check(await p.evaluate(() => S.tasks.some(t => t.title === 'Tarefa REAL') && !S.tasks.some(t => t.title === 'Tarefa ESSENCIAL')), 'oficial continua com os próprios dados');
