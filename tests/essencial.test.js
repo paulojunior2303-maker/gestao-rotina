@@ -1,6 +1,7 @@
 // FlowFire Essencial (python3 build.py --essencial): app à parte, só com o essencial, dados separados do oficial
 const { chromium } = require('playwright');
 let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fail++; console.log('  XX -', m); } };
+const atobSafe = u => { try { return Buffer.from(u.split(',')[1], 'base64').toString(); } catch (e) { return ''; } };
 const OFICIAL = 'http://localhost:8765/dist/gestao-rotina.html', ESS = 'http://localhost:8765/dist/gestao-rotina-essencial.html';
 (async () => {
   const b = await chromium.launch();
@@ -100,6 +101,10 @@ const OFICIAL = 'http://localhost:8765/dist/gestao-rotina.html', ESS = 'http://l
   await go('#guia');
   const guia = await p.textContent('#view');
   check(guia.includes('FlowFire Essencial') && !guia.includes('Reorganizar') && !guia.includes('conta FlowFire'), '[5] Guia do Essencial, sem Reorganizar nem conta');
+
+  // [6] Ícone próprio (labaredas lilás em fundo claro)
+  const iconeEss = await p.evaluate(() => document.querySelector('link[rel=icon]').href);
+  check(atobSafe(iconeEss).includes('#f4eeff') && (await p.evaluate(() => document.querySelector('link[rel=apple-touch-icon]').href)).endsWith('/essencial/icon-180.png'), '[6] ícone do Essencial no site e no iPhone');
 
   // volta ao oficial: dados intactos
   await p.goto(OFICIAL); await W(500);
