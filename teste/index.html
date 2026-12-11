@@ -2966,7 +2966,7 @@ Entregue texto simples, pronto para copiar: sem markdown (não use #, ** ou _). 
     const pautas = e.pautas || [];
     const lvl = this.LEVELS[nivel || this.level()] || this.LEVELS.detalhada;
     const system = this.system(`Tarefa: /ata. Transforme a reunião abaixo em uma ATA organizada. Nível: ${lvl}.
-Use a data e o título informados. Se o agente definir um cabeçalho (ex.: "ATA DE REUNIÃO — Equipe ..."), use-o.
+Use a data e o título informados. Se o agente definir um cabeçalho (ex.: "ATA DE REUNIÃO — Equipe ..."), use-o.${lvl === this.LEVELS.detalhada && !this.agent() ? `\nModelo da ata: ${this.MODELO_ATA(e.date)}` : ''}
 Responda em JSON com:
 - "ata": o documento completo da ata, pronto para usar, com quebras de linha (\\n): uma linha para cada campo do cabeçalho, uma linha em branco antes de cada assunto numerado e uma linha para cada tópico.
 - "tratados": números (1, 2, 3…) dos itens da pauta que foram de fato discutidos (item adiado ou só citado não conta).
@@ -2994,7 +2994,8 @@ ${notes.trim() ? `Anotações do líder:\n"""\n${notes.trim()}\n"""` : ''}` });
   tidy(t) {
     t = t.replace(/\r/g, '').trim()
       // Seções finais sempre em linha própria, com uma linha em branco antes
-      .replace(/[ \t]*\n?[ \t]*(Acordos|Próximos passos|Pendências|Encaminhamentos|Considerações finais):[ \t]*\n?/g, '\n\n$1:\n')
+      // (menos quando é o título de um assunto numerado: "8. Considerações finais:")
+      .replace(/(?<!\d\.[ \t]*)[ \t]*\n?[ \t]*(Acordos|Próximos passos|Pendências|Encaminhamentos|Considerações finais):[ \t]*\n?/g, '\n\n$1:\n')
       .replace(/\n{3,}/g, '\n\n').trim();
     if (t.split('\n').length > 3) return t;
     return t.replace(/\s+(Data:|Assunto:|Participantes:|Local:)/g, '\n$1')
@@ -3066,6 +3067,20 @@ Responda em JSON com:
     tipo: { type: 'STRING', enum: ['tarefa', 'imprevisto', 'compromisso', 'agenda'] }, titulo: { type: 'STRING' }, data: { type: 'STRING' }, hora: { type: 'STRING' },
     duracao: { type: 'INTEGER' }, responsavel: { type: 'STRING' }, situacao: { type: 'STRING', enum: ['feito', 'pendente', 'futuro'] } } } },
 
+  /* Modelo de ata detalhada (pedido do usuário: o resumo de uma reunião longa não pode sair básico).
+     Só a estrutura genérica; o conteúdo vem sempre da transcrição. */
+  MODELO_ATA(date) {
+    const eu = this.usuario();
+    return `escreva uma ATA DE REUNIÃO completa e detalhada, sem deixar de fora nenhum assunto tratado:
+    - primeira linha: "ATA DE REUNIÃO – ${U.fmtDate(date)}" e, numa linha em branco depois, uma frase dizendo o objetivo geral da reunião;
+    - um assunto por seção, numerado e com título curto ("1. Apresentação da nova escala de trabalho"), uma linha em branco antes de cada seção;
+    - em cada seção: um parágrafo que explica o contexto, o que muda e o motivo (por que foi decidido), e depois "Os principais pontos definidos foram:", "Pontos abordados:" ou "Orientações reforçadas:" com um tópico "• " por ponto;
+    - diga quem é o responsável, quem vai apresentar ou acompanhar, a partir de quando vale e os prazos, sempre que foram ditos; o que ainda depende de aprovação, configuração ou definição fica marcado como pendente, entre parênteses;
+    - datas, dias e horários entre asteriscos simples, para ficarem em negrito no WhatsApp (ex.: *14/12/2026*, *08h00 às 17h00*); não use asteriscos para mais nada;
+    - última seção "Considerações finais", com o recado geral da liderança, e depois "Sem outros assuntos, a reunião foi encerrada."${eu ? `; por fim, numa linha em branco, "Att." e na linha seguinte "${eu}"` : ''};
+    - deixe de fora conversas paralelas, brincadeiras e trechos sem relação com os assuntos; corrija erros evidentes da transcrição automática pelo contexto, sem inventar nada.`;
+  },
+
   /* Áudio recebido (ex.: WhatsApp do chefe pedindo algo): resumo do recado + itens para a agenda de quem usa o app */
   async recado({ date, transcript, de = '', notes = '', equipe = [], escrito = false, fontes = '' }) {
     fontes = fontes || (escrito ? 'uma MENSAGEM ESCRITA RECEBIDA' : 'um ÁUDIO RECEBIDO (transcrito)');
@@ -3074,7 +3089,9 @@ Responda em JSON com:
 Data em que foi recebido: ${U.fmtDate(date)} (${U.WD[U.weekday(date)]}). Próximo dia útil: ${U.fmtDate(amanha)}.
 Use só o que foi dito. Não invente prazos, horários, nomes nem tarefas.
 Responda em JSON com:
-- "resumo": em poucas linhas, o que ${de || 'a pessoa'} pediu ou informou, com prazos quando ditos (texto simples, um tópico "• " por pedido).
+- "resumo": o texto pronto para copiar e enviar pelo WhatsApp. O tamanho acompanha o conteúdo:
+  • recado curto (um ou poucos pedidos): em poucas linhas, o que ${de || 'a pessoa'} pediu ou informou, com prazos quando ditos, um tópico "• " por pedido;
+  • reunião, conversa longa ou vários assuntos: ${this.MODELO_ATA(date)}
 - "itens": cada pedido ou combinado concreto, um por item, com:
   - "tipo": "tarefa" (algo a fazer), "compromisso" (horário marcado: visita, reunião, entrega), "agenda" (bloco de trabalho com horário definido) ou "imprevisto" (problema relatado que precisa de atenção);
   - "titulo": curto, no infinitivo (ex.: "Enviar o orçamento ao cliente X");
@@ -3083,7 +3100,7 @@ Responda em JSON com:
   - "duracao": minutos, se foi dita; senão 0;
   - "responsavel": vazio quando o pedido é para quem recebeu o áudio (${eu || 'a pessoa que usa o app'}); o nome de outra pessoa da equipe se o pedido for para ela (equipe: ${equipe.join(', ') || 'não cadastrada'});
   - "situacao": "futuro" (a fazer) ou "feito" (se o áudio só informa algo que já aconteceu).`);
-    const r = await this.call({ system, timeout: 120000, parts: [{ text: `Conteúdo recebido (transcrição automática dos áudios, pode ter erros; mensagem escrita como veio):\n"""\n${transcript.trim()}\n"""${notes.trim() ? `\n\nAnotações de quem recebeu:\n"""\n${notes.trim()}\n"""` : ''}` }],
+    const r = await this.call({ system, timeout: transcript.length > 8000 ? 180000 : 120000, parts: [{ text: `Conteúdo recebido (transcrição automática dos áudios, pode ter erros; mensagem escrita como veio):\n"""\n${transcript.trim()}\n"""${notes.trim() ? `\n\nAnotações de quem recebeu:\n"""\n${notes.trim()}\n"""` : ''}` }],
       schema: { type: 'OBJECT', required: ['resumo', 'itens'], properties: { resumo: { type: 'STRING' }, itens: this.ITENS_SCHEMA } } });
     return { resumo: this.tidy(String(r.resumo || '')), itens: this.itensNorm(r.itens, eu) };
   },
@@ -5629,7 +5646,7 @@ Views.gravacoes = {
     const aud = g.tipo === 'audio';
     return `<div class="card"><div class="card-h"><h3>${U.icon(aud ? 'upload' : 'list')} ${aud ? 'Resumo' : 'Relatório do dia'}</h3></div>
         <div class="ata pre">${U.esc(g.resumo)}</div>
-        <div class="gv-acts">${aud ? '' : `<a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(g.resumo)}">${U.icon('chat', 15)} Enviar pelo WhatsApp</a>`}<button class="btn ghost" data-act="gvCopy" data-id="${g.id}">${U.icon('download', 15)} Copiar</button></div>
+        <div class="gv-acts">${`<a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(g.resumo)}">${U.icon('chat', 15)} Enviar pelo WhatsApp</a>`}<button class="btn ghost" data-act="gvCopy" data-id="${g.id}">${U.icon('download', 15)} Copiar</button></div>
       </div>
       <div class="card"><div class="card-h"><h3>${U.icon('calendar')} O que o app identificou</h3></div>
         ${itens.length ? `<p class="muted small">${aud ? 'Confira o tipo de cada item e desmarque o que não quer anotar.' : 'Confira o tipo de cada item e desmarque o que não quer anotar. O que já foi feito hoje fica só no relatório, a não ser que você marque.'}</p>
