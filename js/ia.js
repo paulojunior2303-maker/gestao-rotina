@@ -188,6 +188,7 @@ Responda em JSON com:
 
   /* Modelo de ata detalhada (pedido do usuário: o resumo de uma reunião longa não pode sair básico).
      Só a estrutura genérica; o conteúdo vem sempre da transcrição. */
+  ATA_MIN: 1200,
   MODELO_ATA(date) {
     const eu = this.usuario();
     return `escreva uma ATA DE REUNIÃO completa e detalhada, sem deixar de fora nenhum assunto tratado:
@@ -204,13 +205,14 @@ Responda em JSON com:
   async recado({ date, transcript, de = '', notes = '', equipe = [], escrito = false, fontes = '' }) {
     fontes = fontes || (escrito ? 'uma MENSAGEM ESCRITA RECEBIDA' : 'um ÁUDIO RECEBIDO (transcrito)');
     const eu = this.usuario(), amanha = D.nextWorkday(date);
+    /* Decidido aqui, não pela IA (ela tendia a resumir em tópicos): conteúdo longo (~1,5 min de fala) vira ata detalhada */
+    const ata = transcript.trim().length > IA.ATA_MIN;
     const system = this.system(`Tarefa: /recado. Abaixo está o conteúdo de ${fontes} ${de ? `de ${de}` : '(de outra pessoa)'} por ${eu || 'quem usa o aplicativo'} (não foi gravado nem escrito por quem usa o app). Se houver mais de um áudio ou áudio e texto, junte tudo num pedido só, sem repetir itens.
 Data em que foi recebido: ${U.fmtDate(date)} (${U.WD[U.weekday(date)]}). Próximo dia útil: ${U.fmtDate(amanha)}.
 Use só o que foi dito. Não invente prazos, horários, nomes nem tarefas.
 Responda em JSON com:
-- "resumo": o texto pronto para copiar e enviar pelo WhatsApp. O tamanho acompanha o conteúdo:
-  • recado curto (um ou poucos pedidos): em poucas linhas, o que ${de || 'a pessoa'} pediu ou informou, com prazos quando ditos, um tópico "• " por pedido;
-  • reunião, conversa longa ou vários assuntos: ${this.MODELO_ATA(date)}
+- "resumo": o texto pronto para copiar e enviar pelo WhatsApp. ${ata ? `É uma reunião ou conversa longa: NÃO faça um resumo em tópicos soltos; ${this.MODELO_ATA(date)}
+    O documento deve ser longo e completo: cada assunto com seu parágrafo de explicação e todos os pontos ditos (normalmente de 4 a 8 seções e várias linhas por seção). Um resumo curto está errado.` : `Em poucas linhas, o que ${de || 'a pessoa'} pediu ou informou, com prazos quando ditos, um tópico "• " por pedido.`}
 - "itens": cada pedido ou combinado concreto, um por item, com:
   - "tipo": "tarefa" (algo a fazer), "compromisso" (horário marcado: visita, reunião, entrega), "agenda" (bloco de trabalho com horário definido) ou "imprevisto" (problema relatado que precisa de atenção);
   - "titulo": curto, no infinitivo (ex.: "Enviar o orçamento ao cliente X");
