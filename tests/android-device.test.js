@@ -59,7 +59,8 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !m.text().includes('status of 503')) errs.push(m.text()); });   // 503 simulado da IA
   const URL = 'http://localhost:8765/android-app/www/index.html';
   const W = (ms = 250) => p.waitForTimeout(ms);
-  const tap = async (sel) => { await p.locator(sel).first().scrollIntoViewIfNeeded(); await p.locator(sel).first().tap(); await W(); };
+  // tap() já rola até o elemento; tenta de novo se ele for redesenhado bem na hora (CI lento: "not attached to the DOM")
+  const tap = async (sel) => { for (let i = 0; ; i++) { try { await p.locator(sel).first().tap({ timeout: 8000 }); break; } catch (e) { if (i >= 2) throw e; await W(300); } } await W(); };
   const go = async (r) => { await p.evaluate(r => { location.hash = '#' + r; }, r); await W(300); };
   const M = '.modal-wrap.open';
   const fill = (n, v) => p.fill(`${M} [name="${n}"]`, v);
