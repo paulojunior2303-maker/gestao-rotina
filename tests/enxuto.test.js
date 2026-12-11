@@ -263,6 +263,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await espera(() => S.gravacoes.filter(x => x.tipo === 'audio' && x.status === 'pronta').length === 2, 20000, 'áudios compartilhados analisados');
   const gc = await p.evaluate(() => S.gravacoes.filter(x => x.tipo === 'audio').sort((a, b) => b.at.localeCompare(a.at))[0]);
   check(gc.partes.length === 2 && gc.itens.length === 3 && ia.recado.includes('2 ÁUDIOS RECEBIDOS'), 'os dois áudios viram um pedido só, analisado de uma vez');
+  check(ia.recado.includes('ATA DE REUNIÃO') && ia.recado.includes('Considerações finais') && ia.recado.includes('Sem outros assuntos'), 'reunião ou áudio longo: a IA recebe o modelo da ata detalhada (seções numeradas, pontos definidos, encerramento)');
+  const arrumada = await p.evaluate(() => IA.tidy('ATA DE REUNIÃO\n\n1. Escala\n• Folga fixa\n\n8. Considerações finais:\nTexto final.'));
+  check(arrumada.includes('8. Considerações finais:'), 'a arrumação do texto não separa o número do título "8. Considerações finais:"');
   await p.evaluate(() => Gravador.compartilhado({ id: 78, texto: 'Me liga amanhã às 9h para falar do orçamento', arquivos: [] })); await W(700);
   check((await p.inputValue(`${M} [name=pdTexto]`)).includes('Me liga amanhã'), 'texto compartilhado do WhatsApp entra no campo da mensagem');
   await p.keyboard.press('Escape'); await W();
