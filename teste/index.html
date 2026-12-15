@@ -1416,7 +1416,7 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .task.pendente .tk-title { font-weight: 550; }
 .task-list .tk-grp + .task.pendente, .tk-col .tk-grp + .task.pendente { margin-top: 2px; }
 /* Horários livres (dia e horário obrigatórios na tarefa) */
-.cap-obr { font-style: normal; font-weight: 500; color: var(--muted); font-size: 11px; margin-left: 4px; }
+.cap-obr, .cap-opc { font-style: normal; font-weight: 500; color: var(--muted); font-size: 11px; margin-left: 4px; }
 .cap-livres .cap-chip, .tk-livres .cap-chip { font-variant-numeric: tabular-nums; min-width: 64px; justify-content: center; }
 .cap-chip.sobre i, .cap-ponto { font-style: normal; color: var(--yellow); margin-left: 2px; }
 .cap-nota { margin: -2px 0 0; }
@@ -2756,7 +2756,7 @@ const Reminders = {
     try {
       await LN.createChannel({ id: 'lembretes', name: 'Lembretes', description: 'Prazos, compromissos e resumo do dia', importance: 5, visibility: 1, vibration: true });
       await LN.registerActionTypes({ types: [
-        { id: 'TAREFA', actions: [{ id: 'comecar', title: 'Começar' }, { id: 'ciente', title: 'Parar de avisar' }] },
+        { id: 'TAREFA', actions: [{ id: 'feito', title: 'Concluir' }, { id: 'ciente', title: 'Parar de avisar' }] },
         { id: 'TAREFA_RUN', actions: [{ id: 'feito', title: 'Concluir' }, { id: 'ciente', title: 'Parar de avisar' }] },
         { id: 'AVISO', actions: [{ id: 'ciente', title: 'Ciente' }] },
       ] });
@@ -2781,7 +2781,7 @@ const Reminders = {
   },
 
   onAction(actionId, x) {
-    // Mesma regra do app: o aviso de tarefa parada tem "Começar"; o da tarefa em execução tem "Concluir"
+    // Concluir com um toque também pelo aviso (pedido do usuário). "Começar" fica só para avisos antigos já agendados
     if (actionId === 'comecar' && x.kind === 'tarefa') {
       const t = S.tasks.find(t => t.id === x.id);
       if (t && t.status === 'pendente' && Tasks.pode(t, 'andamento')) { Tasks.setStatus(t, 'andamento'); commit(); UI.toast('Tarefa em execução.'); }
@@ -2789,7 +2789,6 @@ const Reminders = {
     }
     if (actionId === 'feito' && x.kind === 'tarefa') {
       const t = S.tasks.find(t => t.id === x.id);
-      if (t && t.status === 'pendente') { if (Tasks.pode(t, 'andamento')) { Tasks.setStatus(t, 'andamento'); commit(); UI.toast('Tarefa em execução.'); } return; }   // aviso antigo ("Feito") numa tarefa parada: começa
       if (t && OPEN(t.status)) { const nx = Tasks.setStatus(t, 'concluida'); commit(); UI.toast(nx ? `Tarefa concluída pelo aviso. A próxima fica para ${U.fmtShort(nx.dueDate)}.` : 'Tarefa concluída pelo aviso.'); }   // setStatus: tarefa que se repete cria a próxima
       return;
     }
@@ -4757,8 +4756,9 @@ const Occ = {
   /* Começar um imprevisto: vai para a agenda AGORA (30 min, empurrando o resto) e pausa o que estava em execução */
   comecar(o, dur = 30) {
     const t = U.today(), avisos = [];
-    const tk = typeof Tasks !== 'undefined' && Tasks.emExecucao();
-    if (tk) { tk.status = 'pendente'; avisos.push(`“${tk.title}” foi pausada`); }
+    const tks = typeof Tasks !== 'undefined' ? S.tasks.filter(x => x.status === 'andamento') : [];
+    tks.forEach(x => { x.status = 'pendente'; });
+    if (tks.length) avisos.push(tks.length === 1 ? `“${tks[0].title}” foi pausada` : `${tks.length} tarefas foram pausadas`);
     const outro = this.emAndamento(o.id);
     if (outro) { outro.status = 'pendente'; Occ.syncBlock(outro); }
     if (!(o.scheduled && o.scheduled.date === t)) {
@@ -6048,21 +6048,21 @@ const Tasks = {
     const isNew = !x;
     x = x || { priority: 'media', status: 'pendente', category: 'administrativo', startDate: U.today(), ...defaults };
     const obs = [x.description, x.notes].filter(Boolean).join('\n');
-    // Toda tarefa entra na agenda (pedido do usuário): dia e horário obrigatórios, com sugestões de horários livres
-    const dia0 = x.dueDate || U.today();
+    // Dia e horário opcionais (pedido do usuário): nova tarefa já vem com hoje, mas pode apagar
+    const dia0 = isNew ? (x.dueDate || U.today()) : (x.dueDate || '');
     const m = UI.form({
       title: isNew ? 'Nova tarefa' : 'Editar tarefa',
       fields: [
         { name: 'title', label: 'O que precisa fazer?', required: true, value: x.title },
         { name: 'priority', label: 'Prioridade', type: 'select', options: H.prioOptions(), value: x.priority, half: true },
         { name: 'dur', label: 'Duração', type: 'select', options: Tasks.DURS.filter(([v]) => v), value: String(x.dur || 30), half: true },
-        { name: 'dueDate', label: 'Dia', type: 'date', value: dia0, required: true, half: true },
-        { name: 'dueTime', label: 'Horário', type: 'time', value: x.dueTime, required: true, half: true },
+        { name: 'dueDate', label: 'Dia (opcional)', type: 'date', value: dia0, half: true },
+        { name: 'dueTime', label: 'Horário (opcional)', type: 'time', value: x.dueTime, half: true },
         { type: 'html', html: '<div class="tk-livres"></div>' },
         { name: 'responsible', label: 'Quem faz?', value: x.responsible, list: D.techNames(), placeholder: 'Você', half: true },
         { name: 'repeat', label: 'Repetir', type: 'select', options: Tasks.REPEAT, value: x.repeat || '', half: true },
         { name: 'description', label: 'Observação', type: 'textarea', rows: 2, value: obs, placeholder: 'Opcional' },
-        { type: 'html', html: `<p class="muted small tk-form-dica">Dia e horário são obrigatórios: toda tarefa entra na agenda.${isNew ? '' : ` Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.`}</p>` },
+        { type: 'html', html: `<p class="muted small tk-form-dica">Dia e horário são opcionais: sem dia, a tarefa fica em “Sem data”.${isNew ? '' : ` Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.`}</p>` },
       ],
       extra: isNew ? [] : [{ label: `${U.icon('trash', 15)} Excluir`, cls: 'ghost danger-text', onClick: (_, m) => { m.close(); Actions.tkDelete({ id: x.id }); } }],
       onSubmit(v) {
@@ -6086,8 +6086,8 @@ const Tasks = {
     fm.addEventListener('change', e => { if (['dueDate', 'dur', 'dueTime', 'priority'].includes(e.target.name)) pinta(); });
     caixa.addEventListener('click', e => { const b = e.target.closest('[data-livre]'); if (b) { fm.elements.dueTime.value = b.dataset.livre; pinta(); } });
   },
-  /* Botão único (pedido do usuário): ▶ começa; na tarefa em execução vira ✓ e conclui; concluída/cancelada reabre.
-     Assim nada é concluído sem antes ser começado. */
+  /* Botão único: ✓ conclui com um toque (pedido do usuário: sem precisar começar antes); concluída/cancelada reabre.
+     "Começar" continua como opção no ⋯, e várias tarefas podem estar em execução ao mesmo tempo. */
   /* Rápidas (até 15 min, prioridade média/baixa, de hoje ou sem data): ficam juntas para fazer nos intervalos.
      Tarefa grande (1 h ou mais, prioridade alta/urgente): marca para não se perder entre as simples. */
   rapida(x) { const d = Number(x.dur) || 0, t = U.today(); return x.status === 'pendente' && d > 0 && d <= 15 && !['alta', 'urgente'].includes(x.priority) && (!x.dueDate || x.dueDate === t) && !D.taskLate(x); },
@@ -6119,20 +6119,17 @@ const Tasks = {
     if (x.status === 'concluida') return `<button class="tk-ck feito" data-act="tkSet" data-id="${x.id}" data-s="pendente" title="Reabrir" aria-label="Reabrir: ${nome}">${U.icon('check', 13)}</button>`;
     if (x.status === 'cancelada') return `<button class="tk-ck canc" data-act="tkSet" data-id="${x.id}" data-s="pendente" title="Reabrir" aria-label="Reabrir: ${nome}">${U.icon('x', 12)}</button>`;
     if (x.status === 'andamento') return `<button class="tk-ck and" data-act="tkSet" data-id="${x.id}" data-s="concluida" title="Concluir" aria-label="Concluir: ${nome}">${U.icon('check', 14)}</button>`;
-    const outra = this.emExecucao(x.id);
-    return `<button class="tk-ck play ${late ? 'late' : ''} ${outra ? 'bloq' : ''}" data-act="tkSet" data-id="${x.id}" data-s="andamento" title="${outra ? 'Termine ou reagende a tarefa em execução primeiro' : 'Começar'}" aria-label="Começar: ${nome}">${U.icon('play', 11)}</button>`;
+    return `<button class="tk-ck ${late ? 'late' : ''}" data-act="tkSet" data-id="${x.id}" data-s="concluida" title="Concluir" aria-label="Concluir: ${nome}"></button>`;
   },
   /* Pausar com um toque (pedido do usuário: fácil de achar). Fica à vista só na tarefa em execução */
   pausaBtn(x) { return `<button class="tk-pausa" data-act="tkPausar" data-id="${x.id}" title="Pausar" aria-label="Pausar: ${U.esc(x.title)}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg><span>Pausar</span></button>`; },
-  /* Regras: uma tarefa em execução por vez; só conclui o que foi começado */
+  /* Regra que ficou: com um imprevisto em andamento, nenhuma tarefa começa (imprevisto vem antes de tudo).
+     Concluir é sempre um toque e várias tarefas podem estar em execução (pedido do usuário). */
   pode(x, s) {
     if (s === 'andamento') {
-      const oc = Occ.emAndamento();   // imprevisto vem antes de tudo
+      const oc = Occ.emAndamento();
       if (oc) { UI.toast(`Resolva primeiro o imprevisto “${oc.title}”.`, 'warn', { label: 'Ver', onClick: () => App.go('agenda') }); return false; }
-      const outra = this.emExecucao(x.id);
-      if (outra) { UI.toast(`Uma tarefa por vez: conclua ou reagende “${outra.title}” antes de começar outra.`, 'warn', { label: 'Ver', onClick: () => Actions.goTasks({ status: 'andamento' }) }); return false; }
     }
-    if (s === 'concluida' && x.status !== 'andamento') { UI.toast('Comece a tarefa antes de concluir: toque no ▶.', 'warn'); return false; }
     return true;
   },
   /* "Pausar ou reagendar" (pedido do usuário: no lugar de Cancelar, para a tarefa nunca sumir).
@@ -6241,6 +6238,7 @@ Object.assign(Actions, {
     const aberta = OPEN(x.status);
     UI.sheet(x.title, [
       { label: 'Editar', icon: 'edit', onClick: () => Tasks.form(x) },
+      ...(x.status === 'pendente' ? [{ label: 'Começar', hint: 'Marca como em execução', icon: 'play', onClick: () => Actions.tkSet({ id, s: 'andamento' }) }] : []),
       ...(aberta ? [{ label: x.status === 'andamento' ? 'Pausar ou reagendar' : 'Reagendar', hint: x.status === 'andamento' ? 'Para agora e continua mais tarde ou em outro dia' : 'Outro horário hoje ou outro dia', icon: 'calendar', onClick: () => Tasks.reagendar(x) }] : []),
       { label: 'Excluir', icon: 'trash', danger: true, onClick: () => Actions.tkDelete({ id }) },
     ]);
@@ -6681,18 +6679,18 @@ const Capture = {
       // Tarefa: tudo numa tela só (pedido do usuário), sem "Mais detalhes"
       const tm = U.addDays(t, 1);
       const other = st.due && st.due !== t && st.due !== tm;
-      // Toda tarefa entra na agenda (pedido do usuário): dia e horário obrigatórios, com sugestões de horários livres
-      const livres = Agenda.livres(st.due, st.tdur || 30, { prio: st.prio });
-      return `<span class="cap-l">Quando? <em class="cap-obr">obrigatório</em></span>
+      // Dia e horário opcionais (pedido do usuário: nada obrigatório além do texto). Sem data → linha "N tarefas sem data"
+      const livres = st.due ? Agenda.livres(st.due, st.tdur || 30, { prio: st.prio }) : [];
+      return `<span class="cap-l">Quando? <em class="cap-opc">opcional</em></span>
         <div class="cap-chips">${btn('due', t, 'Hoje', st.due === t)}${btn('due', tm, 'Amanhã', st.due === tm)}
-        <span class="cap-date-w"><button type="button" class="cap-chip cap-date ${other ? 'on' : ''}" data-outra-data aria-pressed="${!!other}">${U.icon('calendar', 14)}${other ? U.fmtShort(st.due) : 'Outra data'}</button><input type="date" id="cap-date" class="cap-date-in" min="${t}" value="${other ? st.due : ''}" aria-label="Outra data" tabindex="-1"></span></div>
+        <span class="cap-date-w"><button type="button" class="cap-chip cap-date ${other ? 'on' : ''}" data-outra-data aria-pressed="${!!other}">${U.icon('calendar', 14)}${other ? U.fmtShort(st.due) : 'Outra data'}</button><input type="date" id="cap-date" class="cap-date-in" min="${t}" value="${other ? st.due : ''}" aria-label="Outra data" tabindex="-1"></span>${btn('due', 'sem', 'Sem data', !st.due)}</div>
         <div class="cap-2"><label><span class="cap-l">Prioridade</span>${sel('cap-prio', 'priority', H.prioOptions(), st.prio)}</label>
           <label><span class="cap-l">Duração</span>${sel('cap-dur', 'dur', Tasks.DURS.filter(([v]) => v), st.tdur || 30)}</label></div>
-        <span class="cap-l">Horários livres ${st.due === t ? 'hoje' : st.due === tm ? 'amanhã' : 'em ' + U.fmtShort(st.due)}${Tasks.livresDica(st.prio)}</span>
+        ${st.due ? `<span class="cap-l">Horários livres ${st.due === t ? 'hoje' : st.due === tm ? 'amanhã' : 'em ' + U.fmtShort(st.due)}${Tasks.livresDica(st.prio)}</span>
         <div class="cap-chips cap-livres">${livres.length ? livres.map(l => `<button type="button" class="cap-chip ${st.time === l.h ? 'on' : ''} ${l.sobre ? 'sobre' : ''}" data-livre="${l.h}" title="${l.sobre ? 'No horário de: ' + U.esc(l.sobre) : 'Horário livre'}">${l.h}${l.sobre ? '<i>•</i>' : ''}</button>`).join('') : '<span class="muted small">Nada livre neste dia no expediente. Escolha outro dia ou digite um horário.</span>'}</div>
-        ${livres.some(l => l.sobre) ? '<p class="muted small cap-nota"><i class="cap-ponto">•</i> cai sobre uma atividade da rotina: depois é só tocar em Reorganizar na Agenda.</p>' : ''}
+        ${livres.some(l => l.sobre) ? '<p class="muted small cap-nota"><i class="cap-ponto">•</i> cai sobre uma atividade da rotina: depois é só tocar em Reorganizar na Agenda.</p>' : ''}` : ''}
         ${st.repeat ? `<p class="cap-prev">${U.icon('undo', 14)} <span>Repete: <strong>${Tasks.repeatLabel(st.repeat).toLowerCase()}</strong>.</span></p>` : ''}
-        <div class="cap-2"><label><span class="cap-l">Horário <em class="cap-obr">obrigatório</em></span><input type="time" id="cap-time" class="cap-in" value="${st.time}" required></label>
+        <div class="cap-2">${st.due ? `<label><span class="cap-l">Horário <em class="cap-opc">opcional</em></span><input type="time" id="cap-time" class="cap-in" value="${st.time}"></label>` : ''}
           <label><span class="cap-l">Repetir</span>${sel('cap-rep', 'repeat', Tasks.REPEAT, st.repeat)}</label></div>
         ${whoField('Quem faz?')}
         ${obsField}`;
@@ -6739,7 +6737,7 @@ const Capture = {
       if (b.dataset.type && Capture.OUTROS[b.dataset.type]) { const txt = ta.value.trim(), p = Capture.parse(txt, t); if (st.who) p.who = st.who; m.close(); Capture.OUTROS[b.dataset.type](k, txt, p); return; }
       if (b.dataset.type) { st.type = b.dataset.type; st.touched.type = true; err(''); paint(); return; }
       if (b.dataset.dur !== undefined) { st.dur = +b.dataset.dur; st.touched.dur = true; paint(); return; }
-      if (b.dataset.due !== undefined) { st.due = b.dataset.due || t; st.touched.due = true; paint(); return; }
+      if (b.dataset.due !== undefined) { st.due = b.dataset.due === 'sem' ? '' : (b.dataset.due || t); st.touched.due = true; paint(); return; }
       // "Outra data": abre o calendário do aparelho direto (o campo invisível por cima do botão não abria em alguns Android).
       // Sem showPicker (navegador antigo), mostra o campo de data ao lado do botão.
       if (b.hasAttribute('data-outra-data')) { const i = $('#cap-date'); try { i.showPicker(); } catch (er) { i.classList.add('vis'); i.focus(); try { i.click(); } catch (e2) { /* ignora */ } } return; }
@@ -6777,14 +6775,13 @@ const Capture = {
   save(st, ta, k) {
     const d = Capture.read(st, ta);
     if (!d.title) return 'Escreva em poucas palavras o que é.';
-    if (st.type === 'tarefa' && !st.time) return 'Escolha o horário: toque num horário livre ou digite a hora.';
     const t = U.today();
     if (st.type === 'imprevisto') {
       const now = !!st.dur && k === t;
       const o = { id: U.uid(), createdAt: new Date().toISOString(), scheduled: null, title: d.title, description: (st.obs || '').trim(), priority: st.oprio || 'urgente', status: now ? 'andamento' : 'pendente', date: t, time: U.nowTime(), dueDate: '', dueTime: '', responsible: d.who, notes: '' };
       S.occurrences.push(o);
       if (!now) { commit(); UI.toast('Imprevisto registrado.', 'ok', { label: 'Encaixar na agenda', onClick: () => Agenda.scheduleDialog(o) }); return; }
-      const tk = Tasks.emExecucao(); if (tk) tk.status = 'pendente';   // imprevisto vem antes de tudo: pausa a tarefa em execução
+      S.tasks.forEach(x => { if (x.status === 'andamento') x.status = 'pendente'; });   // imprevisto vem antes de tudo: pausa as tarefas em execução
       const r = Capture.encaixarAgora(o, st.dur);
       commit();
       const over = D.overflowCount(t);
@@ -6794,7 +6791,7 @@ const Capture = {
     const due = d.due || (st.repeat ? t : '');
     S.tasks.push({ id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title: d.title, category: 'administrativo', responsible: d.who, priority: st.prio || 'media', status: 'pendente', startDate: t, dueDate: due, dueTime: due ? d.time || '' : '', dur: due && d.time ? d.dur || 0 : 0, notes: '', repeat: st.repeat || '', description: (st.obs || '').trim() });
     commit();
-    const quando = !due ? 'sem data (aparece hoje na Agenda)' : `${due === t ? 'hoje' : due === U.addDays(t, 1) ? 'amanhã' : U.fmtShort(due)}${d.time ? ' às ' + d.time : ''}`;
+    const quando = !due ? 'sem data' : `${due === t ? 'hoje' : due === U.addDays(t, 1) ? 'amanhã' : U.fmtShort(due)}${d.time ? ' às ' + d.time : ''}`;
     // Tarefa com horário e duração ocupa o horário: avisa se bate com a rotina e oferece reorganizar
     const nb = due && d.time && d.dur && due >= t ? Cal.batem(due, { start: d.time, end: U.fromMin(Math.min(1439, U.toMin(d.time) + d.dur)) }).length : 0;
     if (nb) { UI.toast(`Tarefa criada: ${quando}. Bate com ${U.plural(nb, 'atividade', 'atividades')} da rotina.`, 'warn', { label: 'Reorganizar', onClick: () => { App.ui.agendaDate = due; if (App.route !== 'agenda') App.go('agenda'); setTimeout(() => Replan.open(due), 200); } }); return; }
