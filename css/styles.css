@@ -1478,3 +1478,55 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .calx-semdata strong { font-size: 14px; font-weight: 600; }
 .calx-semdata small { font-size: 12.5px; color: var(--muted); }
 .calx-semdata > .ic:first-child { color: var(--muted); }
+
+/* ===== Relógio do expediente (Início) ===== */
+:root { --clk-dia: #a8650a; --clk-noite: #2f5bbf; --clk-agenda: var(--t-reuniao); --clk-tarefa: var(--t-tarefa); }
+:root[data-theme="dark"] { --clk-dia: #e8a54a; --clk-noite: #6f9bf5; }
+:root[data-contraste="alto"] { --clk-dia: #7a4700; --clk-noite: #1d3f8f; }
+.rlx { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.rlx-wrap { width: 100%; max-width: 340px; margin: 0 auto; }
+.rlx-svg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font-d); }
+.rlx-fundo { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
+.rlx-hr { fill: none; stroke-width: 7; stroke-linecap: butt; opacity: .7; }
+.rlx-hr.d { stroke: var(--clk-dia); } .rlx-hr.n { stroke: var(--clk-noite); }
+.rlx-tk { stroke: var(--muted); stroke-width: 1; opacity: .55; stroke-linecap: round; }
+.rlx-tk.h { stroke-width: 1.8; opacity: .9; }
+.rlx-num { font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.rlx-num.d, .rlx-num .d { fill: var(--clk-dia); } .rlx-num.n, .rlx-num .n { fill: var(--clk-noite); }
+.rlx-topo { font-size: 16px; font-weight: 700; } .rlx-topo .sep { fill: var(--muted); }
+.rlx-it { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.rlx-hit { fill: none; stroke: transparent; stroke-width: 44; pointer-events: stroke; }
+.rlx-arc { fill: none; stroke-width: 13; stroke-linecap: round; transition: stroke-width .15s ease; }
+.rlx-it.agenda .rlx-arc { stroke: var(--clk-agenda); } .rlx-it.tarefa .rlx-arc { stroke: var(--clk-tarefa); }
+.rlx-it.past .rlx-arc { opacity: .32; }
+.rlx-it.sel .rlx-arc { stroke-width: 19; }
+.rlx-it:focus-visible .rlx-arc { stroke: var(--text); }
+.rlx-hora line { stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
+.rlx-hora circle { fill: var(--accent); stroke: var(--bg); stroke-width: 3; }
+.rlx-seg line { stroke: var(--lilac); stroke-width: 1.6; stroke-linecap: round; }
+.rlx-eixo { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
+.rlx-leg { display: flex; justify-content: center; gap: 16px; font-size: 12.5px; color: var(--muted); }
+.rlx-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.rlx-leg i { width: 14px; height: 5px; border-radius: 3px; }
+.rlx-leg i.agenda { background: var(--clk-agenda); } .rlx-leg i.tarefa { background: var(--clk-tarefa); }
+.rlx-vazio { margin: 0; text-align: center; font-size: 13px; color: var(--muted); }
+.rlx-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--clk-agenda); border-radius: 14px; }
+.rlx-card.tarefa { border-left-color: var(--clk-tarefa); }
+.rlx-card-tx { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.rlx-card-tx small { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.rlx-card-tx strong { font-family: var(--font-d); font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.rlx-card-tx span { font-size: 13.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.rlx-card-tx b { font-weight: 600; } .rlx-card-tx b.agora { color: var(--accent); }
+.rlx-card-bt { display: flex; gap: 8px; }
+.rlx-card-bt .btn { min-height: 44px; }
+.rlx-fora { margin: 0; font-size: 12.5px; color: var(--muted); text-align: center; }
+.rlx-fora span { white-space: nowrap; }
+.rlx-sem { padding: 2px 2px 0; }
+.rlx-sem-t { font-family: var(--font); font-size: 13px; font-weight: 600; color: var(--muted); margin: 4px 0 2px; }
+.rlx-sem ul { list-style: none; margin: 0; padding: 0; }
+.rlx-sem li { display: flex; align-items: center; gap: 4px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.rlx-sem li:last-child { border-bottom: 0; }
+.rlx-ck { flex: none; width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: pointer; }
+.rlx-ck span { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border-strong); transition: border-color .15s, background .15s; }
+.rlx-ck:hover span, .rlx-ck:focus-visible span { border-color: var(--accent); background: var(--blue-bg); }
+.rlx-sem-n { font-size: 14.5px; overflow-wrap: anywhere; }
