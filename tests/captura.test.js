@@ -128,18 +128,27 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   s = await st();
   const ab = s.tasks.find(x => x.title === 'Ligar para fornecedor às 16:15');
   check(ab && ab.dueDate === today && ab.dueTime === '16:15' && ab.dur === 15 && ab.priority === 'alta' && ab.description === 'Pedir prazo de entrega' && !(s.days[today] || []).some(x => x.title.startsWith('Ligar')), 'vira tarefa de hoje 16:15 com 15 min (sem bloco duplicado na agenda)');
-  // Dia e horário obrigatórios, com horários livres
+  // Dia e horário opcionais (pedido do usuário: nada obrigatório além do texto), com horários livres quando há dia
   await p.tap('#fab'); await W();
   await p.locator(`${M} #cap-t`).fill('Revisar contrato');
-  check(await p.locator(`${M} [data-due=""]`).count() === 0, 'não existe mais "Sem data": toda tarefa entra na agenda');
-  await p.tap(`${M} [data-save]`); await W(150);
-  check((await p.textContent(`${M} .form-error`)).includes('horário') && (await st()).tasks.every(x => x.title !== 'Revisar contrato'), 'sem horário não salva e diz o que falta');
+  check(await p.locator(`${M} [data-due="sem"]`).count() === 1 && (await p.textContent(`${M} .cap`)).includes('opcional'), 'tem "Sem data": dia e horário são opcionais');
   const livres = await p.locator(`${M} [data-livre]`).allTextContents();
   check(livres.length > 0 && !livres.some(h => h.startsWith('16:15')), `mostra horários livres e não oferece o horário já ocupado (${livres.join(', ')})`);
   await p.locator(`${M} [data-livre]`).first().tap(); await W(150);
   check((await p.inputValue(`${M} #cap-time`)) === livres[0].replace('•', '').trim(), 'tocar num horário livre preenche o horário');
   await p.tap(`${M} [data-save]`); await W();
   check((await st()).tasks.some(x => x.title === 'Revisar contrato' && x.dueTime && x.dueDate === today), 'tarefa salva no dia e horário escolhidos');
+  await p.tap('#fab'); await W();
+  await p.locator(`${M} #cap-t`).fill('Conferir estoque');
+  await p.tap(`${M} [data-save]`); await W();
+  check(await p.locator(M).count() === 0 && (await st()).tasks.some(x => x.title === 'Conferir estoque' && x.dueDate === today && !x.dueTime), 'sem horário também salva (fica em hoje, sem horário)');
+  await p.tap('#fab'); await W();
+  await p.locator(`${M} #cap-t`).fill('Pensar no treinamento');
+  await p.tap(`${M} [data-due="sem"]`); await W(150);
+  check(await p.locator(`${M} #cap-time`).count() === 0 && await p.locator(`${M} [data-livre]`).count() === 0, '"Sem data" esconde horário e horários livres');
+  await p.tap(`${M} [data-save]`); await W();
+  check((await st()).tasks.some(x => x.title === 'Pensar no treinamento' && !x.dueDate && !x.dueTime), 'tarefa sem data salva com um toque');
+  await p.evaluate(() => { S.tasks = S.tasks.filter(x => !['Conferir estoque', 'Pensar no treinamento'].includes(x.title)); commit(); });
   // Tarefa antiga sem data (de antes da regra) continua aparecendo hoje
   await p.evaluate(() => { S.tasks.push({ id: 'sd1', title: 'Organizar o almoxarifado', status: 'pendente', dueDate: '', dueTime: '', priority: 'media', category: 'administrativo', createdAt: new Date().toISOString() }); commit(); });
   // Tarefa atrasada (de ontem)

@@ -98,9 +98,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await shot('8-form-curto'); await fits('Formulário de tarefa');
   await p.locator(`${M} [name=title]`).fill('Tarefa com descrição'); await p.locator(`${M} [name=description]`).fill('Detalhe importante');
   await tap(`${M} [data-submit]`);
-  check(await p.locator(M).count() === 1 && (await st()).tasks.every(t => t.title !== 'Tarefa com descrição'), 'sem horário o formulário não salva (dia e horário obrigatórios)');
-  await p.locator(`${M} .tk-livres [data-livre]`).first().tap(); await W(200);
-  await tap(`${M} [data-submit]`);
+  check(await p.locator(M).count() === 0 && (await st()).tasks.some(t => t.title === 'Tarefa com descrição' && !t.dueTime), 'sem horário o formulário salva (dia e horário opcionais)');
   await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Tarefa com descrição'); x.notes = 'Nota antiga'; x.category = 'campo'; commit(); });
   await p.locator('.task', { hasText: 'Tarefa com descrição' }).locator('.tk-body').tap(); await W();
   check((await p.inputValue(`${M} [name=description]`)) === 'Detalhe importante\nNota antiga', 'ao editar, descrição e observações antigas aparecem juntas em "Observação"');

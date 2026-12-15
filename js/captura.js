@@ -101,18 +101,18 @@ const Capture = {
       // Tarefa: tudo numa tela só (pedido do usuário), sem "Mais detalhes"
       const tm = U.addDays(t, 1);
       const other = st.due && st.due !== t && st.due !== tm;
-      // Toda tarefa entra na agenda (pedido do usuário): dia e horário obrigatórios, com sugestões de horários livres
-      const livres = Agenda.livres(st.due, st.tdur || 30, { prio: st.prio });
-      return `<span class="cap-l">Quando? <em class="cap-obr">obrigatório</em></span>
+      // Dia e horário opcionais (pedido do usuário: nada obrigatório além do texto). Sem data → linha "N tarefas sem data"
+      const livres = st.due ? Agenda.livres(st.due, st.tdur || 30, { prio: st.prio }) : [];
+      return `<span class="cap-l">Quando? <em class="cap-opc">opcional</em></span>
         <div class="cap-chips">${btn('due', t, 'Hoje', st.due === t)}${btn('due', tm, 'Amanhã', st.due === tm)}
-        <span class="cap-date-w"><button type="button" class="cap-chip cap-date ${other ? 'on' : ''}" data-outra-data aria-pressed="${!!other}">${U.icon('calendar', 14)}${other ? U.fmtShort(st.due) : 'Outra data'}</button><input type="date" id="cap-date" class="cap-date-in" min="${t}" value="${other ? st.due : ''}" aria-label="Outra data" tabindex="-1"></span></div>
+        <span class="cap-date-w"><button type="button" class="cap-chip cap-date ${other ? 'on' : ''}" data-outra-data aria-pressed="${!!other}">${U.icon('calendar', 14)}${other ? U.fmtShort(st.due) : 'Outra data'}</button><input type="date" id="cap-date" class="cap-date-in" min="${t}" value="${other ? st.due : ''}" aria-label="Outra data" tabindex="-1"></span>${btn('due', 'sem', 'Sem data', !st.due)}</div>
         <div class="cap-2"><label><span class="cap-l">Prioridade</span>${sel('cap-prio', 'priority', H.prioOptions(), st.prio)}</label>
           <label><span class="cap-l">Duração</span>${sel('cap-dur', 'dur', Tasks.DURS.filter(([v]) => v), st.tdur || 30)}</label></div>
-        <span class="cap-l">Horários livres ${st.due === t ? 'hoje' : st.due === tm ? 'amanhã' : 'em ' + U.fmtShort(st.due)}${Tasks.livresDica(st.prio)}</span>
+        ${st.due ? `<span class="cap-l">Horários livres ${st.due === t ? 'hoje' : st.due === tm ? 'amanhã' : 'em ' + U.fmtShort(st.due)}${Tasks.livresDica(st.prio)}</span>
         <div class="cap-chips cap-livres">${livres.length ? livres.map(l => `<button type="button" class="cap-chip ${st.time === l.h ? 'on' : ''} ${l.sobre ? 'sobre' : ''}" data-livre="${l.h}" title="${l.sobre ? 'No horário de: ' + U.esc(l.sobre) : 'Horário livre'}">${l.h}${l.sobre ? '<i>•</i>' : ''}</button>`).join('') : '<span class="muted small">Nada livre neste dia no expediente. Escolha outro dia ou digite um horário.</span>'}</div>
-        ${livres.some(l => l.sobre) ? '<p class="muted small cap-nota"><i class="cap-ponto">•</i> cai sobre uma atividade da rotina: depois é só tocar em Reorganizar na Agenda.</p>' : ''}
+        ${livres.some(l => l.sobre) ? '<p class="muted small cap-nota"><i class="cap-ponto">•</i> cai sobre uma atividade da rotina: depois é só tocar em Reorganizar na Agenda.</p>' : ''}` : ''}
         ${st.repeat ? `<p class="cap-prev">${U.icon('undo', 14)} <span>Repete: <strong>${Tasks.repeatLabel(st.repeat).toLowerCase()}</strong>.</span></p>` : ''}
-        <div class="cap-2"><label><span class="cap-l">Horário <em class="cap-obr">obrigatório</em></span><input type="time" id="cap-time" class="cap-in" value="${st.time}" required></label>
+        <div class="cap-2">${st.due ? `<label><span class="cap-l">Horário <em class="cap-opc">opcional</em></span><input type="time" id="cap-time" class="cap-in" value="${st.time}"></label>` : ''}
           <label><span class="cap-l">Repetir</span>${sel('cap-rep', 'repeat', Tasks.REPEAT, st.repeat)}</label></div>
         ${whoField('Quem faz?')}
         ${obsField}`;
@@ -159,7 +159,7 @@ const Capture = {
       if (b.dataset.type && Capture.OUTROS[b.dataset.type]) { const txt = ta.value.trim(), p = Capture.parse(txt, t); if (st.who) p.who = st.who; m.close(); Capture.OUTROS[b.dataset.type](k, txt, p); return; }
       if (b.dataset.type) { st.type = b.dataset.type; st.touched.type = true; err(''); paint(); return; }
       if (b.dataset.dur !== undefined) { st.dur = +b.dataset.dur; st.touched.dur = true; paint(); return; }
-      if (b.dataset.due !== undefined) { st.due = b.dataset.due || t; st.touched.due = true; paint(); return; }
+      if (b.dataset.due !== undefined) { st.due = b.dataset.due === 'sem' ? '' : (b.dataset.due || t); st.touched.due = true; paint(); return; }
       // "Outra data": abre o calendário do aparelho direto (o campo invisível por cima do botão não abria em alguns Android).
       // Sem showPicker (navegador antigo), mostra o campo de data ao lado do botão.
       if (b.hasAttribute('data-outra-data')) { const i = $('#cap-date'); try { i.showPicker(); } catch (er) { i.classList.add('vis'); i.focus(); try { i.click(); } catch (e2) { /* ignora */ } } return; }
@@ -197,7 +197,6 @@ const Capture = {
   save(st, ta, k) {
     const d = Capture.read(st, ta);
     if (!d.title) return 'Escreva em poucas palavras o que é.';
-    if (st.type === 'tarefa' && !st.time) return 'Escolha o horário: toque num horário livre ou digite a hora.';
     const t = U.today();
     if (st.type === 'imprevisto') {
       const now = !!st.dur && k === t;
@@ -214,7 +213,7 @@ const Capture = {
     const due = d.due || (st.repeat ? t : '');
     S.tasks.push({ id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title: d.title, category: 'administrativo', responsible: d.who, priority: st.prio || 'media', status: 'pendente', startDate: t, dueDate: due, dueTime: due ? d.time || '' : '', dur: due && d.time ? d.dur || 0 : 0, notes: '', repeat: st.repeat || '', description: (st.obs || '').trim() });
     commit();
-    const quando = !due ? 'sem data (aparece hoje na Agenda)' : `${due === t ? 'hoje' : due === U.addDays(t, 1) ? 'amanhã' : U.fmtShort(due)}${d.time ? ' às ' + d.time : ''}`;
+    const quando = !due ? 'sem data' : `${due === t ? 'hoje' : due === U.addDays(t, 1) ? 'amanhã' : U.fmtShort(due)}${d.time ? ' às ' + d.time : ''}`;
     // Tarefa com horário e duração ocupa o horário: avisa se bate com a rotina e oferece reorganizar
     const nb = due && d.time && d.dur && due >= t ? Cal.batem(due, { start: d.time, end: U.fromMin(Math.min(1439, U.toMin(d.time) + d.dur)) }).length : 0;
     if (nb) { UI.toast(`Tarefa criada: ${quando}. Bate com ${U.plural(nb, 'atividade', 'atividades')} da rotina.`, 'warn', { label: 'Reorganizar', onClick: () => { App.ui.agendaDate = due; if (App.route !== 'agenda') App.go('agenda'); setTimeout(() => Replan.open(due), 200); } }); return; }
