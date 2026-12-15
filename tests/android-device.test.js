@@ -193,29 +193,29 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await go('tarefas');
   await p.evaluate(() => Tasks.form(null)); await W(); await fill('title', 'Cobrar relatório'); await fill('responsible', 'Carlos'); await fill('dueDate', today); await fill('dueTime', '16:00'); await save();
   await p.evaluate(() => Tasks.form(null)); await W(); await fill('title', 'Conferir estoque'); await save();
-  check(await p.locator(`${M} .form-error:not([hidden]), ${M} :invalid`).count() > 0 || await p.locator(M).count() === 1, 'tarefa sem horário não é salva (horário obrigatório)');
+  check(await p.locator(M).count() === 0 && await p.evaluate(() => S.tasks.some(t => t.title === 'Conferir estoque' && !t.dueTime)), 'tarefa sem horário é salva (horário opcional)');
+  await p.evaluate(() => Tasks.form(S.tasks.find(t => t.title === 'Conferir estoque'))); await W();
   await fill('dueDate', await p.evaluate(() => U.addDays(U.today(), 1))); await W(200);   // o teste roda à noite: hoje já passou do expediente
   check(await p.locator(`${M} .tk-livres [data-livre]`).count() > 0, 'o formulário mostra horários livres');
   await p.locator(`${M} .tk-livres [data-livre]`).first().tap(); await W(200);
   check((await p.inputValue(`${M} [name=dueTime]`)).length === 5, 'tocar num horário livre preenche o horário');
   await save();
   await overflow('05-tarefas');
-  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet]').tap(); await W(300);   // ▶ começa
-  check((await st()).tasks.find(t => t.title === 'Cobrar relatório').status === 'andamento', 'botão único: o primeiro toque começa a tarefa');
-  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').tap(); await W(300);   // ✓ conclui
-  s = await st(); check(s.tasks.find(t => t.title === 'Cobrar relatório').status === 'concluida', 'botão ✓ conclui a tarefa');
+  check(await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=andamento]').count() === 0, 'tarefa parada não tem ▶: o círculo conclui');
+  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').tap(); await W(300);   // ✓ conclui com um toque
+  s = await st(); check(s.tasks.find(t => t.title === 'Cobrar relatório').status === 'concluida', 'um toque no círculo conclui a tarefa (sem começar antes)');
   check((await p.locator('.stat-chip', { hasText: 'Concluídas' }).textContent()).includes('1'), 'contador "Concluídas" atualiza na hora');
   check(await p.locator('.task', { hasText: 'Cobrar relatório' }).count() === 0, 'tarefa concluída sai da lista de abertas');
   await tap('[data-act=tkStatusF][data-v=concluida]'); check(await p.locator('.task').count() === 1, 'filtro mostra as tarefas concluídas');
   await p.locator('.task').first().locator('[data-act=tkSet][data-s=pendente]').tap(); await W(300);
   s = await st(); check(s.tasks.find(t => t.title === 'Cobrar relatório').status === 'pendente', 'botão ↶ reabre a tarefa');
   await tap('[data-act=tkStatusF][data-v=abertas]');
-  await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkSet][data-s=andamento]').tap(); await W(300);
-  s = await st(); check(s.tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', 'botão ▶ marca em execução');
+  await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
+  await tap('.sheet-item:has-text("Começar")'); await W(300);
+  s = await st(); check(s.tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', '"Começar" no ⋯ marca em execução');
   await p.evaluate(() => { S.tasks.push({ id: 'outra', title: 'Outra tarefa', status: 'pendente', priority: 'media', category: 'administrativo', createdAt: '' }); commit(); }); await W(300);
-  check(await p.locator('.task', { hasText: 'Outra tarefa' }).locator('.tk-ck.bloq').count() === 1, 'com uma tarefa em execução, o ▶ das outras fica apagado');
-  await p.locator('.task', { hasText: 'Outra tarefa' }).locator('[data-act=tkSet]').tap(); await W(300);
-  check((await st()).tasks.find(t => t.id === 'outra').status === 'pendente' && (await p.locator('.toast').last().textContent()).includes('Uma tarefa por vez'), 'não deixa começar duas tarefas ao mesmo tempo');
+  await p.evaluate(() => Actions.tkSet({ id: 'outra', s: 'andamento' })); await W(300);
+  check((await st()).tasks.filter(t => t.status === 'andamento').length === 2, 'várias tarefas podem estar em execução ao mesmo tempo');
   await p.evaluate(() => { S.tasks = S.tasks.filter(t => t.id !== 'outra'); commit(); }); await W(300);
   const run = p.locator('.task.andamento', { hasText: 'Conferir estoque' });
   check(await run.count() === 1 && (await run.textContent()).includes('em execução') && (await p.locator('.tk-grp').first().textContent()).includes('Em execução') && await run.evaluate(e => getComputedStyle(e).boxShadow.includes('inset')), 'tarefa em execução fica destacada, no topo da lista');
@@ -223,7 +223,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   check(await run.locator('.tk-pausa').isVisible(), 'botão "Pausar" à vista na tarefa em execução');
   await run.locator('.tk-pausa').tap(); await W(300);
   check((await st()).tasks.find(t => t.title === 'Conferir estoque').status === 'pendente' && (await p.locator('.toast').last().textContent()).includes('Reagendar'), 'um toque em Pausar para a tarefa (e o aviso oferece Reagendar)');
-  await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkSet][data-s=andamento]').tap(); await W(300);
+  await p.evaluate(() => Actions.tkSet({ id: S.tasks.find(t => t.title === 'Conferir estoque').id, s: 'andamento' })); await W(300);
   await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
   check(await p.locator('.sheet-item:has-text("Cancelar")').count() === 0 && await p.locator('.sheet-item:has-text("Pausar ou reagendar")').count() === 1, '⋯ não tem mais Cancelar: tem "Pausar ou reagendar"');
   await tap('.sheet-item:has-text("Pausar ou reagendar")'); await W(300);
@@ -232,7 +232,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await tap(`${M} .rg-op:has-text("Amanhã")`); await W(300);
   s = await st(); const re = s.tasks.find(t => t.title === 'Conferir estoque');
   check(re.status === 'pendente' && re.dueDate === (await p.evaluate(() => U.addDays(U.today(), 1))), '"Amanhã" pausa e passa a tarefa para amanhã (ela continua na lista)');
-  await tap('.toast .link'); await W(300);
+  await p.locator('.toast', { hasText: 'Reagendada' }).locator('.link').tap(); await W(300);
   check((await st()).tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', '"Desfazer" volta como estava');
   await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
   await p.keyboard.press('Escape'); await W(300);

@@ -77,8 +77,9 @@ const Occ = {
   /* Começar um imprevisto: vai para a agenda AGORA (30 min, empurrando o resto) e pausa o que estava em execução */
   comecar(o, dur = 30) {
     const t = U.today(), avisos = [];
-    const tk = typeof Tasks !== 'undefined' && Tasks.emExecucao();
-    if (tk) { tk.status = 'pendente'; avisos.push(`“${tk.title}” foi pausada`); }
+    const tks = typeof Tasks !== 'undefined' ? S.tasks.filter(x => x.status === 'andamento') : [];
+    tks.forEach(x => { x.status = 'pendente'; });
+    if (tks.length) avisos.push(tks.length === 1 ? `“${tks[0].title}” foi pausada` : `${tks.length} tarefas foram pausadas`);
     const outro = this.emAndamento(o.id);
     if (outro) { outro.status = 'pendente'; Occ.syncBlock(outro); }
     if (!(o.scheduled && o.scheduled.date === t)) {

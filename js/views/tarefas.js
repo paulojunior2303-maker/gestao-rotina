@@ -165,8 +165,8 @@ const Tasks = {
     fm.addEventListener('change', e => { if (['dueDate', 'dur', 'dueTime', 'priority'].includes(e.target.name)) pinta(); });
     caixa.addEventListener('click', e => { const b = e.target.closest('[data-livre]'); if (b) { fm.elements.dueTime.value = b.dataset.livre; pinta(); } });
   },
-  /* Botão único (pedido do usuário): ▶ começa; na tarefa em execução vira ✓ e conclui; concluída/cancelada reabre.
-     Assim nada é concluído sem antes ser começado. */
+  /* Botão único: ✓ conclui com um toque (pedido do usuário: sem precisar começar antes); concluída/cancelada reabre.
+     "Começar" continua como opção no ⋯, e várias tarefas podem estar em execução ao mesmo tempo. */
   /* Rápidas (até 15 min, prioridade média/baixa, de hoje ou sem data): ficam juntas para fazer nos intervalos.
      Tarefa grande (1 h ou mais, prioridade alta/urgente): marca para não se perder entre as simples. */
   rapida(x) { const d = Number(x.dur) || 0, t = U.today(); return x.status === 'pendente' && d > 0 && d <= 15 && !['alta', 'urgente'].includes(x.priority) && (!x.dueDate || x.dueDate === t) && !D.taskLate(x); },
@@ -198,20 +198,17 @@ const Tasks = {
     if (x.status === 'concluida') return `<button class="tk-ck feito" data-act="tkSet" data-id="${x.id}" data-s="pendente" title="Reabrir" aria-label="Reabrir: ${nome}">${U.icon('check', 13)}</button>`;
     if (x.status === 'cancelada') return `<button class="tk-ck canc" data-act="tkSet" data-id="${x.id}" data-s="pendente" title="Reabrir" aria-label="Reabrir: ${nome}">${U.icon('x', 12)}</button>`;
     if (x.status === 'andamento') return `<button class="tk-ck and" data-act="tkSet" data-id="${x.id}" data-s="concluida" title="Concluir" aria-label="Concluir: ${nome}">${U.icon('check', 14)}</button>`;
-    const outra = this.emExecucao(x.id);
-    return `<button class="tk-ck play ${late ? 'late' : ''} ${outra ? 'bloq' : ''}" data-act="tkSet" data-id="${x.id}" data-s="andamento" title="${outra ? 'Termine ou reagende a tarefa em execução primeiro' : 'Começar'}" aria-label="Começar: ${nome}">${U.icon('play', 11)}</button>`;
+    return `<button class="tk-ck ${late ? 'late' : ''}" data-act="tkSet" data-id="${x.id}" data-s="concluida" title="Concluir" aria-label="Concluir: ${nome}"></button>`;
   },
   /* Pausar com um toque (pedido do usuário: fácil de achar). Fica à vista só na tarefa em execução */
   pausaBtn(x) { return `<button class="tk-pausa" data-act="tkPausar" data-id="${x.id}" title="Pausar" aria-label="Pausar: ${U.esc(x.title)}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg><span>Pausar</span></button>`; },
-  /* Regras: uma tarefa em execução por vez; só conclui o que foi começado */
+  /* Regra que ficou: com um imprevisto em andamento, nenhuma tarefa começa (imprevisto vem antes de tudo).
+     Concluir é sempre um toque e várias tarefas podem estar em execução (pedido do usuário). */
   pode(x, s) {
     if (s === 'andamento') {
-      const oc = Occ.emAndamento();   // imprevisto vem antes de tudo
+      const oc = Occ.emAndamento();
       if (oc) { UI.toast(`Resolva primeiro o imprevisto “${oc.title}”.`, 'warn', { label: 'Ver', onClick: () => App.go('agenda') }); return false; }
-      const outra = this.emExecucao(x.id);
-      if (outra) { UI.toast(`Uma tarefa por vez: conclua ou reagende “${outra.title}” antes de começar outra.`, 'warn', { label: 'Ver', onClick: () => Actions.goTasks({ status: 'andamento' }) }); return false; }
     }
-    if (s === 'concluida' && x.status !== 'andamento') { UI.toast('Comece a tarefa antes de concluir: toque no ▶.', 'warn'); return false; }
     return true;
   },
   /* "Pausar ou reagendar" (pedido do usuário: no lugar de Cancelar, para a tarefa nunca sumir).
@@ -320,6 +317,7 @@ Object.assign(Actions, {
     const aberta = OPEN(x.status);
     UI.sheet(x.title, [
       { label: 'Editar', icon: 'edit', onClick: () => Tasks.form(x) },
+      ...(x.status === 'pendente' ? [{ label: 'Começar', hint: 'Marca como em execução', icon: 'play', onClick: () => Actions.tkSet({ id, s: 'andamento' }) }] : []),
       ...(aberta ? [{ label: x.status === 'andamento' ? 'Pausar ou reagendar' : 'Reagendar', hint: x.status === 'andamento' ? 'Para agora e continua mais tarde ou em outro dia' : 'Outro horário hoje ou outro dia', icon: 'calendar', onClick: () => Tasks.reagendar(x) }] : []),
       { label: 'Excluir', icon: 'trash', danger: true, onClick: () => Actions.tkDelete({ id }) },
     ]);

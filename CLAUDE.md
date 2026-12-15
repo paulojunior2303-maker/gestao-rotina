@@ -50,10 +50,10 @@ e diga o que mudou e como testar no celular.
   (pedido do usuário: poluíam o dia): viram uma linha só, `Cal.semDataLinha` (`.calx-semdata`, "N tarefas sem data"), no dia de hoje do Calendário e da Agenda,
   que abre Tarefas filtrada em Sem data (`tkSemData`); nas duas listas a tarefa tem ✓/↶ (`Cal.check` → `tkSet`). "Intervalo agora" (flexível) fica no topo da Agenda (`.ag-btns`).
   Blocos da rotina (`S.days`) continuam: vêm da rotina padrão e o `Actions.agNew` segue existindo (formulário completo), mas sem botão no "+".
-- **Dia e horário obrigatórios na tarefa** (pedido do usuário: toda tarefa entra na agenda): no "+" não há mais "Sem data", o horário é exigido ao salvar e
-  a duração padrão é 30 min; `Agenda.livres(dia, dur)` sugere até 6 horários (livres de tarefas, compromissos, intervalo e horário fixo; primeiro os sem rotina,
-  depois os que caem sobre uma atividade da rotina, marcados com "•"). `Tasks.form` também exige dia e horário e mostra os mesmos horários livres (`.tk-livres`).
-  Tarefas antigas sem data/horário continuam aparecendo (hoje / "Sem horário").
+- **Dia e horário opcionais na tarefa** (pedido do usuário, 15/12/2026: nada obrigatório além do texto; antes eram obrigatórios): no "+" o "Quando?" tem
+  Hoje · Amanhã · Outra data · **Sem data** (`data-due="sem"`; sem data esconde horário e horários livres); o horário é opcional. `Tasks.form` também
+  ("Dia (opcional)", "Horário (opcional)"); nova tarefa já vem com hoje. `Agenda.livres(dia, dur)` continua sugerindo horários quando há dia.
+  Sem data → linha "N tarefas sem data".
 - **Formulário de tarefa enxuto (pedido do usuário)**: tudo numa tela só, sem "Mais detalhes"/"Mais opções". No "+" (`Capture`, aba Tarefa): Quando, Prioridade + Duração
   (`#cap-prio`, `#cap-dur`, `Tasks.DURS`), horários livres, Horário + Repetir (`#cap-time`, `#cap-rep`), Quem faz e Observação (`#cap-obs` → `description`). Aba Imprevisto: tempo agora,
   Quem resolve, Prioridade + Prazo para resolver (`#cap-oprio`, `#cap-odue`) e Observação. **Não há mais "Mais detalhes"** (nem `Capture.details`).
@@ -110,12 +110,13 @@ e diga o que mudou e como testar no celular.
   Testes: `tests/visual.test.js`.
 - **Design v3 (6 sugestões, no teste; bloco "Design v3" no fim de `css/styles.css`)**: (1) Tarefas como lista de papel: linha fina, círculo `.tk-ck` para concluir
   (`tkSet`), grupos por quando (`.tk-grp`: atrasadas, hoje, amanhã, próximos 7 dias, mais adiante, sem data), prioridade só alta/urgente em palavra (`.tk-prio`), abas sublinhadas
-  (`.tk-abas`, ainda `.stat-chip`); **botão único** (`Tasks.botao`, pedido do usuário) no lugar do círculo: ▶ começa → na tarefa em execução vira ✓ e conclui → concluída/cancelada reabre.
-  Regras em `Tasks.pode` (chamado por `tkSet` e pelos avisos): **só conclui o que foi começado** e **só uma tarefa em execução por vez** (para trocar: concluir ou
-  **"Pausar ou reagendar"** no ⋯, `Tasks.reagendar`: só pausar, daqui a 1 h/2 h, fim do expediente, outro horário hoje, amanhã, próximo dia útil, segunda ou outra data;
+  (`.tk-abas`, ainda `.stat-chip`); **botão único** (`Tasks.botao`, pedido do usuário) no lugar do círculo: ✓ conclui (também a em execução) → concluída/cancelada reabre.
+  **Concluir é um toque** (pedido do usuário, 15/12/2026): o botão da tarefa parada é o círculo ✓ (`data-s="concluida"`), sem ▶ e sem precisar começar;
+  "Começar" ficou como opção no ⋯ (`tkMore`) e **várias tarefas podem estar em execução** ao mesmo tempo. `Tasks.pode` só impede começar com imprevisto em andamento
+  (que pausa todas as tarefas em execução). "Pausar ou reagendar" no ⋯, `Tasks.reagendar`: só pausar, daqui a 1 h/2 h, fim do expediente, outro horário hoje, amanhã, próximo dia útil, segunda ou outra data;
   sempre volta para pendente, com "Desfazer"). **Pausar à vista** (`Tasks.pausaBtn` → `tkPausar`): botão "⏸ Pausar" na tarefa em execução (na lista do Início e na Agenda só o ícone);
-  um toque pausa e o aviso oferece "Reagendar"). **Não há mais "Cancelar"** na interface (pedido do usuário: a tarefa nunca some); as canceladas antigas ficam em "Todas" e reabrem pelo botão. Com uma em execução, o ▶ das outras fica apagado (`.bloq`). Calendário e Agenda usam o mesmo
-  botão (`Cal.check` → `Tasks.botao`). Avisos do Android: `TAREFA` tem "Começar" (`comecar`), `TAREFA_RUN` (em execução) tem "Concluir" (`feito`). O ⋯ (`tkMore`) tem Pausar ou reagendar, Editar e Excluir.
+  um toque pausa e o aviso oferece "Reagendar"). **Não há mais "Cancelar"** na interface (pedido do usuário: a tarefa nunca some); as canceladas antigas ficam em "Todas" e reabrem pelo botão. Calendário e Agenda usam o mesmo
+  botão (`Cal.check` → `Tasks.botao`). Avisos do Android: `TAREFA` e `TAREFA_RUN` têm "Concluir" (`feito`; `comecar` só para avisos antigos já agendados). O ⋯ (`tkMore`) tem Pausar ou reagendar, Editar e Excluir.
   **Tarefa em execução destacada** (`.task.andamento`, `.calx-it.run`, `.blk-it.run`; `run` em `Cal.itemsOn`): fundo roxo, faixa à esquerda, "em execução" com ponto pulsando (`.run-dot`)
   e grupo próprio no topo ("Em execução agora", `g-execucao`), também na lista do dia do Início e na Agenda. **Tarefa esperando começar** (pedido do usuário): cartão discreto no mesmo estilo
   (`.task.pendente`: superfície, borda, faixa à esquerda na cor da prioridade via `--fx`/classe `p-<prioridade>`, atrasada com fundo avermelhado, ▶ com fundo roxo-claro). (2) Início com a data grande (`Views.dashboard.diaHero`: `.dh-n` + resumo de
