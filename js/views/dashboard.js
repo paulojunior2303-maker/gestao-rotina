@@ -33,7 +33,7 @@ Views.dashboard = {
     const atencao = Gravador.list().filter(g => g.status !== 'gravando' && (!g.tipo || g.status === 'pendente')).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4);
     return `
     ${Updater.banner()}
-    ${Views.dashboard.diaHero()}
+    ${Relogio.html()}
     ${Occ.painel()}
     ${Tasks.focoHtml()}
     ${Views.dashboard.iphoneCard()}

@@ -90,6 +90,12 @@ e diga o que mudou e como testar no celular.
   o dia escolhido numa lista única por horário: blocos da rotina + reuniões/compromissos/prazos (`.blk-it`). O dia da agenda é `App.ui.agendaDate`, sincronizado com `Cal.sync`.
   O planejamento semanal/mensal (foco, checklist, metas das 4 semanas) foi retirado da interface a pedido do usuário; `S.weekly`/`S.monthly` continuam guardados.
   `#semanal`/`#mensal` antigos redirecionam para a Agenda.
+- **Relógio do expediente** (`js/relogio.js`, `Relogio`; no topo do Início, no lugar da data grande, com o calendário do mês logo abaixo): o círculo inteiro é o
+  expediente de Configurações (`workStart`/`workEnd`; início e fim juntos no topo, "18 · 08"; acima de 12 h, números de 2 em 2). Anel por hora (dia 06h–18h `--clk-dia`, noite
+  `--clk-noite`), arcos de `S.events` (agenda, `--clk-agenda`) e tarefas com `dueTime` (`--clk-tarefa`; sem fim/duração = 30 min só no desenho), passados apagados.
+  Ponteiro da hora só no expediente de dia útil; segundos sempre (`Relogio.tick`, timer limpo quando sai da tela). Toque no arco → cartão (`rlxSel`, `App.ui.rlxSel`;
+  padrão = próximo item); "Marcar como feita" num toque (`rlxFeita`, **sem** a regra "comece antes de concluir", pedido do usuário). Fora do expediente numa linha;
+  tarefas de hoje sem horário embaixo. Centro sem texto. Testes: `tests/relogio.test.js`.
 - **Calendário** (`js/calendar.js`, `Cal`) é o recurso principal: no Início e no topo da Agenda. Mês/semana, bolinhas no celular e títulos no computador,
   lista do dia escolhido, arrastar para trocar de mês/semana, "Hoje". Reuniões têm cor própria (`--t-reuniao`).
 - **Intervalo de almoço**: `settings.breakMode` = flexivel (padrão; "+" → "Intervalo agora" na Agenda, empurra o resto) | fixo (bloco da rotina) | nenhum.
