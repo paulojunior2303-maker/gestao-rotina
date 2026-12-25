@@ -1566,3 +1566,13 @@ body.intro .day-card { animation-delay: .14s; }
 .ag-day > .alert { flex-wrap: nowrap; padding: 10px 12px; }
 .ag-day > .alert .ic { flex: none; }
 .ag-cal, .ag-cal .calx { min-height: 0; }
+
+/* Repetir no "+" e no formulário da tarefa */
+.cap-reps { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.cap-reps[hidden] { display: none; }
+.cap-reps .cap-chip { min-height: 44px; }
+.cap-rep svg { color: var(--accent); }
+.rep-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; width: 100%; max-width: 420px; }
+.rep-dias .cap-chip { min-height: 44px; padding: 0; justify-content: center; border-radius: 11px; }
+.tk-rep { white-space: nowrap; }
+.tk-rep .ic { flex: none; }

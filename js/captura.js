@@ -196,8 +196,14 @@ const Capture = {
   /* O que a tarefa vai ser, com avisos para a prévia. k: dia escolhido no Calendário/Agenda; esc: o que a pessoa tocou na prévia ({ date, time }).
      Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > "Sem data".
      Horário que já passou nunca é salvo calado: vai para amanhã (ou para a próxima vez) e a prévia diz; com "hoje" escrito, fica e avisa. */
-  ler(text, k, esc) {
+  /* rep: o que foi tocado em "Repetir" ({ repeat, dias }); vale mais que o texto */
+  ler(text, k, esc, rep) {
     const t = U.today(), am = U.addDays(t, 1), p = Capture.parse(text, t), avisos = [];
+    if (rep) {
+      if (p.inicioLivre) delete p.date;   // o dia vinha da repetição escrita, que foi trocada
+      delete p.repeatDias; p.repeat = rep.repeat; if (rep.repeat === 'dias') p.repeatDias = rep.dias;
+      if (rep.repeat) p.date = Tasks.primeiroDia(p.date || (k && k !== t ? k : t), rep.repeat, rep.dias);
+    }
     const x = { dueDate: p.date || (k && k !== t ? k : p.time || p.repeat ? t : ''), dueTime: p.time || '', dur: p.dur || (p.time ? 30 : 0), responsible: p.who || '', repeat: p.repeat || '' };
     if (p.repeatDias) x.repeatDias = p.repeatDias;
     const dia = d => Capture.dia(d), as = x.dueTime ? ` às ${x.dueTime}` : '';
@@ -223,7 +229,7 @@ const Capture = {
     }
     return { x, titulo: p.titulo, nao: p.nao, avisos, durPadrao: !!x.dueTime && !p.dur };
   },
-  destino(text, k, esc) { return Capture.ler(text, k, esc).x; },
+  destino(text, k, esc, rep) { return Capture.ler(text, k, esc, rep).x; },
   /* "hoje", "amanhã", "ontem" ou "sexta, 13/11" */
   dia(k) { const n = U.diffDays(U.today(), k); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : `${U.WD[U.weekday(k)].replace('-feira', '').toLowerCase()}, ${U.fmtShort(k)}`; },
   /* Data por extenso, com começo e fim: "amanhã, quinta-feira, 12 de novembro, das 10:00 às 10:30" */
@@ -243,12 +249,12 @@ const Capture = {
   /* Abre a anotação rápida. type: 'imprevisto' abre direto no imprevisto; sem type é tarefa. k: dia escolhido no Calendário/Agenda */
   open({ type, k } = {}) {
     const t = U.today(); k = k || t;
-    const st = { type: type === 'imprevisto' ? 'imprevisto' : 'tarefa', dur: 30, det: false, who: '', oprio: 'urgente', obs: '', outro: false, touched: {} };
+    const st = { type: type === 'imprevisto' ? 'imprevisto' : 'tarefa', dur: 30, det: false, who: '', oprio: 'urgente', obs: '', outro: false, rep: null, reps: false, touched: {} };
     const btn = (attr, v, label, on) => `<button type="button" class="cap-chip ${on ? 'on' : ''}" data-${attr}="${v}" aria-pressed="${on}">${label}</button>`;
 
     // Tarefa: o que o app entendeu, antes de salvar: dia por extenso, começo e fim, repetição, nome que vai ficar, avisos e o que não foi entendido
     const lidoHtml = () => {
-      const r = Capture.ler(ta.value, k, st.esc), x = r.x;
+      const r = Capture.ler(ta.value, k, st.esc, st.rep), x = r.x;
       const extra = [x.dur ? U.fmtDur(x.dur) + (r.durPadrao ? ', duração padrão' : '') : '', x.repeat ? `repete ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : '', x.responsible ? `quem faz: ${U.esc(x.responsible)}` : ''].filter(Boolean);
       return `<div class="cap-vai">${U.icon('calendar', 14)} <span>Vai para: <strong>${Capture.extenso(x)}</strong>${extra.length ? ' · ' + extra.join(' · ') : ''}${r.titulo !== ta.value.replace(/\s+/g, ' ').trim() ? `<small>Nome: ${U.esc(r.titulo)}</small>` : ''}</span></div>
         ${r.avisos.map(a => `<div class="cap-av ${a.alerta ? 'alerta' : ''}"><span>${a.msg}</span>${a.ops.map(o => `<button type="button" class="cap-chip" data-esc="${o.volta ? '' : `${o.date || ''}|${o.time || ''}`}">${o.rot}</button>`).join('')}</div>`).join('')}
@@ -270,6 +276,12 @@ const Capture = {
         ${st.dur ? `<div class="cap-prev">${prevHtml()}</div>` : ''}
         ${det}`;
     };
+    // Repetir: um chip que diz o que está valendo (do texto ou do toque) e abre as opções
+    const repHtml = () => {
+      const x = Capture.destino(ta.value, k, st.esc, st.rep), nome = x.repeat === 'dias' ? Tasks.repeatLabel('dias', x.repeatDias) : x.repeat ? Tasks.REPS.find(r => r[0] === x.repeat)[1] : 'Repetir';
+      return `<button type="button" class="cap-chip cap-rep ${x.repeat ? 'on' : ''}" data-reps aria-expanded="${st.reps}">${U.icon('repeat', 15)}${nome}</button>
+        ${st.reps ? `<div class="cap-chips">${Tasks.REPS.map(([v, l]) => btn('rep', v, l, x.repeat === v)).join('')}</div>${x.repeat === 'dias' ? Tasks.diasHtml(x.repeatDias) : ''}` : ''}`;
+    };
     const outroHtml = () => st.type === 'imprevisto' ? '<button type="button" class="link" data-type="tarefa">É uma tarefa</button>'
       : `<button type="button" class="link" data-outro aria-expanded="${st.outro}">Outro tipo</button>${st.outro ? `<div class="cap-chips">${Capture.TYPES.map(([v, l, ic]) => `<button type="button" class="cap-chip ct-${v}" data-type="${v}">${U.icon(ic, 15)}${l}</button>`).join('')}</div>` : ''}`;
     const titulo = () => st.type === 'imprevisto' ? 'Registrar imprevisto' : k === t ? 'Adicionar' : `Adicionar em ${Capture.onde({ dueDate: k })}`;
@@ -283,6 +295,7 @@ const Capture = {
       body: `<div class="cap">
         <textarea id="cap-t" class="cap-text" rows="2" enterkeyhint="done" placeholder="${ph()}" aria-label="O que precisa fazer?" aria-describedby="cap-lido"></textarea>
         <div class="cap-lido" id="cap-lido" aria-live="polite"></div>
+        <div class="cap-reps"></div>
         <div class="cap-opts"></div>
         <div class="form-error" hidden></div>
         <div class="cap-outro"></div>
@@ -291,7 +304,8 @@ const Capture = {
     });
     const $ = s => m.el.querySelector(s);
     const ta = $('#cap-t');
-    const lido = () => { const l = $('.cap-lido'); l.hidden = st.type !== 'tarefa'; if (!l.hidden) { const h = lidoHtml(); if (l.dataset.h !== h) { l.dataset.h = h; l.innerHTML = h; } } };
+    const rep = () => { const c = $('.cap-reps'); c.hidden = st.type !== 'tarefa'; const h = c.hidden ? '' : repHtml(); if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; } };
+    const lido = () => { rep(); const l = $('.cap-lido'); l.hidden = st.type !== 'tarefa'; if (!l.hidden) { const h = lidoHtml(); if (l.dataset.h !== h) { l.dataset.h = h; l.innerHTML = h; } } };
     const paint = () => {
       const imp = st.type === 'imprevisto';
       $('.cap-opts').innerHTML = imp ? impHtml() : ''; $('.cap-opts').hidden = !imp;
@@ -319,6 +333,12 @@ const Capture = {
       if (b.dataset.type && Capture.OUTROS[b.dataset.type]) { const txt = ta.value.trim(), p = Capture.parse(txt, t); m.close(); Capture.OUTROS[b.dataset.type](k, txt, p); return; }
       if (b.dataset.esc !== undefined) { const [date, time] = b.dataset.esc.split('|'); st.esc = date || time ? { date, time } : null; lido(); ta.focus({ preventScroll: true }); return; }
       if (b.dataset.type) { st.type = b.dataset.type; st.outro = false; st.touched.type = true; err(''); paint(); ta.focus(); return; }
+      if (b.hasAttribute('data-reps')) { st.reps = !st.reps; lido(); return; }
+      if (b.dataset.rep !== undefined || b.dataset.dia) {
+        const x = Capture.destino(ta.value, k, null, st.rep), dias = x.repeatDias || [U.weekday(x.dueDate || t)];
+        st.rep = b.dataset.dia ? { repeat: 'dias', dias: Tasks.trocaDia(dias, +b.dataset.dia) } : { repeat: b.dataset.rep, dias };
+        st.esc = null; lido(); return;
+      }
       if (b.hasAttribute('data-det')) { st.det = true; paint(); $('#cap-who').focus({ preventScroll: true }); return; }
       if (b.dataset.dur !== undefined) { st.dur = +b.dataset.dur; st.touched.dur = true; paint(); return; }
       if (b.hasAttribute('data-save')) { const msg = Capture.save(st, ta, k); if (msg) { err(msg); ta.focus(); } else m.close(); return; }
@@ -349,7 +369,7 @@ const Capture = {
       UI.toast(`Imprevisto das ${r.start} às ${r.end}. ${r.texto}${pausa.texto}`, r.passam ? 'warn' : 'ok', { label: 'Desfazer imprevisto', onClick: () => { r.undo(); pausa.desfazer(); S.occurrences = S.occurrences.filter(x => x.id !== o.id); commit(); UI.toast(`Desfeito: o imprevisto “${title}” saiu e os horários voltaram.`); } });
       return;
     }
-    const r = Capture.ler(title, k, st.esc);
+    const r = Capture.ler(title, k, st.esc, st.rep);
     const x = { id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title: r.titulo, category: 'administrativo', priority: 'media', status: 'pendente', startDate: t, notes: '', description: '', ...r.x };
     S.tasks.push(x);
     commit();

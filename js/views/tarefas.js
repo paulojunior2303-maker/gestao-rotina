@@ -114,7 +114,7 @@ const Tasks = {
     const meta = [prio, Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hora].filter(Boolean).join(', '),
       Tasks.estado(x), x.status === 'cancelada' ? 'cancelada' : x.status === 'arquivada' ? 'arquivada' : '',
       triagem && OPEN(x.status) ? Tasks.idade(x) : '',
-      x.responsible ? U.esc(x.responsible) : '', x.repeat ? `<span class="tk-rep">${U.icon('undo', 12)} ${Tasks.repeatLabel(x.repeat, x.repeatDias)}</span>` : ''].filter(Boolean).join(' · ');
+      x.responsible ? U.esc(x.responsible) : '', Tasks.selo(x)].filter(Boolean).join(' · ');
     return `<div class="task ${x.status} p-${x.priority || 'media'} ${dl ? 'dl-row-' + dl.level : ''}">
       ${Tasks.botao(x, late)}
       <div class="tk-body" data-act="tkEdit" data-id="${x.id}">
@@ -159,18 +159,21 @@ const Tasks = {
         { type: 'html', html: '<div class="tk-livres"></div>' },
         { name: 'responsible', label: 'Quem faz?', value: x.responsible, list: D.techNames(), placeholder: 'Você', half: true },
         { name: 'repeat', label: 'Repetir', type: 'select', options: Tasks.REPEAT, value: x.repeat || '', half: true },
+        { type: 'html', html: '<div class="tk-dias" hidden></div>' },
         { name: 'description', label: 'Observação', type: 'textarea', rows: 2, value: obs, placeholder: 'Opcional' },
         { type: 'html', html: `<p class="muted small tk-form-dica">Sem dia, a tarefa fica em “Sem data”.${isNew ? '' : ` Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.`}</p>` },
       ],
       extra: isNew ? [] : [{ label: `${U.icon('trash', 15)} Excluir`, cls: 'ghost danger-text', onClick: (_, m) => { m.close(); Actions.tkDelete({ id: x.id }); } }],
       onSubmit(v) {
         if (v.repeat && !v.dueDate) v.dueDate = U.today();
+        v.repeatDias = v.repeat === 'dias' ? dias.slice() : undefined;
+        const pedido = v.dueDate; if (v.repeat === 'dias') v.dueDate = Tasks.primeiroDia(v.dueDate, 'dias', dias);
         if (!v.dueDate) v.dueTime = '';
         v.dur = Number(v.dur) || (v.dueTime ? 30 : 0);
         v.notes = '';
         if (isNew) S.tasks.push({ id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, category: x.category, status: 'pendente', startDate: x.startDate || U.today(), ...v });
         else { Object.assign(x, v); if (x.status === 'arquivada' && x.dueDate) Tasks.setStatus(x, 'pendente'); }   // ganhou dia: volta para a lista
-        commit(); UI.toast(isNew ? 'Tarefa criada.' : 'Tarefa atualizada.');
+        commit(); UI.toast((isNew ? 'Tarefa criada.' : 'Tarefa atualizada.') + (v.dueDate !== pedido ? ` Fica para ${Capture.dia(v.dueDate)}, o primeiro dia marcado.` : ''));
       },
     });
     // Horários livres do dia escolhido (atualiza quando muda o dia ou a duração; um toque preenche o horário)
@@ -183,6 +186,12 @@ const Tasks = {
       caixa.innerHTML = `<span class="lbl">Horários livres${Tasks.livresDica(pr)}</span><div class="cap-chips">${l.length ? l.map(o => `<button type="button" class="cap-chip ${o.h === h ? 'on' : ''} ${o.sobre ? 'sobre' : ''}" data-livre="${o.h}" title="${o.sobre ? 'No horário de: ' + U.esc(o.sobre) : 'Horário livre'}">${o.h}${o.sobre ? '<i>•</i>' : ''}</button>`).join('') : '<span class="muted small">Nada livre neste dia no expediente.</span>'}</div>`;
     };
     pinta();
+    // "Dias da semana": quais (começa pelo dia da tarefa); ao menos um fica marcado
+    let dias = (x.repeatDias || []).slice(); const cxDias = m.el.querySelector('.tk-dias');
+    const pintaDias = () => { cxDias.hidden = cxDias.parentElement.hidden = fm.elements.repeat.value !== 'dias'; if (!dias.length) dias = [U.weekday(fm.elements.dueDate.value || U.today())]; cxDias.innerHTML = Tasks.diasHtml(dias); };
+    pintaDias();
+    fm.elements.repeat.addEventListener('change', pintaDias);
+    cxDias.addEventListener('click', e => { const b = e.target.closest('[data-dia]'); if (b) { dias = Tasks.trocaDia(dias, +b.dataset.dia); pintaDias(); } });
     // Dia e horário andam juntos, à vista: apagou o dia, some o horário; pôs horário sem dia, é hoje
     fm.addEventListener('change', e => {
       if (e.target.name === 'dueDate' && !e.target.value) fm.elements.dueTime.value = '';
@@ -209,7 +218,7 @@ const Tasks = {
       const late = D.taskLate(x);
       const q = late ? `<span class="dl-late">atrasada${x.dueDate !== t ? ' desde ' + U.fmtShort(x.dueDate) : ''}</span>` : x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? '–' + Cal.fimTarefa(x) : '') : 'sem horário';
       return `<div class="fc-it p-${x.priority}">${this.botao(x, late)}<div class="fc-body" data-act="tkEdit" data-id="${x.id}"><strong>${U.esc(x.title)}${H.demo(x)}</strong>
-        <small><span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>${this.grande(x) ? ' · <span class="tk-grande">tarefa grande</span>' : ''} · ${q}${this.pausada(x) ? ' · ' + this.estado(x) : ''}${x.responsible ? ' · ' + U.esc(x.responsible) : ''}</small></div>${this.iniciar(x)}</div>`;
+        <small><span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>${this.grande(x) ? ' · <span class="tk-grande">tarefa grande</span>' : ''} · ${q}${this.pausada(x) ? ' · ' + this.estado(x) : ''}${x.responsible ? ' · ' + U.esc(x.responsible) : ''}${x.repeat ? ' · ' + this.selo(x) : ''}</small></div>${this.iniciar(x)}</div>`;
     };
     return `<section class="tk-foco" aria-label="Foco de hoje"><div class="fc-h"><span>${U.icon('target', 15)} Foco de hoje</span><small>${itens.length === 1 ? 'a mais importante' : `as ${itens.length} mais importantes`}</small></div>
       ${itens.map(it).join('')}${mais ? `<button class="fc-mais" data-act="tkVerPrio">+ ${U.plural(mais, 'outra importante', 'outras importantes')} · ver por prioridade</button>` : ''}</section>`;
@@ -347,6 +356,25 @@ const Tasks = {
   /* 'diaria' sempre quis dizer dia útil: continua assim para não mudar as tarefas de quem já usava. Todo dia mesmo é 'todo';
      'dias' usa os dias da semana de x.repeatDias (0 = domingo) */
   REPEAT: [['', 'Não repete'], ['todo', 'Todo dia, inclusive fim de semana'], ['diaria', 'Todo dia útil'], ['dias', 'Dias da semana escolhidos'], ['semanal', 'Toda semana'], ['quinzenal', 'A cada 2 semanas'], ['mensal', 'Todo mês']],
+  /* As mesmas opções em poucas letras: chips do "+" */
+  REPS: [['', 'Não repete'], ['todo', 'Todo dia'], ['diaria', 'Dias úteis'], ['dias', 'Dias da semana'], ['semanal', 'Toda semana'], ['quinzenal', 'A cada 2 semanas'], ['mensal', 'Todo mês']],
+  /* Selo de repetida, igual em todas as listas: ↻ todo dia · dia útil · seg e qua · toda sexta… */
+  selo(x) {
+    if (!x.repeat) return '';
+    const r = x.repeat, wd = x.dueDate ? U.weekday(x.dueDate) : null;
+    const txt = r === 'todo' ? 'todo dia' : r === 'diaria' ? 'dias úteis' : r === 'dias' ? this.repeatLabel(r, x.repeatDias).replace(/^Toda /, '')
+      : r === 'semanal' && wd !== null ? `${wd % 6 ? 'toda' : 'todo'} ${U.WD[wd].replace('-feira', '').toLowerCase()}` : r === 'mensal' && x.dueDate ? `todo dia ${x.repeatDay || +x.dueDate.slice(8, 10)}` : this.repeatLabel(r).toLowerCase();
+    return `<span class="tk-rep" title="Repete: ${this.repeatLabel(r, x.repeatDias).toLowerCase()}">${U.icon('repeat', 12)} ${txt}</span>`;
+  },
+  /* Sete botões, de domingo a sábado (0 a 6) */
+  diasHtml(dias) { return `<div class="rep-dias" role="group" aria-label="Dias da semana">${[0, 1, 2, 3, 4, 5, 6].map(d => `<button type="button" class="cap-chip ${dias.includes(d) ? 'on' : ''}" data-dia="${d}" aria-pressed="${dias.includes(d)}" aria-label="${U.WD[d]}">${Cal.WD[d]}</button>`).join('')}</div>`; },
+  trocaDia(dias, d) { return dias.includes(d) ? (dias.length > 1 ? dias.filter(i => i !== d) : dias) : [...dias, d].sort(); },
+  /* Primeiro dia, a partir de k, em que a repetição acontece */
+  primeiroDia(k, r, dias = []) {
+    if (r === 'diaria') return D.isWorkday(k) ? k : D.nextWorkday(k);
+    if (r === 'dias' && dias.length) while (!dias.includes(U.weekday(k))) k = U.addDays(k, 1);
+    return k;
+  },
   repeatLabel(r, dias) {
     if (r === 'dias' && dias && dias.length) { const l = [1, 2, 3, 4, 5, 6, 0].filter(d => dias.includes(d)).map(d => U.WD_SHORT[d].toLowerCase()); return 'Toda ' + (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' : '') + l[l.length - 1]; }
     return (Tasks.REPEAT.find(x => x[0] === r) || [, ''])[1];

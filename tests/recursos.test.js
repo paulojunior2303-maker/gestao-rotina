@@ -73,7 +73,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(rt && rt.repeat === 'semanal' && rt.dueDate === '2026-11-16', 'tarefa salva com repetição semanal');
   check(await p.locator('.toast .link', { hasText: 'Desfazer' }).count() === 1 && await p.locator('.toast-chip').count() === 0, 'tarefa que se repete: só "Desfazer" (trocar o dia mudaria todas as próximas)');
   await go('tarefas');
-  check((await p.locator('.task', { hasText: 'Conferir backup' }).textContent()).includes('Toda semana'), 'a lista mostra que ela se repete');
+  check((await p.locator('.task', { hasText: 'Conferir backup' }).textContent()).includes('toda segunda'), 'a lista mostra que ela se repete');
   await p.locator('.task', { hasText: 'Conferir backup' }).locator('[data-act=tkSet][data-s=concluida]').tap(); await W();   // Fase 3: conclui direto (antes precisava começar)
   s = await st();
   let reps = s.tasks.filter(x => x.title.startsWith('Conferir backup'));
