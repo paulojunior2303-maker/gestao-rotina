@@ -99,7 +99,7 @@ Views.guia = {
       'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>. Na lista aparece há quanto tempo cada uma está em execução, sem contar as pausas.',
       'O ⋯ edita, reagenda ou exclui. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você reagendar, ela volta a avisar.',
       'Os botões de cima filtram Abertas, Atrasadas e Concluídas. Em <strong>Filtros</strong> você escolhe categoria, prioridade e prazo.',
-      'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e cria a próxima quando você conclui.',
+      'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e aparece nos próximos dias da Agenda e do Mês como "Tarefa prevista". Só a da vez se conclui: ao concluir, a próxima entra na lista.',
     ]))}`;
   },
   render() { return this.renderEnxuto(); },

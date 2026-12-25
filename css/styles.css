@@ -1591,3 +1591,4 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 .cfg-g .row-actions + p, .cfg .row-actions + p { margin-top: 10px; }
 .ag-cal { padding-bottom: 0; }
 @media (min-width: 901px) { .tk-tri { flex-wrap: wrap; } .tk-col .tk-tri { padding-left: 0; } .tk-col .tk-tri button { padding: 4px 9px; } }
+.hj-tag .dl-late { background: none; padding: 0; }   /* selo "atrasada" no cartão Agora/Próxima: só a cor */

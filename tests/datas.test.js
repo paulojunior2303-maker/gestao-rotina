@@ -66,6 +66,15 @@ const check = (c, m) => { if (!c) falhas++; console.log(c ? 'ok -' : 'XX -', m);
     'Regar a cada 3 dias': ['', '', 0, '', 'Regar a cada 3 dias', 'a cada 3 dias'],
     'Ligar amanhã ou sexta': ['2026-11-13', '', 0, '', 'Ligar ou sexta', 'sexta'],
     'Enviar relatório de ontem': ['', '', 0, '', 'Enviar relatório de ontem', 'de ontem'],
+    'Trocar a fonte quando der': ['', '', 0, '', 'Trocar a fonte quando der', 'quando der'],
+    'Ligar para o contador assim que possível': ['', '', 0, '', 'Ligar para o contador assim que possível', 'assim que possível'],
+    'Organizar cabos qualquer dia desses': ['', '', 0, '', 'Organizar cabos qualquer dia desses', 'qualquer dia desses'],
+    'Ver isso depois': ['', '', 0, '', 'Ver isso depois', 'depois'],
+    'Comprar pilha depois do almoço': ['', '', 0, '', 'Comprar pilha depois do almoço', 'depois do almoço'],
+    'Quando eu tiver tempo, limpar o depósito': ['', '', 0, '', 'Quando eu tiver tempo, limpar o depósito', 'Quando eu tiver tempo'],
+    'Avisar quando der erro no gravador': ['', '', 0, '', 'Avisar quando der erro no gravador'],
+    'Avisar o cliente depois de trocar a câmera': ['', '', 0, '', 'Avisar o cliente depois de trocar a câmera'],
+    'Ligar depois de amanhã': ['2026-11-14', '', 0, '', 'Ligar'],
     'Beber água 3 vezes por dia': ['', '', 0, '', 'Beber água 3 vezes por dia', '3 vezes por dia'],
   };
   const fr = Object.keys(T), R = await ler(p, fr);

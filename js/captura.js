@@ -173,6 +173,10 @@ const Capture = {
     // O que parece data ou hora e não foi usado
     const nao = [];
     const DUV = new RegExp(['(?:de )?\\b(?:anteontem|ontem|hoje|amanha)\\b', '\\b(?:toda |a |de |da |na |pela )(?:manha|tarde|noite|madrugada)\\b', '\\b(?:mais tarde|logo mais|cedinho|cedo)\\b',
+      // "quando" vago: não é dia nenhum, e a pessoa precisa saber que vai para Sem data ("quando der erro" é outra coisa)
+      '\\bquando (?:(?:eu |voce |a gente )?(?:puder|conseguir)|(?:eu )?(?:tiver|sobrar) (?:um )?(?:tempo|tempinho)|for possivel|possivel|der(?: tempo)?)\\b(?! (?:erro|problema|defeito|falha|pau|ruim|certo|errado|alarme|queda|sinal))',
+      '\\b(?:assim|logo) que (?:der|puder|possivel|for possivel)\\b', '\\b(?:(?:qualquer|algum|outro) dia(?: desses)?|um dia desses)(?=$| ?[,.;!?])', '\\b(?:qualquer|outra|uma) hora(?: dess?as)?(?=$| ?[,.;!?])',
+      '\\b(?:em breve|sem pressa|mais (?:pra|para a?) ?frente)\\b', '\\b(?:depois|antes) d[oa] (?:almoco|cafe|jantar|expediente|servico|trabalho|feriado|natal|ano novo|carnaval)\\b', '\\b(?:depois|logo)(?=$| ?[,.;!?])',
       '\\b(?:n?o )?(?:fim|final|comeco|inicio|meio) d[eoa] (?:dia|mes|semana|ano|expediente|tarde|manha)\\b', '\\b(?:semana|mes|ano|quinzena) (?:que vem|passad[oa]|seguinte|retrasad[oa])\\b', '\\bproxim[oa]s? (?:\\w+ )?(?:dias?|semanas?|mes(?:es)?|ano|quinzena)\\b',
       '\\bdaqui(?: a)?(?: \\w+){1,2}', `\\ba cada ${N}? ?(?:dias?|semanas?|mes(?:es)?|horas?|h|min(?:utos)?)\\b`, `\\b${N} vezes (?:por|ao|na) (?:dia|semana|mes)\\b`, '\\btod[oa]s?(?: [oa]s)? (?:dias?|semanas?|mes(?:es)?|anos?)\\b',
       '\\bdia \\d{1,2}\\b', '\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b', '\\b(?:as )?\\d{1,2}(?:h(?:\\d{2})?|:\\d{2})\\b', `\\b\\d{1,2} de (?:${MESES})\\b`].join('|'), 'g');
