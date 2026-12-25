@@ -1,16 +1,14 @@
 'use strict';
 /* Anotação rápida (botão "+" de todas as telas: Calendário, Agenda, Tarefas e Imprevistos).
-   Um campo só: a pessoa escreve (ou dita pelo microfone do teclado) e escolhe o tipo.
+   Um campo só (issue #2, Fase 1: capturar nunca exige decisão): abriu, escreveu, salvou. É sempre uma tarefa.
    O texto é lido aqui mesmo, sem internet: datas ("amanhã", "sexta", "20/11"), horário ("às 15h"),
-   duração ("30 min", "1h") e nomes da equipe. Imprevisto com tempo é encaixado AGORA na agenda
-   e empurra o resto do dia (a atividade que estava em andamento continua depois). */
+   duração ("30 min", "1h"), repetição ("toda segunda") e nomes da equipe. O que não foi escrito não é cobrado:
+   sem data, a tarefa vai para "Sem data". Os outros tipos ficam atrás do link "Outro tipo".
+   Imprevisto com tempo é encaixado AGORA na agenda e empurra o resto do dia (a atividade em andamento continua depois). */
 const Capture = {
-  /* Tarefa e "Na agenda" viraram uma coisa só (pedido do usuário): a tarefa tem dia, horário e duração opcionais
-     e aparece na Agenda e no Calendário. Tipo 'agenda' antigo é tratado como tarefa. */
-  TYPES: [['tarefa', 'Tarefa', 'tasks'], ['imprevisto', 'Imprevisto', 'alert'], ['reuniao', 'Reunião', 'users'], ['compromisso', 'Compromisso', 'calendar'], ['feedback', 'Feedback', 'chat']],
-  /* Tudo pelo "+" (pedido do usuário: escolhe o dia no calendário e adiciona o que quiser, num lugar só).
-     Tarefa e Imprevisto são preenchidos aqui; Reunião, Compromisso e Feedback abrem o formulário próprio, já no dia escolhido
+  /* "Outro tipo": Imprevisto é preenchido aqui; Reunião, Compromisso e Feedback abrem o formulário próprio, já no dia escolhido
      e com o texto digitado. */
+  TYPES: [['imprevisto', 'Imprevisto', 'alert'], ['reuniao', 'Reunião', 'users'], ['compromisso', 'Compromisso', 'calendar'], ['feedback', 'Feedback', 'chat']],
   OUTROS: {
     reuniao: (k, txt, p) => Events.form(null, p.date || k, { reuniao: true, title: txt, time: p.time }),
     compromisso: (k, txt, p) => Events.form(null, p.date || k, { title: txt, time: p.time }),
@@ -73,135 +71,114 @@ const Capture = {
     return out;
   },
 
-  /* Abre a anotação rápida. type: tarefa (padrão) | imprevisto (reunião, compromisso e feedback abrem o próprio formulário). k: dia escolhido no Calendário/Agenda (a tarefa já vai para ele) */
+  /* Para onde a tarefa vai, só com o que foi escrito. k: dia escolhido no Calendário/Agenda.
+     Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > "Sem data". */
+  destino(text, k) {
+    const t = U.today(), p = Capture.parse(text, t);
+    const dueDate = p.date || (k && k !== t ? k : p.time || p.repeat ? t : '');
+    return { dueDate, dueTime: p.time || '', dur: p.dur || (p.time ? 30 : 0), responsible: p.who || '', repeat: p.repeat || '' };
+  },
+  /* O dia (e a hora) da tarefa por extenso: "Sem data" ou "amanhã, 12/11, às 10:00" */
+  onde(x) {
+    if (!x.dueDate) return 'Sem data';
+    const n = U.diffDays(U.today(), x.dueDate);
+    const dia = n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : U.WD[U.weekday(x.dueDate)].replace('-feira', '').toLowerCase();
+    return `${dia}, ${U.fmtShort(x.dueDate)}${x.dueTime ? `, às ${x.dueTime}` : ''}`;
+  },
+
+  /* Abre a anotação rápida. type: 'imprevisto' abre direto no imprevisto; sem type é tarefa. k: dia escolhido no Calendário/Agenda */
   open({ type, k } = {}) {
     const t = U.today(); k = k || t;
-    const st = { type: type === 'imprevisto' ? 'imprevisto' : 'tarefa', dur: 0, due: k >= t ? k : t, time: '', tdur: 30, who: '', repeat: '', prio: 'media', oprio: 'urgente', odue: '', obs: '', touched: {} };
+    const st = { type: type === 'imprevisto' ? 'imprevisto' : 'tarefa', dur: 0, who: '', oprio: 'urgente', obs: '', outro: false, touched: {} };
     const nowStart = () => U.fromMin(Math.round(U.nowMin() / 5) * 5);
-    const techs = D.techNames();
     const btn = (attr, v, label, on) => `<button type="button" class="cap-chip ${on ? 'on' : ''}" data-${attr}="${v}" aria-pressed="${on}">${label}</button>`;
-    const whoField = label => `<label class="cap-l" for="cap-who">${label}</label><input id="cap-who" class="cap-in" value="${U.esc(st.who)}" placeholder="Você ou alguém da equipe" list="cap-dl" autocomplete="off"><datalist id="cap-dl">${techs.map(n => `<option value="${U.esc(n)}">`).join('')}</datalist>`;
 
-    const optsHtml = () => {
-      const sel = (id, name, opts, v, dis) => `<select id="${id}" name="${name}" class="cap-sel" ${dis ? 'disabled' : ''}>${opts.map(([a, l]) => `<option value="${a}" ${String(v) === String(a) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-      const obsField = `<label class="cap-l" for="cap-obs">Observação</label><textarea id="cap-obs" class="cap-obs" rows="1" placeholder="Opcional">${U.esc(st.obs)}</textarea>`;
-      if (st.type === 'imprevisto') {
-        // Imprevisto: tudo numa tela só também (pedido do usuário), sem "Mais detalhes"
-        const resto = `${whoField('Quem resolve?')}
-          <label><span class="cap-l">Prioridade</span>${sel('cap-oprio', 'priority', H.prioOptions(), st.oprio)}</label>
-          ${obsField}`;
-        if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> na tela de Imprevistos.</p>${resto}`;
-        const cur = Capture.current();
-        const s = nowStart(), e = U.fromMin(U.toMin(s) + st.dur);
-        return `<span class="cap-l">Vai tomar quanto tempo agora?</span>
-          <div class="cap-chips">${btn('dur', 0, 'Só registrar', !st.dur)}${Capture.DURS.map(([v, l]) => btn('dur', v, l, st.dur === v)).join('')}</div>
-          ${st.dur ? `<p class="cap-prev">${U.icon('clock', 14)} <span>Entra na agenda agora, das <strong>${s}</strong> às <strong>${e}</strong>, e o resto do dia é empurrado.${cur ? ` “${U.esc(cur.title)}” continua depois.` : ''}</span></p>` : ''}
-          ${resto}`;
-      }
-      // Tarefa: tudo numa tela só (pedido do usuário), sem "Mais detalhes"
-      const tm = U.addDays(t, 1);
-      const other = st.due && st.due !== t && st.due !== tm;
-      // Toda tarefa entra na agenda (pedido do usuário): dia e horário obrigatórios, com sugestões de horários livres
-      const livres = Agenda.livres(st.due, st.tdur || 30, { prio: st.prio });
-      return `<span class="cap-l">Quando? <em class="cap-obr">obrigatório</em></span>
-        <div class="cap-chips">${btn('due', t, 'Hoje', st.due === t)}${btn('due', tm, 'Amanhã', st.due === tm)}
-        <span class="cap-date-w"><button type="button" class="cap-chip cap-date ${other ? 'on' : ''}" data-outra-data aria-pressed="${!!other}">${U.icon('calendar', 14)}${other ? U.fmtShort(st.due) : 'Outra data'}</button><input type="date" id="cap-date" class="cap-date-in" min="${t}" value="${other ? st.due : ''}" aria-label="Outra data" tabindex="-1"></span></div>
-        <div class="cap-2"><label><span class="cap-l">Prioridade</span>${sel('cap-prio', 'priority', H.prioOptions(), st.prio)}</label>
-          <label><span class="cap-l">Duração</span>${sel('cap-dur', 'dur', Tasks.DURS.filter(([v]) => v), st.tdur || 30)}</label></div>
-        <span class="cap-l">Horários livres ${st.due === t ? 'hoje' : st.due === tm ? 'amanhã' : 'em ' + U.fmtShort(st.due)}${Tasks.livresDica(st.prio)}</span>
-        <div class="cap-chips cap-livres">${livres.length ? livres.map(l => `<button type="button" class="cap-chip ${st.time === l.h ? 'on' : ''} ${l.sobre ? 'sobre' : ''}" data-livre="${l.h}" title="${l.sobre ? 'No horário de: ' + U.esc(l.sobre) : 'Horário livre'}">${l.h}${l.sobre ? '<i>•</i>' : ''}</button>`).join('') : '<span class="muted small">Nada livre neste dia no expediente. Escolha outro dia ou digite um horário.</span>'}</div>
-        ${livres.some(l => l.sobre) ? '<p class="muted small cap-nota"><i class="cap-ponto">•</i> cai sobre uma atividade da rotina: depois é só tocar em Reorganizar na Agenda.</p>' : ''}
-        ${st.repeat ? `<p class="cap-prev">${U.icon('undo', 14)} <span>Repete: <strong>${Tasks.repeatLabel(st.repeat).toLowerCase()}</strong>.</span></p>` : ''}
-        <div class="cap-2"><label><span class="cap-l">Horário <em class="cap-obr">obrigatório</em></span><input type="time" id="cap-time" class="cap-in" value="${st.time}" required></label>
-          <label><span class="cap-l">Repetir</span>${sel('cap-rep', 'repeat', Tasks.REPEAT, st.repeat)}</label></div>
-        ${whoField('Quem faz?')}
-        ${obsField}`;
+    // Tarefa: uma linha com o que o app entendeu e para onde ela vai
+    const lidoHtml = () => {
+      const x = Capture.destino(ta.value, k);
+      const extra = [x.dur ? U.fmtDur(x.dur) : '', x.repeat ? Tasks.repeatLabel(x.repeat).toLowerCase() : '', x.responsible ? `quem faz: ${U.esc(x.responsible)}` : ''].filter(Boolean);
+      return `${U.icon('calendar', 14)} <span>Vai para: <strong>${Capture.onde(x)}</strong>${extra.length ? ' · ' + extra.join(' · ') : ''}</span>`;
     };
-    const saveLabel = () => st.type === 'imprevisto' ? (st.dur && k === t ? 'Registrar e encaixar' : 'Registrar') : 'Criar tarefa';
+    // Imprevisto: tudo numa tela só (pedido do usuário), sem "Mais detalhes"
+    const impHtml = () => {
+      const resto = `<label class="cap-l" for="cap-who">Quem resolve?</label><input id="cap-who" class="cap-in" value="${U.esc(st.who)}" placeholder="Você ou alguém da equipe" list="cap-dl" autocomplete="off"><datalist id="cap-dl">${D.techNames().map(n => `<option value="${U.esc(n)}">`).join('')}</datalist>
+        <label><span class="cap-l">Prioridade</span><select id="cap-oprio" name="priority" class="cap-sel">${UI.opts(H.prioOptions(), st.oprio)}</select></label>
+        <label class="cap-l" for="cap-obs">Observação</label><textarea id="cap-obs" class="cap-obs" rows="1" placeholder="Opcional">${U.esc(st.obs)}</textarea>`;
+      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> na tela de Imprevistos.</p>${resto}`;
+      const cur = Capture.current();
+      const s = nowStart(), e = U.fromMin(U.toMin(s) + st.dur);
+      return `<span class="cap-l">Vai tomar quanto tempo agora?</span>
+        <div class="cap-chips">${btn('dur', 0, 'Só registrar', !st.dur)}${Capture.DURS.map(([v, l]) => btn('dur', v, l, st.dur === v)).join('')}</div>
+        ${st.dur ? `<p class="cap-prev">${U.icon('clock', 14)} <span>Entra na agenda agora, das <strong>${s}</strong> às <strong>${e}</strong>, e o resto do dia é empurrado.${cur ? ` “${U.esc(cur.title)}” continua depois.` : ''}</span></p>` : ''}
+        ${resto}`;
+    };
+    const outroHtml = () => st.type === 'imprevisto' ? '<button type="button" class="link" data-type="tarefa">É uma tarefa</button>'
+      : `<button type="button" class="link" data-outro aria-expanded="${st.outro}">Outro tipo</button>${st.outro ? `<div class="cap-chips">${Capture.TYPES.map(([v, l, ic]) => `<button type="button" class="cap-chip ct-${v}" data-type="${v}">${U.icon(ic, 15)}${l}</button>`).join('')}</div>` : ''}`;
+    const titulo = () => st.type === 'imprevisto' ? 'Registrar imprevisto' : k === t ? 'Adicionar' : `Adicionar em ${Capture.onde({ dueDate: k })}`;
+    const saveLabel = () => st.type === 'imprevisto' ? (st.dur && k === t ? 'Registrar e encaixar' : 'Registrar') : 'Salvar';
     const ph = () => st.type === 'imprevisto' ? 'O que aconteceu? Ex.: câmeras offline no cliente X' : 'O que precisa fazer? Ex.: ligar para o cliente amanhã às 10h';
 
     const m = UI.modal({
-      title: k === t ? 'Adicionar' : `Adicionar em ${U.fmtShort(k)}`,
+      title: titulo(),
       body: `<div class="cap">
-        <div class="cap-types" role="tablist" aria-label="O que você quer adicionar?">${Capture.TYPES.map(([v, l, ic]) => `<button type="button" class="cap-tipo ${st.type === v ? 'active' : ''} ct-${v}" data-type="${v}" role="tab" aria-selected="${st.type === v}">${U.icon(ic, 18)}<span>${l}</span></button>`).join('')}</div>
-        <textarea id="cap-t" class="cap-text" rows="2" placeholder="${ph()}" aria-label="Descreva em poucas palavras"></textarea>
-        <p class="hint cap-tip">${U.icon('chat', 13)} Dica: toque no microfone do teclado para falar em vez de digitar.</p>
+        <textarea id="cap-t" class="cap-text" rows="2" enterkeyhint="done" placeholder="${ph()}" aria-label="O que precisa fazer?" aria-describedby="cap-lido"></textarea>
+        <p class="cap-lido" id="cap-lido" aria-live="polite"></p>
         <div class="cap-opts"></div>
         <div class="form-error" hidden></div>
+        <div class="cap-outro"></div>
       </div>`,
-      footer: `<span class="grow"></span><button type="button" class="btn ghost" data-cancel>Cancelar</button><button type="button" class="btn primary" data-save>${saveLabel()}</button>`,
+      footer: `<button type="button" class="btn primary cap-salvar" data-save>${saveLabel()}</button>`,
     });
     const $ = s => m.el.querySelector(s);
     const ta = $('#cap-t');
+    const lido = () => { const l = $('.cap-lido'); l.hidden = st.type !== 'tarefa'; if (!l.hidden) { const h = lidoHtml(); if (l.dataset.h !== h) { l.dataset.h = h; l.innerHTML = h; } } };
     const paint = () => {
-      $('.cap-opts').innerHTML = optsHtml();
+      const imp = st.type === 'imprevisto';
+      $('.cap-opts').innerHTML = imp ? impHtml() : ''; $('.cap-opts').hidden = !imp;
+      $('.cap-outro').innerHTML = outroHtml();
       $('[data-save]').textContent = saveLabel();
-      ta.placeholder = ph();
-      m.el.querySelectorAll('[data-type]').forEach(b => { const on = b.dataset.type === st.type; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
+      $('.modal-head h2').textContent = titulo(); $('.modal').setAttribute('aria-label', titulo());
+      ta.placeholder = ph(); ta.setAttribute('aria-label', imp ? 'O que aconteceu?' : 'O que precisa fazer?');
+      lido();
     };
     const err = msg => { const e = $('.form-error'); e.textContent = msg || ''; e.hidden = !msg; };
     paint();
 
-    // O texto preenche sozinho o que não foi mexido à mão
+    // O texto preenche sozinho; no imprevisto, não troca o que foi mexido à mão
     ta.addEventListener('input', () => {
       err('');
-      const p = Capture.parse(ta.value, t);
-      const T = st.touched; let ch = false;
-      const set = (key, v) => { if (!T[key] && v !== undefined && st[key] !== v) { st[key] = v; ch = true; } };
-      if ((p.repeat || (p.date && p.date !== t)) && !T.type && st.type === 'imprevisto') { st.type = 'tarefa'; ch = true; }
-      if (!T.repeat && (p.repeat || '') !== st.repeat) { st.repeat = p.repeat || ''; ch = true; }
-      set('due', p.date); set('time', p.time); set('who', p.who);
-      if (p.dur) { set('dur', p.dur); set('tdur', p.dur); }
-      if (ch) { const f = document.activeElement; paint(); if (f === ta) ta.focus(); }
+      const p = Capture.parse(ta.value, t), T = st.touched; let ch = false;
+      if (st.type === 'imprevisto' && !T.type && (p.repeat || (p.date && p.date !== t))) { st.type = 'tarefa'; ch = true; }
+      if (!T.dur && p.dur && st.dur !== p.dur) { st.dur = p.dur; ch = true; }
+      if (!T.who && p.who && st.who !== p.who) { st.who = p.who; ch = true; }
+      if (ch) { const f = document.activeElement; paint(); if (f === ta) ta.focus(); } else lido();
     });
     m.el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.type && Capture.OUTROS[b.dataset.type]) { const txt = ta.value.trim(), p = Capture.parse(txt, t); if (st.who) p.who = st.who; m.close(); Capture.OUTROS[b.dataset.type](k, txt, p); return; }
-      if (b.dataset.type) { st.type = b.dataset.type; st.touched.type = true; err(''); paint(); return; }
+      if (b.hasAttribute('data-outro')) { st.outro = !st.outro; paint(); $('[data-outro]').focus({ preventScroll: true }); return; }
+      if (b.dataset.type && Capture.OUTROS[b.dataset.type]) { const txt = ta.value.trim(), p = Capture.parse(txt, t); m.close(); Capture.OUTROS[b.dataset.type](k, txt, p); return; }
+      if (b.dataset.type) { st.type = b.dataset.type; st.outro = false; st.touched.type = true; err(''); paint(); ta.focus(); return; }
       if (b.dataset.dur !== undefined) { st.dur = +b.dataset.dur; st.touched.dur = true; paint(); return; }
-      if (b.dataset.due !== undefined) { st.due = b.dataset.due || t; st.touched.due = true; paint(); return; }
-      // "Outra data": abre o calendário do aparelho direto (o campo invisível por cima do botão não abria em alguns Android).
-      // Sem showPicker (navegador antigo), mostra o campo de data ao lado do botão.
-      if (b.hasAttribute('data-outra-data')) { const i = $('#cap-date'); try { i.showPicker(); } catch (er) { i.classList.add('vis'); i.focus(); try { i.click(); } catch (e2) { /* ignora */ } } return; }
-      if (b.dataset.livre) { st.time = b.dataset.livre; st.touched.time = true; err(''); paint(); return; }
-      if (b.hasAttribute('data-cancel')) { m.close(); return; }
       if (b.hasAttribute('data-save')) { const msg = Capture.save(st, ta, k); if (msg) { err(msg); ta.focus(); } else m.close(); return; }
     });
     m.el.addEventListener('input', e => {
-      const id = e.target.id;
-      if (id === 'cap-who') { st.who = e.target.value.trim(); st.touched.who = true; }
-      if (id === 'cap-time') { st.time = e.target.value; st.touched.time = true; m.el.querySelectorAll('[data-livre]').forEach(c => c.classList.toggle('on', c.dataset.livre === st.time)); }
-      if (id === 'cap-obs') st.obs = e.target.value;
-    });
-    m.el.addEventListener('change', e => {
-      const id = e.target.id, v = e.target.value;
-      if (id === 'cap-date' && v) { st.due = v; st.touched.due = true; paint(); }
-      if (id === 'cap-dur') { st.tdur = +v || 30; st.touched.tdur = true; paint(); }
-      if (id === 'cap-prio') { st.prio = v; paint(); }
-      if (id === 'cap-oprio') st.oprio = v;
-      if (id === 'cap-odue') st.odue = v;
-      if (id === 'cap-rep') { st.repeat = v; st.touched.repeat = true; }
+      if (e.target.id === 'cap-who') { st.who = e.target.value.trim(); st.touched.who = true; }
+      if (e.target.id === 'cap-obs') st.obs = e.target.value;
+      if (e.target.id === 'cap-oprio') st.oprio = e.target.value;
     });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('[data-save]').click(); } });
     setTimeout(() => ta.focus(), 80);
     return m;
   },
 
-  read(st, ta) {
-    const who = (document.getElementById('cap-who') || {}).value;
-    if (who !== undefined) st.who = who.trim();
-    return { title: ta.value.trim().replace(/\s+/g, ' '), who: st.who, due: st.due, time: st.due ? st.time : '', dur: st.due && st.time ? st.tdur : 0, repeat: st.repeat };
-  },
-
-  /* Grava. Devolve uma mensagem de erro (string) ou nada */
+  /* Grava. Devolve uma mensagem de erro (string) ou nada. Só o texto é obrigatório. */
   save(st, ta, k) {
-    const d = Capture.read(st, ta);
-    if (!d.title) return 'Escreva em poucas palavras o que é.';
-    if (st.type === 'tarefa' && !st.time) return 'Escolha o horário: toque num horário livre ou digite a hora.';
+    const title = ta.value.trim().replace(/\s+/g, ' ');
+    if (!title) return 'Escreva em poucas palavras o que é.';
     const t = U.today();
     if (st.type === 'imprevisto') {
       const now = !!st.dur && k === t;
-      const o = { id: U.uid(), createdAt: new Date().toISOString(), scheduled: null, title: d.title, description: (st.obs || '').trim(), priority: st.oprio || 'urgente', status: now ? 'andamento' : 'pendente', date: t, time: U.nowTime(), dueDate: '', dueTime: '', responsible: d.who, notes: '' };
+      const o = { id: U.uid(), createdAt: new Date().toISOString(), scheduled: null, title, description: (st.obs || '').trim(), priority: st.oprio || 'urgente', status: now ? 'andamento' : 'pendente', date: t, time: U.nowTime(), dueDate: '', dueTime: '', responsible: st.who, notes: '' };
       S.occurrences.push(o);
       if (!now) { commit(); UI.toast('Imprevisto registrado.', 'ok', { label: 'Encaixar na agenda', onClick: () => Agenda.scheduleDialog(o) }); return; }
       const tk = Tasks.emExecucao(); if (tk) tk.status = 'pendente';   // imprevisto vem antes de tudo: pausa a tarefa em execução
@@ -211,14 +188,31 @@ const Capture = {
       UI.toast(`Encaixado das ${r.start} às ${r.end}.${r.moved ? ` ${U.plural(r.moved, 'atividade empurrada', 'atividades empurradas')}.` : ''}${over ? ` ${U.plural(over, 'atividade passou', 'atividades passaram')} do fim do expediente.` : ''}`, over ? 'warn' : 'ok', { label: 'Desfazer', onClick: () => { r.undo(); commit(); UI.toast('Desfeito.'); } });
       return;
     }
-    const due = d.due || (st.repeat ? t : '');
-    S.tasks.push({ id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title: d.title, category: 'administrativo', responsible: d.who, priority: st.prio || 'media', status: 'pendente', startDate: t, dueDate: due, dueTime: due ? d.time || '' : '', dur: due && d.time ? d.dur || 0 : 0, notes: '', repeat: st.repeat || '', description: (st.obs || '').trim() });
+    const x = { id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title, category: 'administrativo', priority: 'media', status: 'pendente', startDate: t, notes: '', description: '', ...Capture.destino(title, k) };
+    S.tasks.push(x);
     commit();
-    const quando = !due ? 'sem data (aparece hoje na Agenda)' : `${due === t ? 'hoje' : due === U.addDays(t, 1) ? 'amanhã' : U.fmtShort(due)}${d.time ? ' às ' + d.time : ''}`;
-    // Tarefa com horário e duração ocupa o horário: avisa se bate com a rotina e oferece reorganizar
-    const nb = due && d.time && d.dur && due >= t ? Cal.batem(due, { start: d.time, end: U.fromMin(Math.min(1439, U.toMin(d.time) + d.dur)) }).length : 0;
-    if (nb) { UI.toast(`Tarefa criada: ${quando}. Bate com ${U.plural(nb, 'atividade', 'atividades')} da rotina.`, 'warn', { label: 'Reorganizar', onClick: () => { App.ui.agendaDate = due; if (App.route !== 'agenda') App.go('agenda'); setTimeout(() => Replan.open(due), 200); } }); return; }
-    UI.toast(st.repeat ? `Tarefa criada, ${Tasks.repeatLabel(st.repeat).toLowerCase()}.` : `Tarefa criada: ${quando}.`, 'ok', App.route === 'agenda' && App.ui.agendaDate === (due || t) ? undefined : { label: 'Ver na agenda', onClick: () => Actions.goAgenda({ d: due || t }) });
+    Capture.aviso(x.id, { dueDate: x.dueDate, dueTime: x.dueTime });
+  },
+
+  /* Aviso depois de salvar: diz onde a tarefa foi parar, "Desfazer" e Hoje · Amanhã · Sem data (um toque, sem janela).
+     Os botões nunca perdem o que foi escrito: Hoje e Amanhã trocam só o dia e mantêm o horário; "Sem data" tira os dois,
+     mas "Desfazer" (e os outros dois botões) trazem de volta. orig = dia e horário com que a tarefa foi salva.
+     Tarefa que se repete não ganha os botões: trocar o dia mudaria todas as próximas. */
+  aviso(id, orig, mudou) {
+    const achar = () => S.tasks.find(y => y.id === id);
+    const x = achar(); if (!x) return;
+    const t = U.today();
+    const mover = (dueDate, dueTime, m) => { const y = achar(); if (!y) return; y.dueDate = dueDate; y.dueTime = dueTime; commit(); Capture.aviso(id, orig, m); };
+    const nb = x.dueDate >= t && x.dueTime && x.dur ? Cal.batem(x.dueDate, { start: x.dueTime, end: Cal.fimTarefa(x) }).length : 0;
+    const chips = x.repeat ? [] : [['Hoje', t], ['Amanhã', U.addDays(t, 1)], ['Sem data', '']].map(([label, d]) => ({ label, on: x.dueDate === d, onClick: () => mover(d, d ? orig.dueTime : '', true) }));
+    // Tarefa com horário que bate com a rotina: continua avisando e oferecendo reorganizar
+    if (nb) chips.push({ label: 'Reorganizar', onClick: () => { App.ui.agendaDate = x.dueDate; if (App.route !== 'agenda') App.go('agenda'); setTimeout(() => Replan.open(x.dueDate), 200); } });
+    const msg = `${mudou ? 'Mudou para' : 'Tarefa salva:'} ${Capture.onde(x)}${mudou && !x.dueDate && orig.dueTime ? ` (saiu o horário ${orig.dueTime})` : ''}${x.repeat ? ` · ${Tasks.repeatLabel(x.repeat).toLowerCase()}` : ''}.${nb ? ` Bate com ${U.plural(nb, 'atividade', 'atividades')} da rotina.` : ''}`;
+    UI.toast(msg, nb ? 'warn' : 'ok', { label: 'Desfazer', onClick: () => {
+      if (mudou) { mover(orig.dueDate, orig.dueTime); return; }
+      const i = S.tasks.findIndex(y => y.id === id); if (i < 0) return;
+      S.tasks.splice(i, 1); commit(); UI.toast('Desfeito: a tarefa não foi salva.');
+    } }, chips);
   },
 
   /* Atividade em andamento agora (a que o imprevisto interrompe) */

@@ -42,13 +42,16 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(P[6].who === 'João' && P[6].time === '14:30', 'nome sem acento e "14:30"');
   check(!P[7].date && !P[7].time && !P[7].dur && !P[7].who, 'texto comum não inventa nada');
 
-  // ---- Início: + abre a anotação com todos os tipos (Tarefa, Imprevisto, Reunião, Compromisso, Feedback)
+  // ---- Início: + abre um campo só (issue #2, Fase 1). Antes abria cinco abas de tipo e um formulário com dia, horário, prioridade,
+  //      duração, repetir, quem faz e observação; por isso as verificações daqueles campos no "+" foram trocadas.
   await go('dashboard');
   await p.tap('#fab'); await W();
   check(await p.locator(`${M} #cap-t`).isVisible(), '+ abre a anotação rápida com campo de texto');
-  check(await p.locator(`${M} [data-type=tarefa].active`).count() === 1 && await p.locator(`${M} [data-due="${today}"].on`).count() === 1, 'o tipo padrão é Tarefa, no dia escolhido (hoje)');
-  check(await p.locator(`${M} [data-type]`).count() === 5 && await p.locator(`${M} [data-type=agenda]`).count() === 0, 'cinco tipos no "+" (Na agenda virou Tarefa)');
-  check(await p.locator(`${M} .cap-others`).count() === 0 && await p.locator(`${M} .sheet-item`).count() === 0, 'sem a lista "Ou escolha"');
+  check(await p.locator(`${M} input:visible, ${M} select:visible, ${M} textarea:visible`).count() === 1 && (await p.textContent(`${M} [data-save]`)) === 'Salvar', 'um campo só e o botão Salvar (nada de dia, horário, prioridade…)');
+  check((await p.textContent(`${M} .cap-lido`)).trim() === 'Vai para: Sem data', 'hoje escolhido e nada escrito: vai para "Sem data"');
+  check(await p.locator(`${M} [data-type]`).count() === 0 && await p.locator(`${M} [data-outro]`).isVisible(), 'os outros tipos ficam atrás do link "Outro tipo"');
+  await p.tap(`${M} [data-outro]`); await W(100);
+  check((await p.locator(`${M} [data-type]`).evaluateAll(l => l.map(b => b.dataset.type))).join() === 'imprevisto,reuniao,compromisso,feedback', '"Outro tipo": Imprevisto, Reunião, Compromisso e Feedback');
   await p.tap(`${M} [data-type=imprevisto]`); await W(100);
   await p.tap(`${M} [data-save]`); await W(150);
   check(await p.locator(`${M} .form-error:not([hidden])`).count() === 1, 'sem texto não grava');
@@ -83,9 +86,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const o2 = s.occurrences.find(x => x.title === 'Cliente Y sem acesso remoto');
   check(o2 && o2.status === 'pendente' && !o2.scheduled, 'Enter registra sem encaixar ("Só registrar")');
   await p.tap('#fab'); await W();
-  check(await p.locator(`${M} [data-type=imprevisto].active`).count() === 1, 'na tela de Imprevistos o tipo é Imprevisto');
+  check((await p.textContent(`${M} .modal-head h2`)) === 'Registrar imprevisto', 'na tela de Imprevistos o + já abre no imprevisto');
   await p.locator(`${M} #cap-t`).fill('Mandar relatório amanhã'); await W(150);
-  check(await p.locator(`${M} [data-type=tarefa].active`).count() === 1, 'data futura no texto troca para Tarefa');
+  check((await p.textContent(`${M} [data-save]`)) === 'Salvar' && (await p.textContent(`${M} .cap-lido`)).includes('amanhã, 12/11'), 'data futura no texto troca para Tarefa');
   await p.keyboard.press('Escape'); await W();
   await p.tap('#fab'); await W();
   await p.locator(`${M} #cap-t`).fill('DVR travado na portaria');
@@ -109,38 +112,78 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.tap('#fab'); await W();
   await p.locator(`${M} #cap-t`).fill('Enviar orçamento pro João amanhã às 15h');
   await W(150);
-  check(await p.locator(`${M} [data-type=tarefa].active`).count() === 1, 'continua Tarefa');
-  check(await p.locator(`${M} [data-due="2026-11-12"].on`).count() === 1 && await p.inputValue(`${M} #cap-time`) === '15:00', 'prazo amanhã às 15:00 já marcado');
+  check((await p.textContent(`${M} .cap-lido`)).includes('Vai para: amanhã, 12/11, às 15:00') && (await p.textContent(`${M} .cap-lido`)).includes('quem faz: João'), 'a linha mostra o que o app entendeu: amanhã, 12/11, às 15:00, João');
   await p.screenshot({ path: OUT + '/captura-tarefa.png' });
   await p.tap(`${M} [data-save]`); await W();
   s = await st();
   const tk = s.tasks.find(x => x.title.startsWith('Enviar orçamento'));
   check(tk && tk.dueDate === '2026-11-12' && tk.dueTime === '15:00' && tk.responsible === 'João' && tk.status === 'pendente', 'tarefa criada com prazo, horário e responsável');
+  // Os botões do aviso não apagam sem querer a data que veio do texto
+  const orc = async () => { const x = (await st()).tasks.find(x => x.title.startsWith('Enviar orçamento')); return x ? `${x.dueDate} ${x.dueTime}`.trim() : 'apagada'; };
+  const aviso = () => p.locator('.toast.com-chips').last();
+  const chip = async n => { await W(500); await aviso().locator('.toast-chip', { hasText: n }).tap(); await W(); };
+  check((await aviso().textContent()).includes('Tarefa salva: amanhã, 12/11, às 15:00') && (await aviso().locator('.toast-chip').allTextContents()).join().startsWith('Hoje,Amanhã,Sem data') && (await aviso().locator('.toast-chip.on').textContent()) === 'Amanhã', 'o aviso diz onde a tarefa foi parar e marca Amanhã');
+  await chip('Amanhã');
+  check(await orc() === '2026-11-12 15:00', 'tocar no botão já marcado não muda nada');
+  await chip('Hoje');
+  check(await orc() === '2026-11-11 15:00' && (await aviso().textContent()).includes('Mudou para hoje, 11/11, às 15:00'), 'Hoje troca só o dia e mantém o horário do texto');
+  await chip('Sem data');
+  check(await orc() === '' && (await aviso().textContent()).includes('Mudou para Sem data (saiu o horário 15:00)'), '"Sem data" avisa que o horário saiu');
+  await W(500); await aviso().locator('.link').tap(); await W();
+  check(await orc() === '2026-11-12 15:00', '"Desfazer" depois do botão devolve o dia e o horário do texto (a tarefa continua)');
+  await chip('Sem data'); await chip('Amanhã');
+  check(await orc() === '2026-11-12 15:00', 'de "Sem data" para Amanhã o horário do texto também volta');
+  await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
 
-  // ---- Tarefa com horário e duração: é o antigo "Na agenda"
+  // ---- Horário e duração no texto (sem data escrita, horário quer dizer hoje)
   await p.tap('#fab'); await W();
-  await p.locator(`${M} #cap-t`).fill('Ligar para fornecedor às 16:15');
+  await p.locator(`${M} #cap-t`).fill('Ligar para fornecedor às 16:15, 15 min');
   await W(150);
-  check(await p.inputValue(`${M} #cap-time`) === '16:15' && !(await p.locator(`${M} #cap-dur`).isDisabled()), 'horário do texto preenchido e a duração fica liberada');
-  check(await p.locator(`${M} #cap-prio`).isVisible() && await p.locator(`${M} #cap-rep`).isVisible() && await p.locator(`${M} #cap-obs`).isVisible() && await p.locator(`${M} [data-more]`).count() === 0, 'tarefa: prioridade, repetir e observação já à vista, sem "Mais detalhes"');
-  await p.selectOption(`${M} #cap-dur`, '15'); await p.selectOption(`${M} #cap-prio`, 'alta'); await p.locator(`${M} #cap-obs`).fill('Pedir prazo de entrega');
-  await p.tap(`${M} [data-save]`); await W();
+  check((await p.textContent(`${M} .cap-lido`)).includes('hoje, 11/11, às 16:15 · 15 min'), 'só o horário no texto: hoje, com a duração');
+  await p.keyboard.press('Enter'); await W();
   s = await st();
-  const ab = s.tasks.find(x => x.title === 'Ligar para fornecedor às 16:15');
-  check(ab && ab.dueDate === today && ab.dueTime === '16:15' && ab.dur === 15 && ab.priority === 'alta' && ab.description === 'Pedir prazo de entrega' && !(s.days[today] || []).some(x => x.title.startsWith('Ligar')), 'vira tarefa de hoje 16:15 com 15 min (sem bloco duplicado na agenda)');
-  // Dia e horário obrigatórios, com horários livres
+  const ab = s.tasks.find(x => x.title.startsWith('Ligar para fornecedor'));
+  check(ab && ab.dueDate === today && ab.dueTime === '16:15' && ab.dur === 15 && ab.priority === 'media' && !(s.days[today] || []).some(x => x.title.startsWith('Ligar')), 'Enter salva: tarefa de hoje 16:15 com 15 min (sem bloco duplicado na agenda)');
+
+  // ---- Dia e horário NÃO são obrigatórios (antes o "+" recusava salvar sem horário; a regra mudou na issue #2, Fase 1)
   await p.tap('#fab'); await W();
   await p.locator(`${M} #cap-t`).fill('Revisar contrato');
-  check(await p.locator(`${M} [data-due=""]`).count() === 0, 'não existe mais "Sem data": toda tarefa entra na agenda');
-  await p.tap(`${M} [data-save]`); await W(150);
-  check((await p.textContent(`${M} .form-error`)).includes('horário') && (await st()).tasks.every(x => x.title !== 'Revisar contrato'), 'sem horário não salva e diz o que falta');
+  await p.tap(`${M} [data-save]`); await W();
+  const rev = async () => (await st()).tasks.find(x => x.title === 'Revisar contrato');
+  check(await p.locator(M).count() === 0 && (await rev()).dueDate === '' && (await rev()).dueTime === '' && !(await rev()).dur, 'abriu, digitou, salvou: vai para "Sem data", sem cobrar nada');
+  check((await aviso().textContent()).includes('Tarefa salva: Sem data'), 'o aviso diz "Sem data"');
+  // Toque duplo no Salvar: o segundo toque não pode cair num botão do aviso
+  await p.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); const x = S.tasks.find(t => t.title === 'Revisar contrato'); Capture.aviso(x.id, { dueDate: '', dueTime: '' }); document.querySelector('.toast-chip').click(); document.querySelector('.toast .link').click(); });
+  check((await rev()) && (await rev()).dueDate === '', 'toque duplo no Salvar não aciona os botões do aviso');
+  await chip('Hoje');
+  check((await rev()).dueDate === today && !(await rev()).dueTime, 'um toque em Hoje põe a tarefa em hoje, sem horário');
+  await W(500); await aviso().locator('.link').tap(); await W();
+  await W(500); await aviso().locator('.link').tap(); await W();
+  check(!(await rev()), '"Desfazer" logo depois de salvar tira a tarefa');
+  // Aparece na lista de Tarefas, em "Sem data"; editar não obriga dia nem horário e não inventa um
+  await go('tarefas'); await p.tap('#fab'); await W();
+  await p.locator(`${M} #cap-t`).fill('Revisar contrato'); await p.tap(`${M} [data-save]`); await W();
+  check(await p.locator('.tk-grp.g-semdata ~ .task', { hasText: 'Revisar contrato' }).count() === 1, 'a tarefa aparece em Tarefas, no grupo "Sem data"');
+  await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+  await p.locator('.task', { hasText: 'Revisar contrato' }).locator('.tk-body').tap(); await W(400);
+  check(await p.inputValue(`${M} [name=dueDate]`) === '' && await p.locator(`${M} .tk-livres`).isHidden(), 'editar tarefa sem data: o dia abre vazio');
+  await p.selectOption(`${M} [name=priority]`, 'alta'); await p.fill(`${M} [name=description]`, 'Pedir prazo'); await p.tap(`${M} [data-submit]`); await W();
+  check((await rev()).dueDate === '' && !(await rev()).dur && (await rev()).priority === 'alta' && (await rev()).description === 'Pedir prazo', 'salvar a edição sem dia nem horário funciona');
+  // Horários livres (saíram do "+") continuam no formulário de editar
+  await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Revisar contrato'); Tasks.form(x); }); await W(400);
+  await p.fill(`${M} [name=dueDate]`, today); await p.locator(`${M} [name=dueDate]`).dispatchEvent('change'); await W(150);
   const livres = await p.locator(`${M} [data-livre]`).allTextContents();
   check(livres.length > 0 && !livres.some(h => h.startsWith('16:15')), `mostra horários livres e não oferece o horário já ocupado (${livres.join(', ')})`);
   await p.locator(`${M} [data-livre]`).first().tap(); await W(150);
-  check((await p.inputValue(`${M} #cap-time`)) === livres[0].replace('•', '').trim(), 'tocar num horário livre preenche o horário');
-  await p.tap(`${M} [data-save]`); await W();
-  check((await st()).tasks.some(x => x.title === 'Revisar contrato' && x.dueTime && x.dueDate === today), 'tarefa salva no dia e horário escolhidos');
-  // Tarefa antiga sem data (de antes da regra) continua aparecendo hoje
+  check((await p.inputValue(`${M} [name=dueTime]`)) === livres[0].replace('•', '').trim(), 'tocar num horário livre preenche o horário');
+  await p.fill(`${M} [name=dueDate]`, ''); await p.locator(`${M} [name=dueDate]`).dispatchEvent('change');
+  check(await p.inputValue(`${M} [name=dueTime]`) === '', 'apagou o dia: o horário sai junto, à vista');
+  await p.fill(`${M} [name=dueTime]`, '17:00'); await p.locator(`${M} [name=dueTime]`).dispatchEvent('change');
+  check(await p.inputValue(`${M} [name=dueDate]`) === today, 'horário sem dia: o dia vira hoje, à vista');
+  await p.tap(`${M} [data-submit]`); await W();
+  check((await rev()).dueDate === today && (await rev()).dueTime === '17:00' && (await rev()).dur === 30, 'tarefa salva no dia e horário escolhidos');
+
+  // Outra tarefa sem data
   await p.evaluate(() => { S.tasks.push({ id: 'sd1', title: 'Organizar o almoxarifado', status: 'pendente', dueDate: '', dueTime: '', priority: 'media', category: 'administrativo', createdAt: new Date().toISOString() }); commit(); });
   // Tarefa atrasada (de ontem)
   await p.evaluate(() => { S.tasks.push({ id: 'atr1', title: 'Relatório atrasado', status: 'pendente', dueDate: '2026-11-10', dueTime: '', priority: 'media', category: 'administrativo', createdAt: new Date().toISOString() }); commit(); });
@@ -177,12 +220,17 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator('.ag-head [data-act=agBreak]').count() === 1, 'intervalo flexível: "Intervalo agora" no topo da Agenda');
   await p.evaluate(() => { S.settings.breakMode = 'fixo'; S.days = {}; commit(); App.render(); });
 
-  // ---- Agenda num dia futuro: tipo padrão Tarefa com prazo naquele dia
+  // ---- Outro dia escolhido: salva naquele dia e mostra a data no título (o texto, se tiver data, vale mais)
   await go('agenda');
   await p.evaluate(() => { App.ui.agendaDate = '2026-11-16'; App.render(); });
   await p.tap('#fab'); await W();
-  check(await p.locator(`${M} [data-type=tarefa].active`).count() === 1 && await p.locator(`${M} [data-due="2026-11-16"]`).count() === 0 && (await p.textContent(`${M} .cap-date`)).includes('16/11'), 'dia futuro: tarefa com prazo naquele dia');
-  await p.keyboard.press('Escape'); await W();
+  check((await p.textContent(`${M} .modal-head h2`)) === 'Adicionar em segunda, 16/11' && (await p.textContent(`${M} .cap-lido`)).includes('segunda, 16/11'), 'dia futuro: a data aparece no título e na linha');
+  await p.locator(`${M} #cap-t`).fill('Conferir NVR amanhã'); await W(100);
+  check((await p.textContent(`${M} .cap-lido`)).includes('amanhã, 12/11'), 'a data escrita vale mais que o dia escolhido');
+  await p.locator(`${M} #cap-t`).fill('Conferir NVR às 9h'); await p.tap(`${M} [data-save]`); await W();
+  const nvr = (await st()).tasks.find(x => x.title === 'Conferir NVR às 9h');
+  check(nvr.dueDate === '2026-11-16' && nvr.dueTime === '09:00' && (await aviso().textContent()).includes('segunda, 16/11, às 09:00') && await aviso().locator('.toast-chip.on').count() === 0, 'salva naquele dia, com o horário do texto');
+  await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
 
   // ---- Cabe em 393 px
   await go('dashboard'); await p.tap('#fab'); await W();

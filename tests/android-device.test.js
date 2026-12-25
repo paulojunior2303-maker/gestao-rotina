@@ -192,8 +192,9 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[4] Tarefas');
   await go('tarefas');
   await p.evaluate(() => Tasks.form(null)); await W(); await fill('title', 'Cobrar relatório'); await fill('responsible', 'Carlos'); await fill('dueDate', today); await fill('dueTime', '16:00'); await save();
-  await p.evaluate(() => Tasks.form(null)); await W(); await fill('title', 'Conferir estoque'); await save();
-  check(await p.locator(`${M} .form-error:not([hidden]), ${M} :invalid`).count() > 0 || await p.locator(M).count() === 1, 'tarefa sem horário não é salva (horário obrigatório)');
+  await p.evaluate(() => Tasks.form(null)); await W(); await fill('title', 'Conferir estoque');
+  // Dia e horário deixaram de ser obrigatórios (issue #2, Fase 1): antes daqui verificava que o formulário recusava salvar
+  check(await p.locator(`${M} :invalid`).count() === 0, 'só com o título o formulário já pode ser salvo (dia e horário opcionais)');
   await fill('dueDate', await p.evaluate(() => U.addDays(U.today(), 1))); await W(200);   // o teste roda à noite: hoje já passou do expediente
   check(await p.locator(`${M} .tk-livres [data-livre]`).count() > 0, 'o formulário mostra horários livres');
   await p.locator(`${M} .tk-livres [data-livre]`).first().tap(); await W(200);

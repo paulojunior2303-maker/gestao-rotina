@@ -127,26 +127,26 @@ const Tasks = {
     const isNew = !x;
     x = x || { priority: 'media', status: 'pendente', category: 'administrativo', startDate: U.today(), ...defaults };
     const obs = [x.description, x.notes].filter(Boolean).join('\n');
-    // Toda tarefa entra na agenda (pedido do usuário): dia e horário obrigatórios, com sugestões de horários livres
-    const dia0 = x.dueDate || U.today();
+    // Dia e horário opcionais (issue #2, Fase 1): só o título é obrigatório. Tarefa sem data abre sem data (salvar não inventa um dia)
     const m = UI.form({
       title: isNew ? 'Nova tarefa' : 'Editar tarefa',
       fields: [
         { name: 'title', label: 'O que precisa fazer?', required: true, value: x.title },
         { name: 'priority', label: 'Prioridade', type: 'select', options: H.prioOptions(), value: x.priority, half: true },
-        { name: 'dur', label: 'Duração', type: 'select', options: Tasks.DURS.filter(([v]) => v), value: String(x.dur || 30), half: true },
-        { name: 'dueDate', label: 'Dia', type: 'date', value: dia0, required: true, half: true },
-        { name: 'dueTime', label: 'Horário', type: 'time', value: x.dueTime, required: true, half: true },
+        { name: 'dur', label: 'Duração', type: 'select', options: Tasks.DURS, value: String(x.dur || (x.dueTime ? 30 : '')), half: true },
+        { name: 'dueDate', label: 'Dia (opcional)', type: 'date', value: x.dueDate, half: true },
+        { name: 'dueTime', label: 'Horário (opcional)', type: 'time', value: x.dueTime, half: true },
         { type: 'html', html: '<div class="tk-livres"></div>' },
         { name: 'responsible', label: 'Quem faz?', value: x.responsible, list: D.techNames(), placeholder: 'Você', half: true },
         { name: 'repeat', label: 'Repetir', type: 'select', options: Tasks.REPEAT, value: x.repeat || '', half: true },
         { name: 'description', label: 'Observação', type: 'textarea', rows: 2, value: obs, placeholder: 'Opcional' },
-        { type: 'html', html: `<p class="muted small tk-form-dica">Dia e horário são obrigatórios: toda tarefa entra na agenda.${isNew ? '' : ` Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.`}</p>` },
+        { type: 'html', html: `<p class="muted small tk-form-dica">Sem dia, a tarefa fica em “Sem data”.${isNew ? '' : ` Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.`}</p>` },
       ],
       extra: isNew ? [] : [{ label: `${U.icon('trash', 15)} Excluir`, cls: 'ghost danger-text', onClick: (_, m) => { m.close(); Actions.tkDelete({ id: x.id }); } }],
       onSubmit(v) {
         if (v.repeat && !v.dueDate) v.dueDate = U.today();
-        v.dur = v.dueDate && v.dueTime ? Number(v.dur) || 0 : 0;
+        if (!v.dueDate) v.dueTime = '';
+        v.dur = Number(v.dur) || (v.dueTime ? 30 : 0);
         v.notes = '';
         if (isNew) S.tasks.push({ id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, category: x.category, status: 'pendente', startDate: x.startDate || U.today(), ...v });
         else Object.assign(x, v);
@@ -156,13 +156,19 @@ const Tasks = {
     // Horários livres do dia escolhido (atualiza quando muda o dia ou a duração; um toque preenche o horário)
     const fm = m.el.querySelector('form'), caixa = m.el.querySelector('.tk-livres');
     const pinta = () => {
-      const d = fm.elements.dueDate.value || U.today(), h = fm.elements.dueTime.value;
+      const d = fm.elements.dueDate.value, h = fm.elements.dueTime.value;
+      caixa.parentElement.hidden = !d; if (!d) return;   // sem dia não há horário para sugerir
       const pr = fm.elements.priority.value || 'media';
-      const l = Agenda.livres(d, fm.elements.dur.value, { ignorar: x.id, prio: pr });
+      const l = Agenda.livres(d, fm.elements.dur.value || 30, { ignorar: x.id, prio: pr });
       caixa.innerHTML = `<span class="lbl">Horários livres${Tasks.livresDica(pr)}</span><div class="cap-chips">${l.length ? l.map(o => `<button type="button" class="cap-chip ${o.h === h ? 'on' : ''} ${o.sobre ? 'sobre' : ''}" data-livre="${o.h}" title="${o.sobre ? 'No horário de: ' + U.esc(o.sobre) : 'Horário livre'}">${o.h}${o.sobre ? '<i>•</i>' : ''}</button>`).join('') : '<span class="muted small">Nada livre neste dia no expediente.</span>'}</div>`;
     };
     pinta();
-    fm.addEventListener('change', e => { if (['dueDate', 'dur', 'dueTime', 'priority'].includes(e.target.name)) pinta(); });
+    // Dia e horário andam juntos, à vista: apagou o dia, some o horário; pôs horário sem dia, é hoje
+    fm.addEventListener('change', e => {
+      if (e.target.name === 'dueDate' && !e.target.value) fm.elements.dueTime.value = '';
+      if (e.target.name === 'dueTime' && e.target.value && !fm.elements.dueDate.value) fm.elements.dueDate.value = U.today();
+      if (['dueDate', 'dur', 'dueTime', 'priority'].includes(e.target.name)) pinta();
+    });
     caixa.addEventListener('click', e => { const b = e.target.closest('[data-livre]'); if (b) { fm.elements.dueTime.value = b.dataset.livre; pinta(); } });
   },
   /* Botão único (pedido do usuário): ▶ começa; na tarefa em execução vira ✓ e conclui; concluída/cancelada reabre.

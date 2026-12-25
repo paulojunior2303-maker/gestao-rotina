@@ -26,22 +26,25 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator('[data-act=gvMarcar]').count() === 0, 'Gravações sem o botão repetido "Marcar reunião ou compromisso"');
   await p.evaluate(() => { location.hash = '#dashboard'; }); await W(400);
   await p.evaluate(() => Actions.quickAdd({ k: '2026-11-13' })); await W(300);
+  check((await p.textContent(`${M} .modal-head h2`)).includes('sexta, 13/11'), 'dia escolhido no calendário aparece no título');
+  // Os tipos saíram das abas e ficaram atrás de "Outro tipo" (issue #2, Fase 1): tarefa é sempre o padrão
+  await p.tap(`${M} [data-outro]`); await W(150);
   const tipos = await p.locator(`${M} [data-type]`).evaluateAll(l => l.map(b => b.dataset.type));
-  check(tipos.join() === 'tarefa,imprevisto,reuniao,compromisso,feedback', '"+" com Tarefa, Imprevisto, Reunião, Compromisso e Feedback');
-  check(await p.evaluate(() => { const r = document.querySelector('.modal-wrap.open .cap-types').getBoundingClientRect(); return [...document.querySelectorAll('.modal-wrap.open .cap-tipo span')].every(s => s.scrollWidth <= s.clientWidth + 1) && r.right <= innerWidth; }), 'os cinco tipos cabem em 393 px, sem cortar o nome');
+  check(tipos.join() === 'imprevisto,reuniao,compromisso,feedback', '"Outro tipo" com Imprevisto, Reunião, Compromisso e Feedback');
+  check(await p.evaluate(() => { return [...document.querySelectorAll('.modal-wrap.open [data-type]')].every(s => s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().right <= innerWidth && s.getBoundingClientRect().height >= 44); }), 'os tipos cabem em 393 px, sem cortar o nome, com toque de 44 px');
   await p.locator(`${M} #cap-t`).fill('Reunião de metas às 10h');
   await p.tap(`${M} [data-type=reuniao]`); await W(400);
   check(await p.textContent(`${M} .modal-title, ${M} h2`).then(t => t.includes('Nova reunião')) && await p.inputValue(`${M} [name=title]`) === 'Reunião de metas às 10h' && await p.inputValue(`${M} [name=date]`) === '2026-11-13' && await p.inputValue(`${M} [name=time]`) === '10:00', 'Reunião abre o formulário já no dia escolhido, com o texto e o horário');
   await p.tap(`${M} [data-submit]`); await W(400);
   check(await p.evaluate(() => S.events.some(e => e.date === '2026-11-13' && e.time === '10:00' && e.reuniao)), 'reunião futura marcada (aparece no calendário)');
   await p.evaluate(() => Actions.quickAdd({ k: '2026-11-13' })); await W(300);
-  await p.tap(`${M} [data-type=compromisso]`); await W(400);
+  await p.tap(`${M} [data-outro]`); await p.tap(`${M} [data-type=compromisso]`); await W(400);
   check(await p.textContent(`${M} .modal-title, ${M} h2`).then(t => t.includes('Novo compromisso')) && await p.inputValue(`${M} [name=date]`) === '2026-11-13', 'Compromisso abre o formulário no dia escolhido');
   await p.fill(`${M} [name=title]`, 'Visita técnica'); await p.tap(`${M} [data-submit]`); await W(400);
   check(await p.evaluate(() => S.events.some(e => e.title === 'Visita técnica' && e.date === '2026-11-13' && !e.reuniao)), 'compromisso salvo');
   await p.evaluate(() => Actions.quickAdd({ k: '2026-11-12' })); await W(300);
   await p.locator(`${M} #cap-t`).fill('Conversa sobre atrasos');
-  await p.tap(`${M} [data-type=feedback]`); await W(400);
+  await p.tap(`${M} [data-outro]`); await p.tap(`${M} [data-type=feedback]`); await W(400);
   check(await p.textContent(`${M} .modal-title, ${M} h2`).then(t => t.includes('Novo feedback')) && await p.inputValue(`${M} [name=date]`) === '2026-11-12', 'Feedback abre o formulário no dia escolhido');
   check((await p.inputValue(`${M} [name=iaNotas]`)) === 'Conversa sobre atrasos', '…com o texto nas anotações');
   await p.evaluate(() => document.querySelector('.modal-wrap.open [data-close], .modal-wrap.open .modal-x') && document.querySelector('.modal-wrap.open [data-close], .modal-wrap.open .modal-x').click()); await W(300);
@@ -53,9 +56,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { S.days = {}; S.settings.breakMode = 'fixo'; commit(); location.hash = '#agenda'; App.ui.agendaDate = U.today(); });
   await W(400);
   await p.evaluate(() => Actions.quickAdd({}));  await W(300);
-  await p.locator(`${M} #cap-t`).fill('Visita no cliente às 14h'); await W(200);
-  await p.selectOption(`${M} #cap-dur`, '60'); await p.tap(`${M} [data-save]`); await W(400);
-  check((await p.locator('.toast').last().textContent()).includes('Bate com') && await p.locator('.toast .link:has-text("Reorganizar")').count() === 1, 'tarefa com horário que bate com a rotina avisa e oferece "Reorganizar"');
+  await p.locator(`${M} #cap-t`).fill('Visita no cliente às 14h, 60 min'); await W(200);
+  await p.tap(`${M} [data-save]`); await W(400);
+  check((await p.locator('.toast').last().textContent()).includes('Bate com') && await p.locator('.toast .toast-chip:has-text("Reorganizar")').count() === 1 && await p.evaluate(() => [...document.querySelectorAll('.toast-chip')].every(c => c.getBoundingClientRect().right <= innerWidth)), 'tarefa com horário que bate com a rotina avisa e oferece "Reorganizar"');
   check(await p.locator('.ag-bate').count() === 1 && await p.locator('.blk-it:has-text("Visita no cliente") .badge:has-text("Conflito")').count() === 1, 'Agenda mostra o aviso e marca a tarefa como Conflito');
   const plano = await p.evaluate(() => Replan.plan(U.today()).map(x => [x.b.title, x.start, x.end]));
   const bateu = plano.filter(([, s, e]) => s < '15:00' && e > '14:00');
@@ -70,8 +73,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { location.hash = '#tarefas'; }); await W(300);
   check(await p.locator('.oc-card').count() === 0 && await p.locator('.oc-painel').count() === 0 && await p.locator('.tk-oc').count() === 0, 'sem imprevisto: nada de quadro nem botão repetido em Tarefas');
   await p.evaluate(() => Actions.quickAdd({})); await W(300);
-  await p.tap(`${M} [data-type=imprevisto]`); await W(200);
-  check(await p.locator(`${M} [data-type=imprevisto].active`).count() === 1 && await p.locator(`${M} #cap-odue`).count() === 0, '"+" → Imprevisto, sem prazo');
+  await p.tap(`${M} [data-outro]`); await p.tap(`${M} [data-type=imprevisto]`); await W(200);
+  check((await p.textContent(`${M} .modal-head h2`)) === 'Registrar imprevisto' && await p.locator(`${M} #cap-odue`).count() === 0, '"+" → Imprevisto, sem prazo');
   await p.locator(`${M} #cap-t`).fill('Câmera do portão caiu'); await p.tap(`${M} [data-save]`); await W(400);
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, 'imprevisto registrado aparece em destaque no topo de Tarefas');
   await p.evaluate(() => { location.hash = '#agenda'; }); await W(300);
@@ -119,18 +122,10 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // Horários livres conforme a prioridade
   const L = await p.evaluate(() => { const k = U.addDays(U.today(), 2); S.tasks = []; return ['urgente', 'alta', 'media', 'baixa'].map(pr => Agenda.livres(k, 30, { prio: pr }).map(x => x.h)); });
   check(L[0][0] === '08:00' && L[1][0] === '08:00' && L[3][L[3].length - 1] === '17:30' && L[3][0] > '15:00' && L[2][0] === '08:00' && L[2][5] > '15:00', 'horários livres: urgente/alta começam o mais cedo, baixa no fim do dia, média espalhada');
-  await p.evaluate(() => Actions.quickAdd({ k: U.addDays(U.today(), 2) })); await W(300);
-  await p.selectOption(`${M} #cap-prio`, 'baixa'); await W(200);
-  check((await p.locator(`${M} [data-livre]`).first().getAttribute('data-livre')) > '15:00' && (await p.textContent(`${M} .cap-opts`)).includes('fim do dia'), 'no "+", trocar a prioridade muda os horários sugeridos');
-  // "Outra data" no "+" abre o calendário do aparelho (antes o campo invisível não abria em alguns Android)
-  await p.evaluate(() => { window.__pk = 0; HTMLInputElement.prototype.showPicker = function () { window.__pk++; }; });
-  await p.tap(`${M} .cap-date`); await W(200);
-  check(await p.evaluate(() => window.__pk) === 1, '"Outra data" abre o calendário do aparelho');
-  await p.evaluate(() => { const i = document.querySelector('.modal-wrap.open #cap-date'); i.value = U.addDays(U.today(), 9); i.dispatchEvent(new Event('change', { bubbles: true })); }); await W(200);
-  check((await p.textContent(`${M} .cap-date`)).includes(await p.evaluate(() => U.fmtShort(U.addDays(U.today(), 9)))) && await p.locator(`${M} .cap-date.on`).count() === 1, '…e a data escolhida aparece no botão');
-  await p.evaluate(() => { delete HTMLInputElement.prototype.showPicker; HTMLInputElement.prototype.showPicker = function () { throw new Error('sem suporte'); }; });
-  await p.tap(`${M} .cap-date`); await W(200);
-  check(await p.locator(`${M} #cap-date.vis`).isVisible(), 'sem suporte ao calendário: o campo de data aparece ao lado');
+  // Prioridade, horários livres e "Outra data" saíram do "+" (issue #2, Fase 1): as sugestões continuam no formulário de editar
+  await p.evaluate(() => { S.tasks.push({ id: 'pf1', title: 'Prioridade no formulário', priority: 'media', status: 'pendente', category: 'administrativo', dueDate: U.addDays(U.today(), 2), dueTime: '', createdAt: '' }); Actions.tkEdit({ id: 'pf1' }); }); await W(300);
+  await p.selectOption(`${M} [name=priority]`, 'baixa'); await W(200);
+  check((await p.locator(`${M} [data-livre]`).first().getAttribute('data-livre')) > '15:00' && (await p.textContent(`${M} .tk-livres`)).includes('fim do dia'), 'ao editar, trocar a prioridade muda os horários sugeridos');
   await p.keyboard.press('Escape'); await W(200);
   // Rápidas (até 15 min) juntas e marca de tarefa grande
   await p.evaluate(() => {

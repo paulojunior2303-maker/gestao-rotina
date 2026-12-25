@@ -139,7 +139,8 @@ const UI = (() => {
     m.el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.close(); actions[Number(b.dataset.i)].onClick(); });
   }
 
-  function toast(msg, type = 'ok', action) {
+  /* action: um botão de texto (ex.: Desfazer). chips: botões rápidos opcionais embaixo, [{ label, on, onClick }] (on = o que já vale agora) */
+  function toast(msg, type = 'ok', action, chips = []) {
     const el = document.createElement('div');
     el.className = `toast ${type}`;
     // Segurança: o aviso é sempre texto puro (nome de arquivo recebido, título vindo da IA etc. nunca viram HTML)
@@ -147,12 +148,20 @@ const UI = (() => {
     el.innerHTML = `<span></span>${action ? '<button class="link"></button>' : ''}`;
     el.firstChild.textContent = txt;
     if (action) el.querySelector('button').textContent = action.label;
-    if (action) el.querySelector('button').onclick = () => { action.onClick(); el.remove(); };
+    if (action) el.querySelector('button').onclick = () => { el.remove(); action.onClick(); };
+    if (chips.length) {
+      const cx = document.createElement('div'), desde = Date.now(); cx.className = 'toast-chips';
+      el.classList.add('com-chips');
+      chips.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-chip' + (c.on ? ' on' : ''); b.textContent = c.label; if (c.on !== undefined) b.setAttribute('aria-pressed', !!c.on); if (!c.on) b.onclick = () => { el.remove(); c.onClick(); }; cx.appendChild(b); });
+      el.appendChild(cx);
+      // Toque duplo no Salvar: o segundo toque cairia num destes botões, que aparecem no mesmo lugar
+      el.addEventListener('click', e => { if (Date.now() - desde < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+    }
     const rootEl = document.getElementById('toast-root');
     while (rootEl.children.length >= 2) rootEl.firstChild.remove();   // no máximo 2 avisos na tela
     rootEl.appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));
-    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, action ? 6000 : 3200);
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, chips.length ? 9000 : action ? 6000 : 3200);
   }
 
   /* --- Pequenos componentes HTML --- */

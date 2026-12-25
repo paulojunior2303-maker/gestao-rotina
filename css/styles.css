@@ -977,33 +977,30 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .cap-text { font-size: 16px; min-height: 64px; resize: vertical; }
 .cap-in { min-height: 40px; font-size: 15px; }
 .cap-text:focus, .cap-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
-.cap-tip { display: flex; align-items: center; gap: 6px; margin: -4px 0 0; }
-/* "+" com tudo num lugar só (pedido do usuário): cinco tipos lado a lado, ícone em cima do nome */
-.cap-types { display: flex; gap: 5px; width: 100%; }
-.cap-tipo { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1 1 auto; min-width: 0; gap: 4px; min-height: 58px; padding: 8px 4px; border-radius: 12px;
-  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.1; cursor: pointer; }
-.cap-tipo span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cap-tipo svg { color: var(--accent); }
-.cap-tipo:hover { border-color: var(--border-strong); color: var(--text); }
-.cap-tipo.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-.cap-tipo.active svg { color: #fff; }
-.cap-tipo.ct-imprevisto svg { color: var(--red-text); }
-.cap-tipo.ct-imprevisto.active { background: var(--red); border-color: var(--red); }
-.cap-tipo.ct-imprevisto.active svg { color: #fff; }
+/* "+" de um campo só (issue #2, Fase 1): a linha diz para onde a tarefa vai; os outros tipos ficam num link discreto */
+.cap-lido { display: flex; gap: 8px; align-items: flex-start; min-height: 21px; margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+.cap-lido .ic { flex: none; margin-top: 3px; color: var(--accent); }
+.cap-lido strong { color: var(--text); font-weight: 650; }
+.cap-lido[hidden], .cap-opts[hidden], .field[hidden] { display: none; }
+.cap-outro { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.cap-outro .link { min-height: 44px; padding: 0 8px 0 0; font-size: 13px; color: var(--muted); }
+.cap-outro .cap-chip { min-height: 44px; }
+.cap-outro .cap-chip svg { color: var(--accent); }
+.cap-outro .ct-imprevisto svg { color: var(--red-text); }
+.cap-salvar { flex: 1; min-height: 48px; }
+.toast.com-chips { flex-wrap: wrap; justify-content: space-between; gap: 10px 14px; width: min(420px, calc(100vw - 32px)); }
+.toast.com-chips > span { flex: 1; min-width: 0; }
+.toast.com-chips > .link { min-height: 40px; }
+.toast-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.toast-chip { flex: 1 0 auto; min-height: 44px; padding: 6px 14px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .28); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.toast-chip.on { background: rgba(255, 255, 255, .2); border-color: transparent; cursor: default; }
 .cap-opts { display: flex; flex-direction: column; gap: 8px; }
 .cap-l { font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .cap-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .cap-chip { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 6px 13px; border-radius: 99px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 560; cursor: pointer; }
 .cap-chip.on { background: color-mix(in srgb, var(--accent) 22%, var(--surface-2)); border-color: var(--accent); color: var(--text); }
-.cap-date-w { position: relative; display: inline-flex; align-items: center; gap: 6px; }
-.cap-date-in { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
-.cap-date-in.vis { position: static; width: auto; height: 36px; opacity: 1; pointer-events: auto; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; }
-.cap-row { display: grid; grid-template-columns: 1fr 130px; align-items: center; gap: 8px; }
 .cap-prev { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 9px 11px; border-radius: 11px; font-size: 13px; background: color-mix(in srgb, var(--lilac) 14%, transparent); }
 .cap-prev .ic { flex: none; margin-top: 2px; }
-.cap-more { align-self: flex-start; }
-.cap-others { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-.cap-others .sheet { margin: 0 -10px; }
 .occ-today { display: flex; align-items: center; gap: 10px; padding: 11px 14px; margin-bottom: 8px; font-size: 14px; border-left: 3px solid var(--red); }
 .occ-today .ic { color: var(--red); flex: none; }
 
@@ -1194,15 +1191,12 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .calx-it-time { display: flex; flex-direction: column; line-height: 1.25; }
 .calx-it-time small { font-weight: 500; color: var(--muted); font-size: 11.5px; }
 .calx-it .icon-btn { flex: none; margin: -6px -6px -6px 0; }
-.cap-nodate { margin: 2px 0 0; }
 .ag-head .ag-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 /* Formulário de tarefa enxuto: dois campos por linha também no celular */
 .form-grid:has(.tk-form-dica) { grid-template-columns: 1fr 1fr; gap: 12px 10px; }
 .tk-form-dica { margin: 0; }
 /* Anotação rápida: campos lado a lado (horário + duração, prioridade + repetir) */
-.cap-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.cap-2 > label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.cap-2 .cap-in, .cap-sel { width: 100%; min-width: 0; }
+.cap-sel { width: 100%; min-width: 0; }
 .cap-sel { min-height: 44px; padding: 9px 11px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; }
 .cap-sel:disabled { opacity: .5; }
 .cap-obs { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; resize: vertical; }
@@ -1400,11 +1394,10 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .task.pendente .tk-ck.play.bloq { opacity: .55; }
 .task.pendente .tk-title { font-weight: 550; }
 .task-list .tk-grp + .task.pendente, .tk-col .tk-grp + .task.pendente { margin-top: 2px; }
-/* Horários livres (dia e horário obrigatórios na tarefa) */
+/* Horários livres (formulário de editar a tarefa) */
 .cap-obr { font-style: normal; font-weight: 500; color: var(--muted); font-size: 11px; margin-left: 4px; }
 .cap-livres .cap-chip, .tk-livres .cap-chip { font-variant-numeric: tabular-nums; min-width: 64px; justify-content: center; }
-.cap-chip.sobre i, .cap-ponto { font-style: normal; color: var(--yellow); margin-left: 2px; }
-.cap-nota { margin: -2px 0 0; }
+.cap-chip.sobre i { font-style: normal; color: var(--yellow); margin-left: 2px; }
 .tk-livres { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
 .tk-livres .lbl { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
 /* Agenda e Tarefas numa tela só: modos Dia · Lista de tarefas */
