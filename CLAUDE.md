@@ -37,8 +37,8 @@ e diga o que mudou e como testar no celular.
   O que não é do dia a dia (`MAIS`: Imprevistos, Gravações, Configurações, Guia) fica na tela **Mais** (`js/views/mais.js`), que substituiu o ☰ e o menu lateral no celular;
   `naBarra` acende "Mais" nessas telas, e o "voltar" do Android vai delas para Mais. **Gravar saiu da barra**: Mais → Gravações (`.gv-rec-big`, agora também no celular);
   gravando, a barra vermelha `.gv-bar` fica presa no topo ao rolar. No computador, tudo no menu lateral. Tocar em Agenda (barra ou menu) abre o dia de hoje.
-  Selos: atrasadas em Tarefas, imprevistos abertos em Mais/Imprevistos (`App.badge`). "Onde os dados estão salvos" (`App.statusHtml`): rodapé do menu e fim da tela Mais.
-- **Configurações enxutas (issue #2, Fase 4)**: à vista Você, Aparência, Conta, Lembretes e Dados. IA, Jornada, Rotina, Categorias, Prioridades, Equipe e Google Drive ficam em
+  Selos: atrasadas em Tarefas, imprevistos abertos em Mais/Imprevistos (`App.badge`). Situação dos dados: ver "Um caminho só para os dados".
+- **Configurações enxutas (issue #2, Fase 4)**: à vista Você, Aparência, Conta, Lembretes e Dados. IA, Jornada, Rotina, Categorias, Prioridades e Equipe ficam em
   "Outros ajustes": uma linha com o estado atual (`dob`), que abre no lugar (`cfgAbre`, `App.ui.cfgOpen`; não redesenha a tela). `cfgJump` abre a seção sozinho. Nada foi removido.
 - **Botão flutuante "+"** (`#fab`, `FAB` em `app.js`): cada view declara `fab` (objeto ou função `{ act, label, data }`). Hoje, Mês, Agenda e Tarefas usam `quickAdd` → `Capture.open`;
   Imprevistos usa `capture` com `type: 'imprevisto'`.
@@ -85,9 +85,7 @@ e diga o que mudou e como testar no celular.
   `Gravador.ouvirCompartilhar/compartilhado` abre a tela do pedido já preenchida. Só funciona no APK (testado com build local `assembleDebug`).
 - **Nome de quem usa o app** (`settings.usuario`; cartão "Como você se chama?" no fim da aba Hoje enquanto estiver vazio e Configurações → Você): vai na saudação e em `IA.system`
   (quem fala na primeira pessoa nas gravações é essa pessoa). No relatório do dia, item do próprio usuário fica com `responsavel` vazio (agenda/tarefa dele); de outra pessoa, com o nome dela.
-- **Cópia enxuta** (ramo `enxuto`, site https://paulojunior2303-maker.github.io/gestao-rotina/enxuto/): `python3 build.py --enxuto` → `dist/gestao-rotina-enxuto.html`
-  (`APP_CHANNEL = 'enxuto'` → `CANAL_ENXUTO`, também `CANAL_TESTE`; LocalStorage `…:enxuto`; sem Drive e sem conta FlowFire por enquanto). Publicar: `bash tools/publicar-enxuto.sh "msg"`
-  (grava `enxuto/index.html` no `main`; o `pages.yml` copia a pasta). O app oficial agora é igual a ela (mesmo código); a cópia só muda os dados (aparelho) e a falta de conta/Drive.
+- **Gravador**: as cópias "enxuto" e "essencial" acabaram (Fase 5; ver "Um caminho só para os dados").
   **Gravador** (`js/gravador.js`, `Gravador` + `AudioDB` + `Views.gravacoes`): um toque grava; pedaços a cada 5 s no IndexedDB (`pedacos`), parte de 10 min (`partes`)
   transcrita assim que fecha (`IA.transcribe`, texto em `textos`); sem internet/chave fica `pendente` e tenta de novo (evento `online`, abrir o app, a cada 10 s/1 min);
   app fechado no meio → `Gravador.recuperar()`; no fim `IA.ata`/`IA.feedback` e `Gravador.vincular` cria a reunião (`S.events`, `gravacaoId`) ou o feedback.
@@ -136,10 +134,19 @@ e diga o que mudou e como testar no celular.
 - **Nome do app: FlowFire** (tudo junto, na fonte arredondada Quicksand no menu), ícone em `icon.svg` (só as duas labaredas roxas da logo original, em vetor; o arco e a estrela foram retirados a pedido do usuário) e PNGs do Android em `res/mipmap-*` e `splash.png`.
   **Não renomear**: a pasta do Drive (`Drive.FOLDER = 'Gestão de Rotina'`, senão a sincronização perde o arquivo), a chave do LocalStorage, o pacote Android e o arquivo `GestaoRotina.apk` (o aviso de atualização das versões instaladas procura esse nome).
 - **Conta FlowFire / Firebase** (`js/fire.js`, `Fire`): login com Google (web: popup; Android: `GooglePlugin.autorizar` com escopos openid/email/profile → `signInWithCredential` com o access token) e sincronização ao vivo no Firestore em `canais/{oficial|teste}/usuarios/{uid}/docs/{id}` (JSON como texto em `v`; documentos por mês para agenda, reuniões, feedbacks e indicadores). SDK carregado sob demanda do gstatic. Regras em `firestore.rules` (cada um só os próprios documentos). Testes usam `window.__fireFake` (`tests/fire.test.js`). Projeto Firebase `gestao-de-rotina-514301` (o mesmo do Drive). As **equipes** na nuvem foram retiradas do app (as regras de `equipes` continuam em `firestore.rules`, sem uso).
-- **Sincronização sem perguntar** (`Fire.tresVias`, `mergeDoc`, `saveBase`): o aparelho guarda em `localStorage['ff-fire-base:<canal>']` o resumo (`Fire.hash`) de cada
+- **Um caminho só para os dados (issue #2, Fase 5)**: a **Conta FlowFire** é a única sincronização; o aparelho guarda primeiro e sobe depois.
+  - **Situação no topo** (`App.situacao`, `#sync-st`; frase inteira no rodapé do menu e na tela Mais): "Salvo", "Sincronizando…", "Sem conexão / salvo no aparelho". Só diz "Salvo" quando a nuvem confirmou (`Fire.pendente`).
+  - **Um app só**: não criar outra cópia/canal. O site de teste é o mesmo código com sufixo `:teste` (`CANAL_SUF`). `/enxuto/` e `/essencial/` só avisam; `Outras` (`js/copias.js`) lê o que ficou nelas
+    neste navegador (nunca altera) e junta por `Store.juntar`, com os áudios. No teste, também traz uma cópia do app oficial.
+  - **Link do claude.ai**: continua salvando na conta Claude (lá não dá para usar o Firebase), mas avisa que é uma cópia à parte.
+- **Cópias de segurança** (`js/copias.js`, `Copias`, IndexedDB `flowfire-copias`): uma por dia (7), antes de receber/restaurar/apagar/juntar outra cópia (10), antes de juntar com a nuvem (5) e manuais (5).
+  Toda ação nova que **troque os dados inteiros** passa por `Copias.antes(motivo, fn)`. Sem a chave da IA. Testes: `tests/copias.test.js`.
+- **Sincronização da conta** (`Fire.tresVias`, `mergeDoc`, `saveBase`): o aparelho guarda em `localStorage['ff-fire-base:<canal>']` o resumo (`Fire.hash`) de cada
   documento no último ponto igual à nuvem. Ao abrir: só a nuvem mudou → recebe; só aqui → envia; os dois → junta item por item por `id` (empate: lado mais novo; dias: por data).
-  A pergunta "Juntar os dados" só aparece na primeira vez de um aparelho que já tem dados. **Itens apagados** viram "lápides" em `S.meta.apagados` (`Store.marcarApagados`, só em
+  A pergunta "Juntar os dados" só aparece na primeira vez de um aparelho que já tem dados; o padrão é juntar (`Store.juntar`, configurações da nuvem). **Itens apagados** viram "lápides" em `S.meta.apagados` (`Store.marcarApagados`, só em
   alterações feitas aqui; `Store.replace` não conta como apagar; somem após 60 dias): `mergeDoc` não traz de volta o que um aparelho apagou, e o `core` soma as lápides dos dois lados.
+  **Regras para não perder dados (não afrouxar)**: `Fire.last` e o retrato só mudam **depois** da resposta do servidor; ler sempre com `getDocsFromServer` e ignorar avisos `fromCache` (sem internet o Firestore
+  devolve lista vazia); lista sem `core` ou documento ilegível nunca troca os dados do aparelho; um envio por vez (`push`/`enviar`); `retomar` tenta de novo (internet, reabrir, tempo).
 - **Segurança (auditoria)**: `UI.toast` é sempre texto puro; `Transfer.semChave` tira `settings.ia.key` do backup e do código de transferência (importar mantém a chave do aparelho);
   `Store.sanear` (no `migrate`) limpa campos "de máquina" (`CAMPOS_MAQUINA`: ids, cores, datas, status…) de dados vindos de fora; `CompartilharPlugin` só lê `content://`.
   Texto livre continua sendo escapado com `U.esc` na hora de mostrar. Testes: `tests/seguranca.test.js`.
@@ -180,11 +187,11 @@ e diga o que mudou e como testar no celular.
 - **Testes antes do APK**: o `android-apk.yml` tem o job `testes` (Playwright 1.63 + `tests/run.sh`); o job `apk` só roda se ele passar.
 - **Lembretes** (`js/lembretes.js`, `Reminders`): calculados de novo a cada gravação (`Store.save`). Android: `@capacitor/local-notifications`
   (botões Feito/Ciente; até 60 agendados); navegador: só com o site aberto. Plugin próprio `SistemaPlugin.java` abre bateria/inicialização automática (Xiaomi).
-- **Google Drive** (`js/drive.js`, `Drive`): arquivo `gestao-rotina-dados.json` na pasta "Gestão de Rotina" do Drive do usuário (escopo `drive.file`).
-  Vale a versão com `meta.updatedAt` mais novo (`Store.save` marca o horário; dados vindos de fora usam `touch: false`). Sincroniza ao abrir/voltar e ~2,5 s após cada alteração.
+- **Google Drive** (`js/drive.js`, `Drive`; escopo `drive.file`): **backup manual** ("Guardar no Google Drive" → `flowfire-backup_AAAA-MM-DD_HHhMM.json` na pasta "Gestão de Rotina"; "Buscar no Drive" lista e restaura).
+  No site de teste a pasta é "Gestão de Rotina (teste)". A **sincronização antiga** (`gestao-rotina-dados.json`, conexão em `localStorage['gr-drive']`) não tem mais como ligar; quem já estava ligado segue
+  (`Drive.connected()`) até entrar na conta: `trazerParaConta` junta o que está no Drive e `aposentar` desliga. O arquivo antigo nunca é apagado.
   Android: `GooglePlugin.java` (AuthorizationClient do play-services-auth; cliente OAuth Android = pacote + SHA-1 da chave de release).
-  Site: Google Identity Services com o cliente Web (token ~1 h em sessionStorage; depois aparece "Sincronizar"). Projeto Google Cloud do usuário.
-  `tests/drive.test.js` simula a API do Drive. A conexão (e-mail, ids) fica em `localStorage['gr-drive']`, por aparelho.
+  Site: Google Identity Services com o cliente Web (token ~1 h em sessionStorage). Projeto Google Cloud do usuário. `tests/drive.test.js` simula a API do Drive.
 - **iPhone (PWA na Tela de Início; não há app iOS)**: metas `apple-mobile-web-app-*`, `viewport-fit=cover`, `apple-touch-icon` = `icon-180.png`
   (gerado por `node tools/icone-iphone.js`, junto com `icon-512.png`; o `build.py` troca por endereço completo, menos no teste, que usa `teste/icon-180.png`).
   `Theme.apply` troca a barra de status (escuro: `black-translucent`; claro: `default`). Campos com 16 px só no iOS (`@supports (-webkit-touch-callout: none)`, evita zoom).
@@ -221,7 +228,7 @@ bash tests/run.sh android  # só um arquivo
   **site de teste**: https://paulojunior2303-maker.github.io/gestao-rotina/teste/
 - Publicar o teste: `bash tools/publicar-teste.sh "mensagem"` (faz tudo abaixo). Manualmente: no ramo `teste`, `python3 build.py --teste` → copiar `dist/gestao-rotina-teste.html` para `teste/index.html`
   no ramo `main` (só essa pasta; não dispara o APK) e enviar. O build de teste usa outra chave no LocalStorage (`…:teste`),
-  desliga o Google Drive e mostra a marca TESTE (`CANAL_TESTE` em `js/store.js`).
+  outra área na conta e outra pasta no Drive, e mostra a marca TESTE (`CANAL_TESTE` em `js/store.js`).
 - Cada recurso num commit separado, para dar para aprovar só uma parte. Quando o usuário aprovar, levar os commits
   aprovados do `teste` para o `main` (merge ou cherry-pick) → isso gera o APK e atualiza o site oficial.
 - Não há APK de teste (decisão do usuário: testes só pela web).

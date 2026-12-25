@@ -57,11 +57,16 @@ Views.guia = {
       'Sem data no texto, ela vai para <strong>Sem data</strong>, na tela Tarefas. Com outro dia escolhido na aba Mês, ela vai para aquele dia.',
       'Depois de salvar, o aviso tem <strong>Desfazer</strong> e os botões <strong>Hoje</strong>, <strong>Amanhã</strong> e <strong>Sem data</strong>. Prioridade, duração, responsável e observação: toque na tarefa para editar.',
       'Para marcar reunião, compromisso ou feedback sem gravar, toque no <strong>+</strong> e em <strong>Outro tipo</strong>. Gravados, ficam em <strong>Gravações</strong>.',
-      'Entre com a <strong>conta FlowFire</strong> (Configurações → Conta) para guardar os dados na nuvem. O áudio e a transcrição completa ficam no aparelho.',
     ]))}
     ${sec('mais', 'more', 'Mais e Configurações', li([
       'Em <strong>Mais</strong> ficam Imprevistos, Gravações, Configurações e este guia. No computador, essas telas estão no menu da esquerda.',
       'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, conta, lembretes e dados. IA, jornada, rotina, categorias e equipe ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
+    ]))}
+    ${sec('dados', 'check', 'Seus dados', li([
+      'O topo de todas as telas diz como estão os dados: <strong>Salvo</strong>, <strong>Sincronizando…</strong> ou <strong>Sem conexão, salvo no aparelho</strong>. Sem internet você continua anotando, e tudo sobe quando ela voltar.',
+      'Para ter os mesmos dados no celular e no computador, entre com a mesma conta Google em <strong>Configurações → Conta</strong>, nos dois. O áudio e a transcrição completa das gravações ficam só no aparelho.',
+      'O app guarda uma <strong>cópia de segurança</strong> por dia e outra antes de receber, juntar, restaurar ou apagar dados. Para voltar atrás: <strong>Configurações → Dados → Ver cópias</strong>.',
+      'Essas cópias ficam no aparelho. Para ter uma fora dele, use <strong>Exportar arquivo</strong> ou <strong>Guardar no Google Drive</strong>.',
     ]))}
     ${sec('agenda', 'clock', 'Agenda e imprevistos', li([
       'O botão <strong>Agenda</strong>, na barra de baixo, abre o dia por horário: sua rotina e as tarefas, tudo junto. A semana fica em cima.',
