@@ -186,7 +186,7 @@ e diga o que mudou e como testar no celular.
   o aviso do "+" oferece "Reorganizar", e `Replan.plan` trata essas tarefas como horário fixo (a rotina desvia). Testes: `tests/melhorias.test.js`.
 - **Rodada de correções da simulação** (lista aprovada pelo usuário; sobre o PR #10):
   - **Leitor de datas** (`Capture.parse` → `Capture.ler`): **nunca interpretar em silêncio**. A prévia mostra o dia por extenso, começo e fim, duração assumida, repetição e o nome que vai ficar (a expressão de data sai do nome);
-    o que parece data e não foi entendido aparece destacado (`nao`). Horário que já passou vai para amanhã com aviso e "Hoje mesmo"; com "hoje"/"ontem" escrito, fica e avisa. Dia da semana igual a hoje = hoje, com o botão da próxima semana.
+    o que parece data e não foi entendido aparece destacado (`nao`). Horário que já passou vai para amanhã com aviso e "Hoje mesmo"; mesmo com "hoje" escrito (pedido do usuário); só "ontem" escrito fica no passado, com aviso. Dia da semana igual a hoje = hoje, com o botão da próxima semana.
     "Todo dia" = `todo` (fim de semana também); `diaria` = dia útil (valor antigo, não mudar). Testes: `tests/datas.test.js` (frases reais).
   - **Repetir**: chip no "+" (`Tasks.REPS`; `st.rep` vale mais que o texto) e dias da semana (`repeat: 'dias'` + `repeatDias`, 0 = domingo) também no `Tasks.form`; selo `Tasks.selo` em todas as listas. Testes: `tests/repetir.test.js`.
   - **Repetições previstas** (`Tasks.prevista(x, k)`, `Tasks.previstas(k)`; pedido do usuário: remédio e planta precisam aparecer no dia): a Agenda, o Mês, os horários livres e os widgets mostram as próximas ocorrências,

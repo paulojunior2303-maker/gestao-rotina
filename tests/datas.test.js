@@ -38,7 +38,7 @@ const check = (c, m) => { if (!c) falhas++; console.log(c ? 'ok -' : 'XX -', m);
     'Backup todo mês dia 20': ['2026-11-20', '', 0, 'mensal', 'Backup'],
     'Lavar o carro todo fim de semana': ['2026-11-14', '', 0, 'dias:0,6', 'Lavar o carro'],
     'Revisar proposta hoje às 16h': ['2026-11-12', '16:00', 30, '', 'Revisar proposta'],
-    'Revisar proposta hoje às 9h': ['2026-11-12', '09:00', 30, '', 'Revisar proposta'],
+    'Revisar proposta hoje às 9h': ['2026-11-13', '09:00', 30, '', 'Revisar proposta'],
     'Revisar proposta às 9h': ['2026-11-13', '09:00', 30, '', 'Revisar proposta'],
     'Reunião das 15h às 16h30': ['2026-11-12', '15:00', 90, '', 'Reunião'],
     'Reunião amanhã 14h às 15h': ['2026-11-13', '14:00', 60, '', 'Reunião'],
@@ -76,7 +76,7 @@ const check = (c, m) => { if (!c) falhas++; console.log(c ? 'ok -' : 'XX -', m);
   const av = f => R[fr.indexOf(f)].av;
   check(av('Entregar documento ontem às 9h').includes('atrasada') && av('Entregar documento ontem às 9h').includes('Amanhã'), 'ontem: avisa que entra atrasada e oferece hoje/amanhã');
   check(av('Revisar proposta às 9h').includes('já passou, então vai para amanhã') && av('Revisar proposta às 9h').includes('Hoje mesmo'), 'horário que já passou: vai para amanhã, avisando');
-  check(av('Revisar proposta hoje às 9h').includes('09:00 de hoje já passou: entra como atrasada') && av('Revisar proposta hoje às 9h').includes('Amanhã às 09:00'), '"hoje" escrito com horário passado: avisa e sugere amanhã');
+  check(av('Revisar proposta hoje às 9h').includes('09:00 de hoje já passou, então vai para amanhã') && av('Revisar proposta hoje às 9h').includes('Hoje mesmo'), '"hoje" escrito com horário passado: também vai para amanhã, avisando');
   check(av('Regar plantas todo dia às 8h').includes('começa amanhã'), 'repetição com horário passado começa na próxima vez, avisando');
   check((await ler(p, ['Pagar boleto 05/11']))[0].av.includes('05/11/2026 (atrasada)'), 'dd/mm que acabou de passar: diz que foi para o ano que vem e oferece o deste ano');
   check((await ler(p, ['Reunião às 3h amanhã']))[0].av.includes('[15:00]'), '"às 3h": avisa que é madrugada e oferece 15:00');
@@ -96,8 +96,12 @@ const check = (c, m) => { if (!c) falhas++; console.log(c ? 'ok -' : 'XX -', m);
   await p.locator(`${M} .cap-lido button`, { hasText: 'Hoje mesmo' }).tap(); await p.waitForTimeout(150);
   check((await p.textContent(`${M} .cap-lido`)).includes('hoje, quinta-feira') && await p.locator(`${M} .cap-lido button`, { hasText: 'Voltar' }).count() === 1, 'um toque na prévia troca o dia, e dá para voltar');
   check((await p.locator(`${M} .cap-lido button`).first().boundingBox()).height >= 44, 'botões da prévia com 44 px');
+  check(/atrasada/.test(await p.textContent(`${M} .cap-lido`)), '"Hoje mesmo" diz que a tarefa entra como atrasada');
   check((await salvar(p)).dueDate === '2026-11-12', 'salva o dia escolhido na prévia');
   check((await p.locator('.toast').last().textContent()).includes('já passou'), 'o aviso de salvo também diz que o horário já passou');
+  v = await abrir(p, 'Testar câmera hoje às 10h');
+  check(v.includes('amanhã, sexta-feira, 13 de novembro, das 10:00') && v.includes('já passou') && await p.locator(`${M} .cap-lido button`, { hasText: 'Hoje mesmo' }).count() === 1, `"hoje às 10h" depois das 10h: ${v}`);
+  check((await salvar(p)).dueDate === '2026-11-13' && (await p.locator('.toast').last().textContent()).includes('amanhã'), 'sem tocar em nada, salva amanhã e o aviso confirma');
   check(await p.evaluate(() => document.documentElement.scrollWidth) <= 393, 'cabe em 393 px');
 
   // Sexta-feira, 13/11/2026, 10:00

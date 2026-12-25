@@ -27,8 +27,8 @@ const Capture = {
 
   /* Leitor de datas (regra: nunca interpretar em silêncio). Devolve o que entendeu e, à parte, o que não entendeu:
      { date, time, dur, who, repeat, repeatDias, titulo, nao, … }. O que foi entendido sai do nome da tarefa ("titulo");
-     o que parece data ou hora e não foi usado vai em "nao", para a prévia destacar. Marcas para a prévia: hoje (a pessoa escreveu
-     "hoje"), diaHoje (escreveu o dia da semana de hoje), proxima, anoQueVem (dd/mm que já passou), madrugada ("às 3h"). */
+     o que parece data ou hora e não foi usado vai em "nao", para a prévia destacar. Marcas para a prévia:
+     diaHoje (escreveu o dia da semana de hoje), proxima, anoQueVem (dd/mm que já passou), madrugada ("às 3h"). */
   NUM: { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30 },
   MES: ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
   parse(text, base = U.today()) {
@@ -94,7 +94,7 @@ const Capture = {
     if (!out.date) {
       usar('\\b(?:para |pra )?depois de amanha\\b', () => { out.date = U.addDays(base, 2); })
       || usar(PRE + '\\bamanha\\b', () => { out.date = U.addDays(base, 1); })
-      || usar(PRE + '\\bhoje\\b', () => { out.date = base; out.hoje = true; })
+      || usar(PRE + '\\bhoje\\b', () => { out.date = base; })
       || usar(`\\b(?:daqui a|daqui|dentro de|em) (?:uns |umas )?${N} (dias? uteis|dia util|dias?|semanas?|mes(?:es)?)\\b`, m => {
         const n = num(m[1]); let k = base;
         if (/ute|util/.test(m[2])) for (let i = 0; i < Math.min(n, 400); i++) k = D.nextWorkday(k);
@@ -195,7 +195,7 @@ const Capture = {
 
   /* O que a tarefa vai ser, com avisos para a prévia. k: dia escolhido no Calendário/Agenda; esc: o que a pessoa tocou na prévia ({ date, time }).
      Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > "Sem data".
-     Horário que já passou nunca é salvo calado: vai para amanhã (ou para a próxima vez) e a prévia diz; com "hoje" escrito, fica e avisa. */
+     Horário que já passou nunca é salvo calado: vai para amanhã (ou para a próxima vez) e a prévia diz; quem quer atrasada de propósito toca em "Hoje mesmo". */
   /* rep: o que foi tocado em "Repetir" ({ repeat, dias }); vale mais que o texto */
   ler(text, k, esc, rep) {
     const t = U.today(), am = U.addDays(t, 1), p = Capture.parse(text, t), avisos = [];
@@ -209,7 +209,8 @@ const Capture = {
     const dia = d => Capture.dia(d), as = x.dueTime ? ` às ${x.dueTime}` : '';
     if (esc) {
       if (esc.date) x.dueDate = esc.date; if (esc.time) x.dueTime = esc.time;
-      avisos.push({ msg: 'Trocado por você.', ops: [{ rot: 'Voltar ao que escrevi', volta: true }] });
+      const atras = x.dueDate && (x.dueDate < t || (x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin()));
+      avisos.push({ msg: `Trocado por você${atras ? ': entra como atrasada' : ''}.`, ops: [{ rot: 'Voltar ao que escrevi', volta: true }] });
     } else {
       const wdN = U.WD[U.weekday(t)].toLowerCase(), curto = wdN.replace('-feira', '');
       const passou = x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin();
@@ -219,8 +220,7 @@ const Capture = {
       } else if (passou && p.diaHoje) {
         x.dueDate = U.addDays(t, 7);
         avisos.push({ msg: `Hoje é ${wdN}, mas ${x.dueTime} já passou: vai para a próxima ${curto}.`, ops: [{ rot: 'Amanhã' + as, date: am }, { rot: 'Hoje mesmo', date: t }] });
-      } else if (passou && p.hoje) avisos.push({ msg: `${x.dueTime} de hoje já passou: entra como atrasada.`, alerta: true, ops: [{ rot: 'Amanhã' + as, date: am }] });
-      else if (passou) { x.dueDate = am; avisos.push({ msg: `${x.dueTime} de hoje já passou, então vai para amanhã.`, ops: [{ rot: 'Hoje mesmo', date: t }] }); }
+      } else if (passou) { x.dueDate = am; avisos.push({ msg: `${x.dueTime} de hoje já passou, então vai para amanhã.`, alerta: true, ops: [{ rot: 'Hoje mesmo', date: t }] }); }
       else if (x.dueDate && x.dueDate < t) avisos.push({ msg: 'Esse dia já passou: entra como atrasada.', alerta: true, ops: [{ rot: 'Hoje', date: t }, { rot: 'Amanhã', date: am }] });
       else if (p.diaHoje && !x.repeat) avisos.push({ msg: `Hoje é ${wdN}.`, ops: [{ rot: `${/^[ds]/.test(curto) && U.weekday(t) % 6 === 0 ? 'Próximo' : 'Próxima'} ${curto}, ${U.fmtShort(U.addDays(t, 7))}`, date: U.addDays(t, 7) }] });
       else if (p.proxima) avisos.push({ msg: 'É a mais perto.', ops: [{ rot: `A seguinte, ${U.fmtShort(U.addDays(x.dueDate, 7))}`, date: U.addDays(x.dueDate, 7) }] });
