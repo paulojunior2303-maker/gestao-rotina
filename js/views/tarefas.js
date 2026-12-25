@@ -112,7 +112,7 @@ const Tasks = {
     const late = OPEN(x.status) && D.taskLate(x);
     const prio = !porPrio && OPEN(x.status) && (x.priority === 'alta' || x.priority === 'urgente') ? `<span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>` : '';
     const meta = [prio, Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hora].filter(Boolean).join(', '),
-      x.status === 'andamento' ? '<span class="run-tag"><i class="run-dot"></i>em execução</span>' : Tasks.pausada(x) ? '<span class="tk-pausada">pausada</span>' : '', x.status === 'cancelada' ? 'cancelada' : x.status === 'arquivada' ? 'arquivada' : '',
+      Tasks.estado(x), x.status === 'cancelada' ? 'cancelada' : x.status === 'arquivada' ? 'arquivada' : '',
       triagem && OPEN(x.status) ? Tasks.idade(x) : '',
       x.responsible ? U.esc(x.responsible) : '', x.repeat ? `<span class="tk-rep">${U.icon('undo', 12)} ${Tasks.repeatLabel(x.repeat, x.repeatDias)}</span>` : ''].filter(Boolean).join(' · ');
     return `<div class="task ${x.status} p-${x.priority || 'media'} ${dl ? 'dl-row-' + dl.level : ''}">
@@ -209,7 +209,7 @@ const Tasks = {
       const late = D.taskLate(x);
       const q = late ? `<span class="dl-late">atrasada${x.dueDate !== t ? ' desde ' + U.fmtShort(x.dueDate) : ''}</span>` : x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? '–' + Cal.fimTarefa(x) : '') : 'sem horário';
       return `<div class="fc-it p-${x.priority}">${this.botao(x, late)}<div class="fc-body" data-act="tkEdit" data-id="${x.id}"><strong>${U.esc(x.title)}${H.demo(x)}</strong>
-        <small><span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>${this.grande(x) ? ' · <span class="tk-grande">tarefa grande</span>' : ''} · ${q}${this.pausada(x) ? ' · <span class="tk-pausada">pausada</span>' : ''}${x.responsible ? ' · ' + U.esc(x.responsible) : ''}</small></div>${this.iniciar(x)}</div>`;
+        <small><span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>${this.grande(x) ? ' · <span class="tk-grande">tarefa grande</span>' : ''} · ${q}${this.pausada(x) ? ' · ' + this.estado(x) : ''}${x.responsible ? ' · ' + U.esc(x.responsible) : ''}</small></div>${this.iniciar(x)}</div>`;
     };
     return `<section class="tk-foco" aria-label="Foco de hoje"><div class="fc-h"><span>${U.icon('target', 15)} Foco de hoje</span><small>${itens.length === 1 ? 'a mais importante' : `as ${itens.length} mais importantes`}</small></div>
       ${itens.map(it).join('')}${mais ? `<button class="fc-mais" data-act="tkVerPrio">+ ${U.plural(mais, 'outra importante', 'outras importantes')} · ver por prioridade</button>` : ''}</section>`;
@@ -223,11 +223,29 @@ const Tasks = {
     const nome = U.esc(x.title);
     if (x.status === 'concluida') return `<button class="tk-ck feito" data-act="tkSet" data-id="${x.id}" data-s="pendente" title="Reabrir" aria-label="Reabrir: ${nome}">${U.icon('check', 13)}</button>`;
     if (x.status === 'cancelada' || x.status === 'arquivada') return `<button class="tk-ck canc" data-act="tkSet" data-id="${x.id}" data-s="pendente" title="Reabrir" aria-label="Reabrir: ${nome}">${U.icon(x.status === 'arquivada' ? 'archive' : 'x', 12)}</button>`;
-    const run = x.status === 'andamento';
-    return `<button class="tk-ck ${run ? 'and' : late ? 'late' : ''}" data-act="tkSet" data-id="${x.id}" data-s="concluida" title="Concluir" aria-label="Concluir: ${nome}">${run ? U.icon('check', 14) : ''}</button>`;
+    const run = x.status === 'andamento';   // em execução é ▶ (nunca ✓, que é só de concluída); o toque conclui do mesmo jeito
+    return `<button class="tk-ck ${run ? 'and' : late ? 'late' : ''}" data-act="tkSet" data-id="${x.id}" data-s="concluida" title="${run ? 'Em execução: toque para concluir' : 'Concluir'}" aria-label="${run ? 'Em execução. Concluir' : 'Concluir'}: ${nome}">${run ? U.icon('play', 12) : ''}</button>`;
   },
   /* Começar é opcional e fica longe do círculo de concluir: ▶ pequeno; "Pausar" na que está em execução; "Retomar" na pausada */
   pausada(x) { return x.status === 'pendente' && !!x.pausada; },
+  /* Tempo em execução de UMA tarefa: x.iniciada (hora do ▶) + x.tempo (ms das vezes anteriores), postos só em setStatus.
+     Tarefas simultâneas contam cada uma o seu; por isso o app não soma o tempo entre tarefas. Sem hora de início guardada, não diz nada. */
+  tempo(x) {
+    const ini = x.status === 'andamento' ? new Date(x.iniciada || NaN).getTime() : NaN;
+    return x.status === 'andamento' && isNaN(ini) ? null : Math.floor(((x.tempo || 0) + (isNaN(ini) ? 0 : Math.max(0, Date.now() - ini))) / 60000);
+  },
+  tempoTxt(x) {
+    const m = this.tempo(x);
+    return x.status === 'andamento' ? (m === null ? '' : m ? `há ${U.fmtDur(m)}` : 'começou agora') : m ? `${U.fmtDur(m)} feitos` : '';
+  },
+  /* Situação por extenso, igual em todas as telas: "em execução há 12 min" ou "pausada · 12 min feitos" */
+  estado(x) {
+    const q = this.tempoTxt(x);
+    if (x.status === 'andamento') return `<span class="run-tag"><i class="run-dot"></i>em execução${q ? (q.startsWith('há') ? ' ' : ' · ') + q : ''}</span>`;
+    return this.pausada(x) ? `<span class="tk-pausada">pausada${q ? ' · ' + q : ''}</span>` : '';
+  },
+  /* O que "Desfazer" precisa devolver quando a situação muda */
+  foto(x) { return { status: x.status, completedAt: x.completedAt, pausada: !!x.pausada, iniciada: x.iniciada, tempo: x.tempo }; },
   iniciar(x) {
     const nome = U.esc(x.title);
     if (x.status === 'andamento') return `<button class="tk-pausa" data-act="tkPausar" data-id="${x.id}" title="Pausar" aria-label="Pausar: ${nome}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg><span>Pausar</span></button>`;
@@ -236,7 +254,7 @@ const Tasks = {
   },
   /* Muda a situação e devolve a próxima (se a tarefa se repete) e como desfazer */
   mudar(x, s) {
-    const id = x.id, antes = { status: x.status, completedAt: x.completedAt, pausada: !!x.pausada };
+    const id = x.id, antes = this.foto(x);
     const prox = this.setStatus(x, s);
     return { prox, desfazer: () => { const y = S.tasks.find(t => t.id === id); if (!y) return; this.setStatus(y, antes.status); Object.assign(y, antes); commit(); } };
   },
@@ -284,7 +302,7 @@ const Tasks = {
     });
     const err = msg => { const e = m.el.querySelector('.form-error'); e.textContent = msg; e.hidden = !msg; };
     const aplicar = (d, h, pausa) => {
-      const antes = { dueDate: x.dueDate, dueTime: x.dueTime, dur: x.dur, status: x.status, pausada: !!x.pausada };
+      const antes = { dueDate: x.dueDate, dueTime: x.dueTime, dur: x.dur, ...Tasks.foto(x) };
       if (x.status === 'andamento') Tasks.setStatus(x, 'pendente');
       if (!pausa) { x.dueDate = d; x.dueTime = h || ''; if (!x.dueTime) x.dur = 0; }
       commit(); m.close();
@@ -306,10 +324,15 @@ const Tasks = {
     if (s !== 'concluida') x.completedAt = null;
     // Marca da pausa: só existe entre o "Pausar" e o "Retomar" (ou concluir). É o que faz a lista mostrar "Retomar"
     if (s !== 'pendente') delete x.pausada; else if (was === 'andamento') x.pausada = true;
+    if (s === 'andamento' && was !== 'andamento') x.iniciada = new Date().toISOString();
+    else if (s !== 'andamento') {
+      if (was === 'andamento' && x.iniciada) x.tempo = (x.tempo || 0) + Math.max(0, Date.now() - new Date(x.iniciada).getTime());
+      delete x.iniciada;
+    }
     x.status = s;
     // Tarefa que se repete: ao concluir, nasce a próxima; ao reabrir, a próxima (ainda intocada) some
     if (x.repeat && s === 'concluida' && was !== 'concluida' && !(x.nextId && S.tasks.some(y => y.id === x.nextId))) {
-      const n = { ...x, id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, status: 'pendente', top: null, nextId: null, dueDate: Tasks.nextDue(x), startDate: U.today(), repeatDay: x.repeat === 'mensal' ? (x.repeatDay || +(x.dueDate || U.today()).slice(8, 10)) : undefined };
+      const n = { ...x, id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, status: 'pendente', tempo: 0, iniciada: undefined, top: null, nextId: null, dueDate: Tasks.nextDue(x), startDate: U.today(), repeatDay: x.repeat === 'mensal' ? (x.repeatDay || +(x.dueDate || U.today()).slice(8, 10)) : undefined };
       S.tasks.push(n); x.nextId = n.id;
       return n;
     }

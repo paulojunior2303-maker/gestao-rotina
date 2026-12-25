@@ -80,7 +80,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await tarefa('Relatório de ontem')).status === 'pendente' && (await titulos('.hj-lista .tk-title')).includes('Relatório de ontem'), 'Desfazer traz de volta');
   await p.locator('.hj-lista .task', { hasText: 'Organizar a van' }).locator('.tk-ini').tap(); await W();
   await p.locator('.hj-lista .task', { hasText: 'Buscar cabos' }).locator('.tk-ini').tap(); await W();
-  check((await titulos('.hj-tag')).join() === 'Em execução,Em execução,Agora,Próxima', 'as duas em execução sobem para o topo');
+  check((await titulos('.hj-tag')).join() === 'Em execução · começou agora,Em execução · começou agora,Agora,Próxima', 'as duas em execução sobem para o topo');
   await limpaAvisos();
   await p.locator('.hj-ag', { hasText: 'Organizar a van' }).locator('.tk-pausa').tap(); await W();
   check(await p.locator('.hj-lista .task', { hasText: 'Organizar a van' }).locator('.tk-retoma').count() === 1 && await p.locator('.hj-ag', { hasText: 'Buscar cabos' }).count() === 1, 'a pausada volta para a lista com Retomar; a outra continua');

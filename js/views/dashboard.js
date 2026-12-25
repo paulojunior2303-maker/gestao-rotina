@@ -52,11 +52,11 @@ Views.dashboard = {
     const n = U.nowMin();
     const linha = (tag, i, x) => {
       const nome = x ? x.title : i.title, late = x && D.taskLate(x);
-      const quando = !i ? [x.dueDate === U.today() && x.dueTime ? x.dueTime : '', x.responsible ? U.esc(x.responsible) : ''].filter(Boolean).join(' · ')
+      const quando = !i ? [x.dueDate === U.today() && x.dueTime ? `marcada para ${x.dueTime}` : '', x.responsible ? U.esc(x.responsible) : ''].filter(Boolean).join(' · ')
         : `${U.fromMin(i.s)}${i.fim ? ' – ' + U.fromMin(i.e) : ''} · ${i.s > n ? Relogio.falta(i, n) : i.fim && n >= i.e ? `passou ${U.fmtDur(Math.max(1, n - i.e))} do previsto` : i.fim ? `termina em ${U.fmtDur(Math.max(1, i.e - n))}` : i.s === n ? 'começa agora' : `começou há ${U.fmtDur(n - i.s)}`}`;
       const alvo = x ? `data-act="tkEdit" data-id="${x.id}"` : i.bloco ? `data-act="goAgenda" data-d="${U.today()}"` : `data-act="${i.act}" data-id="${i.id}"`;
       return `<div class="hj-ag ${tag === 'Próxima' ? 'prox' : ''} ${i && i.oc ? 'oc' : ''}">${x ? Tasks.botao(x, late) : `<span class="hj-ic">${U.icon(i.oc ? 'alert' : i.bloco ? 'clock' : 'calendar', 17)}</span>`}
-        <div class="hj-ag-tx" role="button" tabindex="0" ${alvo}><span class="hj-tag">${tag}</span><strong>${U.esc(nome)}</strong>${quando ? `<small>${quando}</small>` : ''}</div>${x ? Tasks.iniciar(x) : i.correndo ? `<button class="oc-btn ok" data-act="occStatus" data-id="${i.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>` : ''}</div>`;
+        <div class="hj-ag-tx" role="button" tabindex="0" ${alvo}><span class="hj-tag">${tag}${x && !i ? ` ${Tasks.tempoTxt(x).replace(/^c/, '· c')}` : ''}${x && i && Tasks.estado(x) ? ` · ${Tasks.estado(x)}` : ''}</span><strong>${U.esc(nome)}</strong>${quando ? `<small>${quando}</small>` : ''}</div>${x ? Tasks.iniciar(x) : i.correndo ? `<button class="oc-btn ok" data-act="occStatus" data-id="${i.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>` : ''}</div>`;
     };
     const tk = i => i.tipo === 'tarefa' ? S.tasks.find(x => x.id === i.id) : null;
     const l = [...run.map(x => linha('Em execução', null, x)), ...agora.map(i => linha('Agora', i, tk(i))), ...(prox ? [linha('Próxima', prox, tk(prox))] : [])];

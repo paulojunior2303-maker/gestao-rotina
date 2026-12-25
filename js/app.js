@@ -209,7 +209,7 @@ const App = {
       if (busy && U.today() === lastDay) return;   // tenta de novo em 5 s: assim "Agora" não fica parado depois que a janela fecha
       lastMin = m;
       if (!busy && Fire.pendingRender) { Fire.pendingRender = false; this.render(); }
-      if (!busy && ['dashboard', 'agenda'].includes(this.route)) this.render();
+      if (!busy && ['dashboard', 'agenda', 'tarefas'].includes(this.route)) this.render();
       if (U.today() !== lastDay) { lastDay = U.today(); Copias.diaria(); if (!busy) this.render(); }
     }, 5000);
 
@@ -225,7 +225,7 @@ const App = {
     Fire.init();
     GCal.init();
     Gravador.init();
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!document.querySelector('.modal-wrap') && ['dashboard', 'agenda'].includes(this.route)) this.render(); Copias.diaria(); Drive.auto(); Fire.retomar(); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!document.querySelector('.modal-wrap') && ['dashboard', 'agenda', 'tarefas'].includes(this.route)) this.render(); Copias.diaria(); Drive.auto(); Fire.retomar(); } });
     window.addEventListener('online', () => { this.pintarStatus(); Fire.retomar(); });
     window.addEventListener('offline', () => this.pintarStatus());
     // Tarefas em colunas no computador e em lista no celular: refaz a tela ao cruzar a largura de 901 px

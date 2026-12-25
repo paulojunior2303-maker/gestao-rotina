@@ -1232,7 +1232,8 @@ body.intro .day-card { animation-delay: .14s; }
 .tk-ck:hover { border-color: var(--accent); }
 .tk-ck:active { transform: scale(.86); }
 .tk-ck.late { border-color: var(--red); }
-.tk-ck.and { border-color: var(--accent); background: conic-gradient(var(--accent) 0 50%, transparent 0); }
+.tk-ck.and { border-color: var(--accent); color: var(--tinta-roxa); }
+.tk-ck.and svg { margin-left: 1px; }
 .task.concluida .tk-ck { background: var(--accent); border-color: var(--accent); }
 .task.cancelada .tk-ck { border-color: var(--border-strong); color: var(--muted); }
 .task .tk-title { font-weight: 500; font-size: 15px; line-height: 1.38; }
@@ -1331,7 +1332,7 @@ body.intro .day-card { animation-delay: .14s; }
 .calx-it.run .calx-it-title, .blk-it.run .blk-title { font-weight: 650; }
 @media (prefers-reduced-motion: reduce) { .run-dot { animation: none; } }
 /* Círculo = concluir (um toque, mesmo sem começar). ▶ Começar é opcional e fica afastado dele */
-.tk-ck.and { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); animation: andPulse 2s ease-in-out infinite; }
+.tk-ck.and { border-color: var(--accent); color: var(--tinta-roxa); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); animation: andPulse 2s ease-in-out infinite; }
 @keyframes andPulse { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 10%, transparent); } }
 .tk-ck.canc { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .tk-ck.and { animation: none; } }
