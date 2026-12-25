@@ -67,7 +67,7 @@ public class RelogioWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(android.R.id.background, abrir(c));
 
         // Tamanho do relógio, em dp
-        int tam = lado ? Math.min(alt - MARGEM, Math.round(larg * .46f)) : pilha ? Math.min(larg - MARGEM, Math.round(alt * .56f)) : Math.min(larg, alt) - MARGEM;
+        int tam = lado ? Math.min(alt - MARGEM, Math.round(larg * .46f)) : pilha ? Math.min(larg - MARGEM, Math.round(alt * .42f)) : Math.min(larg, alt) - MARGEM;
         tam = Math.max(80, Math.min(tam, 260));
         float den = c.getResources().getDisplayMetrics().density;
         v.setImageViewBitmap(R.id.wid_relogio, RelogioDesenho.desenhar(w, agora, t, Math.min(780, Math.round(tam * den)), den));
