@@ -65,11 +65,18 @@ jobs:
 
       - name: Conferir o widget no emulador
         run: |
+          # Pasta fixa: o avdmanager e o emulador procuram em lugares diferentes nas máquinas do GitHub
+          export ANDROID_AVD_HOME="$HOME/.android/avd" PATH="$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n teste -k "system-images;android-34;google_apis;x86_64" -d pixel_5
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd teste -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulador.log 2>&1 &
-          timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
-          bash tests/android/emulador.sh || { adb logcat -d -t 400 '*:W'; exit 1; }
+          "$ANDROID_HOME/emulator/emulator" -avd teste -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulador.log 2>&1 &
+          EMU=$!
+          for i in $(seq 1 150); do
+            kill -0 $EMU 2>/dev/null || { echo "::error::O emulador não abriu"; tail -30 emulador.log; exit 1; }
+            [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            sleep 2
+          done
+          bash tests/android/emulador.sh || { tail -15 emulador.log; adb logcat -d -t 400 '*:W'; exit 1; }
 
       - name: Chave de assinatura
         working-directory: android-app
