@@ -1,5 +1,5 @@
 'use strict';
-/* Relógio do expediente (pedido do usuário): o círculo inteiro é só o expediente de Configurações (Entrada → Saída),
+/* Relógio do expediente (pedido do usuário; fica na Agenda, no dia de hoje): o círculo inteiro é só o expediente de Configurações (Entrada → Saída),
    com início e fim juntos no topo. Compromissos e tarefas com horário de hoje viram arcos sobre o anel.
    Ponteiro da hora = agora dentro do expediente (some fora dele); ponteiro dos segundos = volta a cada 60 s.
    Só mostra o que existe na agenda e nas tarefas: nada inventado. */
@@ -93,7 +93,6 @@ const Relogio = {
     const segundos = `<g id="rlx-seg" class="rlx-seg" transform="rotate(${seg} ${C} ${C})"><line x1="${C}" y1="${C + 22}" x2="${C}" y2="${C - R + 30}"/></g>`;
 
     const card = sel ? this.card(sel, sel === prox, agora) : '';
-    const semHora = S.tasks.filter(y => y.dueDate === t && !y.dueTime && OPEN(y.status));
     this.ligar();
     return `<section class="rlx" aria-label="Relógio do expediente">
       <div class="rlx-wrap"><svg class="rlx-svg" viewBox="0 0 320 320" role="img" aria-label="Expediente das ${U.fromMin(x.s)} às ${U.fromMin(x.e)}${dentro.length ? `, ${U.plural(dentro.length, 'item', 'itens')} com horário` : ''}">
@@ -103,7 +102,6 @@ const Relogio = {
       ${dentro.length ? `<div class="rlx-leg"><span><i class="agenda"></i>Agenda</span><span><i class="tarefa"></i>Tarefa</span></div>` : `<p class="rlx-vazio">Nada com horário no expediente de hoje.</p>`}
       ${card}
       ${fora.length ? `<p class="rlx-fora">Fora do expediente: ${fora.map(i => `<span>${U.fromMin(i.s)} ${U.esc(i.title)}</span>`).join(' · ')}</p>` : ''}
-      ${semHora.length ? `<div class="rlx-sem"><h3 class="rlx-sem-t">Sem horário</h3><ul>${semHora.map(y => `<li><button class="rlx-ck" data-act="rlxFeita" data-id="${y.id}" aria-label="Marcar como feita: ${U.esc(y.title)}"><span></span></button><span class="rlx-sem-n">${U.esc(y.title)}</span></li>`).join('')}</ul></div>` : ''}
     </section>`;
   },
   card(i, eProx, agora) {

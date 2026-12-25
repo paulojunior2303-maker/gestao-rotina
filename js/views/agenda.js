@@ -82,6 +82,7 @@ Views.agenda = {
     return `
     ${Occ.painel()}
     <section class="card cal-card ag-cal">${Cal.render('agenda')}</section>
+    ${k === t ? Relogio.html() : ''}
 
     <section class="ag-day">
       <div class="ag-head">

@@ -1,4 +1,4 @@
-// Relógio do expediente (Início): escala do expediente, arcos da agenda e das tarefas, ponteiros, cartão, fora do expediente e sem horário
+// Relógio do expediente (Agenda, no dia de hoje): escala do expediente, arcos da agenda e das tarefas, ponteiros, cartão e fora do expediente
 const { chromium } = require('playwright');
 const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('ok -', m); };
 (async () => {
@@ -6,7 +6,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const p = await b.newPage({ viewport: { width: 393, height: 873 }, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.clock.install({ time: new Date('2026-12-15T10:37:20-03:00') });   // terça
-  await p.goto('http://localhost:8765/#dashboard'); await p.waitForTimeout(700);
+  await p.goto('http://localhost:8765/#agenda'); await p.waitForTimeout(700);
   const W = (ms = 300) => p.waitForTimeout(ms);
 
   // Sem nada com horário: só o anel, sem item inventado
@@ -56,12 +56,20 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.evaluate(() => S.tasks.find(t => t.id === 'tk1').status) === 'concluida' && await p.locator('.rlx-it[data-k="t:tk1"].past').count() === 1, '"Marcar como feita" conclui a tarefa num toque e o arco apaga');
   await p.click('.toast .link'); await W();
   check(await p.evaluate(() => S.tasks.find(t => t.id === 'tk1').status) === 'pendente', '"Desfazer" volta a tarefa');
-  // Sem horário
-  check(await p.locator('.rlx-sem li').count() === 1 && (await p.textContent('.rlx-sem')).includes('Ligar para o fornecedor'), 'tarefa sem horário de hoje aparece na lista abaixo');
-  await p.click('.rlx-sem [data-act=rlxFeita]'); await W();
-  check(await p.evaluate(() => S.tasks.find(t => t.id === 'tk2').status) === 'concluida' && await p.locator('.rlx-sem').count() === 0, 'um toque marca a tarefa sem horário como feita');
+  // Sem horário: a lista da própria Agenda (o relógio não repete)
+  check(await p.locator('.ag-semhora .blk-it', { hasText: 'Ligar para o fornecedor' }).count() === 1 && await p.locator('.rlx-sem').count() === 0, 'tarefa sem horário de hoje aparece uma vez só, na lista da Agenda');
+  await p.click('.ag-semhora .blk-it:has-text("Ligar para o fornecedor") .tk-ck'); await W();
+  check(await p.evaluate(() => S.tasks.find(t => t.id === 'tk2').status) === 'concluida', 'um toque marca a tarefa sem horário como feita');
   const toque = await p.locator('.rlx-card .btn').first().boundingBox();
   check(toque.height >= 44, 'botões do cartão com 44 px de toque');
+
+  // Só no dia de hoje: em outro dia da Agenda o relógio sai
+  await p.evaluate(() => { App.ui.agendaDate = U.addDays(U.today(), 1); App.render(); }); await W();
+  check(await p.locator('.rlx').count() === 0, 'outro dia da Agenda: sem relógio (ele é de hoje)');
+  await p.evaluate(() => { App.ui.agendaDate = U.today(); App.render(); }); await W();
+  await p.evaluate(() => { location.hash = '#dashboard'; }); await W();
+  check(await p.locator('.rlx').count() === 0, 'a tela inicial não tem mais o relógio');
+  await p.evaluate(() => { location.hash = '#agenda'; }); await W();
 
   // Ponteiros
   check(await p.locator('#rlx-hora').count() === 1, 'ponteiro da hora aparece dentro do expediente');
