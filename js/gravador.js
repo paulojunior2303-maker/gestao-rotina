@@ -474,6 +474,7 @@ const Gravador = {
     return `<button class="gv-bar" data-act="gvTela"><span class="gv-dot"></span><strong>Gravando</strong><span class="gv-bar-t">${this.fmt(this.elapsed())}</span><span class="grow"></span><small>Toque para abrir</small></button>`;
   },
   paintBar() {
+    if (!this.cur) return document.querySelectorAll('.gv-bar').forEach(b => b.remove());   // encerrou: some sem esperar a troca de tela
     const b = document.querySelector('.gv-bar-t'); if (b) b.textContent = this.fmt(this.elapsed());
   },
   tela() {

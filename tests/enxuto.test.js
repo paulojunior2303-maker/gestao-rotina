@@ -83,8 +83,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.screenshot({ path: OUT + '/enxuto-2-gravando.png' }); await fits('Gravando');
   await tap(`${M} [data-min]`);
   check(await p.locator('.gv-bar .gv-bar-t').count() === 1 && await p.locator('.gv-bar').evaluate(e => { window.scrollTo(0, 400); const r = e.getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect(); const ok = r.top >= t.bottom - 1 && r.top < 200; window.scrollTo(0, 0); return ok; }), 'dá para usar o app gravando (barra vermelha com o tempo)');
-  await tap('.gv-bar');
+  await go('tarefas'); await tap('.gv-bar');
   await tap(`${M} [data-stop]`); await W(800);
+  check(await p.locator('.gv-bar').count() === 0, 'encerrou: a barra "Gravando" some na hora, em qualquer tela');
   check(await p.locator(`${M} h2`, { hasText: 'Qual foi o assunto' }).count() === 1 && await p.locator(`${M} input[name=tipo][value=reuniao]:checked`).count() === 1, 'ao encerrar, pede os detalhes da reunião (dá para deixar para depois)');
   await p.screenshot({ path: OUT + '/enxuto-3-descrever.png' });
   await p.locator(`${M} .btn`, { hasText: 'Descrever depois' }).tap(); await W();
