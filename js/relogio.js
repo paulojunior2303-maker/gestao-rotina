@@ -18,7 +18,7 @@ const Relogio = {
       const s = U.toMin(e.time);
       out.push({ k: 'e:' + e.id, id: e.id, tipo: 'agenda', title: e.title, s, e: s + this.MIN_FIM, fim: false, done: false, act: 'evView' });
     });
-    S.tasks.filter(x => x.dueDate === k && x.dueTime && x.status !== 'cancelada').forEach(x => {
+    [...S.tasks.filter(x => x.dueDate === k && x.status !== 'cancelada'), ...Tasks.previstas(k)].filter(x => x.dueTime).forEach(x => {
       const s = U.toMin(x.dueTime), d = Number(x.dur) || 0;
       out.push({ k: 't:' + x.id, id: x.id, tipo: 'tarefa', title: x.title, s, e: s + (d || this.MIN_FIM), fim: !!d, done: x.status === 'concluida', act: 'tkEdit' });
     });

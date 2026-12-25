@@ -17,7 +17,7 @@ const Widget = {
       const d = U.addDays(hoje, i);
       dias.push({
         d, util: D.isWorkday(d),
-        sem: S.tasks.filter(x => OPEN(x.status) && x.dueDate === d && !x.dueTime).length,   // tarefas do dia sem horário
+        sem: [...S.tasks.filter(x => OPEN(x.status) && x.dueDate === d), ...Tasks.previstas(d)].filter(x => !x.dueTime).length,   // tarefas do dia sem horário
         it: Relogio.itens(d).map(x => ({ t: String(x.title || '').replace(/\s+/g, ' ').trim().slice(0, 120), tp: x.tipo, s: x.s, e: x.e, f: x.fim, ok: x.done })),
       });
     }
@@ -29,7 +29,7 @@ const Widget = {
     const fim = U.addDays(Cal.inicioSemana(U.monthEnd(ate)), 6);
     for (let k = Cal.inicioSemana(U.monthStart(de)); k <= fim; k = U.addDays(k, 1)) {
       const l = Cal.itemsOn(k).filter(i => !i.semData);
-      if (l.length) dias[k] = { n: l.length, it: l.slice(0, this.POR_DIA).map(i => ({ t: String(i.label || '').replace(/\s+/g, ' ').trim().slice(0, 40), tp: i.type, ok: Cal.feito(i) === 'done', ab: !i.done && ['tarefa', 'imprevisto'].includes(i.type) })) };
+      if (l.length) dias[k] = { n: l.length, it: l.slice(0, this.POR_DIA).map(i => ({ t: String(i.label || '').replace(/\s+/g, ' ').trim().slice(0, 40), tp: i.type, ok: Cal.feito(i) === 'done', ab: !i.done && !i.prevista && ['tarefa', 'imprevisto'].includes(i.type) })) };
     }
     return { de, ate, dias };
   },

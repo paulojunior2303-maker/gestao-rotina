@@ -375,6 +375,20 @@ const Tasks = {
     if (r === 'dias' && dias.length) while (!dias.includes(U.weekday(k))) k = U.addDays(k, 1);
     return k;
   },
+  /* A tarefa x também acontece no dia k? (repetição ainda por vir). Só conta o dia: nada é criado nos dados.
+     A tarefa de verdade é uma só, a da vez; a próxima nasce ao concluir (nextDue), nestas mesmas datas */
+  prevista(x, k) {
+    if (!x.repeat || !x.dueDate || !OPEN(x.status) || k <= x.dueDate || k <= U.today()) return false;
+    const n = U.diffDays(x.dueDate, k);
+    if (x.repeat === 'todo') return true;
+    if (x.repeat === 'diaria') return D.isWorkday(k);
+    if (x.repeat === 'dias') return (x.repeatDias || []).includes(U.weekday(k));
+    if (x.repeat === 'semanal') return n % 7 === 0;
+    if (x.repeat === 'quinzenal') return n % 14 === 0;
+    if (x.repeat === 'mensal') return +k.slice(8, 10) === Math.min(x.repeatDay || +x.dueDate.slice(8, 10), +U.monthEnd(k.slice(0, 7)).slice(8, 10));
+    return false;
+  },
+  previstas(k) { return k > U.today() ? S.tasks.filter(x => this.prevista(x, k)) : []; },
   repeatLabel(r, dias) {
     if (r === 'dias' && dias && dias.length) { const l = [1, 2, 3, 4, 5, 6, 0].filter(d => dias.includes(d)).map(d => U.WD_SHORT[d].toLowerCase()); return 'Toda ' + (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' : '') + l[l.length - 1]; }
     return (Tasks.REPEAT.find(x => x[0] === r) || [, ''])[1];
@@ -404,6 +418,15 @@ const Tasks = {
 
 Object.assign(Actions, {
   tkEdit({ id }) { Tasks.form(S.tasks.find(x => x.id === id)); },
+  /* Tocou numa repetição que ainda vai chegar: explica e leva à da vez */
+  tkPrevista({ id, k }) {
+    const x = S.tasks.find(y => y.id === id); if (!x) return;
+    const dia = d => `${U.WD[U.weekday(d)].replace('-feira', '').toLowerCase()}, ${U.fmtShort(d)}`;
+    UI.sheet(`${x.title} · ${dia(k)}${x.dueTime ? `, às ${x.dueTime}` : ''}`, [
+      { label: `Abrir a da vez: ${dia(x.dueDate)}`, hint: `Esta de ${U.fmtShort(k)} ainda vai chegar. Aqui você muda nome, horário ou repetição de todas`, icon: 'edit', onClick: () => Tasks.form(x) },
+      { label: 'Ver em Tarefas', hint: 'Lá a repetida aparece uma vez só, com o selo', icon: 'tasks', onClick: () => App.go('tarefas') },
+    ]);
+  },
   /* Botões da lista (como na Agenda): ✓ conclui, ↶ reabre, ⋯ mais opções */
   tkSet({ id, s }) {
     const x = S.tasks.find(y => y.id === id); if (!x) return;

@@ -61,6 +61,35 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.selectOption(`${M} [name=repeat]`, 'dias'); await W(100); await dia(2); await dia(5); await p.tap(`${M} [data-submit]`); await W();
   check(await p.evaluate(() => { const x = S.tasks.find(y => y.id === 'sx'); return [x.repeat, x.repeatDias.join(), x.dueDate].join('|'); }) === 'dias|2|2026-11-17' && (await txt('#toast-root')).includes('terça, 17/11'), `editar grava os dias e leva para o primeiro deles, avisando: ${await txt('#toast-root')}`);
   check(await p.evaluate(() => Tasks.setStatus(S.tasks.find(y => y.id === 'sx'), 'concluida').dueDate) === '2026-11-24', 'ao concluir, a próxima cai na terça seguinte');
+
+  // As próximas repetições aparecem no dia delas, na Agenda e no Mês (reteste: a diária sumia no domingo e na segunda)
+  await p.evaluate(() => { S.tasks.length = 0; App.ui.taskF = null; commit(); location.hash = '#dashboard'; Actions.inTab({ v: 'hoje' }); }); await W();
+  await abrir('Regar plantas todo dia às 8h'); check(await salvar() === 'Regar plantas|todo||2026-11-14|08:00', 'sexta à tarde: a primeira é sábado');
+  const agenda = async k => { await p.evaluate(k => { App.ui.agendaDate = k; if (App.route === 'agenda' || location.hash === '#agenda') App.render(); else location.hash = '#agenda'; }, k); await W(); return txt('.ag-day'); };
+  for (const [k, n] of [['2026-11-15', 'domingo'], ['2026-11-16', 'segunda'], ['2026-12-25', 'mês seguinte']]) {
+    const a = await agenda(k); check(a.includes('Regar plantas') && a.includes('08:00') && a.includes('prevista') && a.includes('1 tarefa a fazer') && !a.includes('Dia de folga'), `Agenda, ${n}: ${a.slice(0, 150)}`);
+  }
+  check(await p.locator('.timeline .blk-it .tk-ck').count() === 0, 'a prevista não tem círculo: só dá para concluir a da vez');
+  check(await p.locator('.calx-grid .t-tarefa').count() === 7, 'a semana inteira ganha pontinho');
+  await agenda('2026-11-13'); check(await p.locator('.blk-it').count() === 0, 'hoje, antes do começo, nada');
+  await agenda('2026-11-14'); check(await p.locator('.blk-it').count() === 1 && !(await txt('.ag-day')).includes('prevista'), 'no dia da vez aparece uma só, a de verdade');
+  await p.evaluate(() => { location.hash = '#dashboard'; Actions.inTab({ v: 'mes' }); Actions.calSel({ cal: 'home', k: '2026-11-22' }); }); await W();
+  check((await txt('.calx-day')).includes('Regar plantas') && !(await txt('.calx-day')).includes('Dia de folga'), `Mês, domingo 22: ${await txt('.calx-day')}`);
+  await p.tap('.calx-day .calx-it'); await W();
+  check(/ainda vai chegar/.test(await txt(`${M}`)) && (await txt(M)).includes('14/11'), `tocar na prevista explica qual é a da vez: ${await txt(M)}`);
+  await p.keyboard.press('Escape'); await W();
+  check(await p.evaluate(() => S.tasks.length) === 1, 'nada é criado nos dados: continua uma tarefa só');
+  check(await p.evaluate(() => { const l = Agenda.livres('2026-11-16', 30, { prio: 'urgente' }); return !l.some(i => i.h === '08:00') && Relogio.itens('2026-11-15').length === 1 && !!Widget.dados().mes.dias['2026-11-15']; }), 'o horário conta como ocupado, e os widgets também recebem as previstas');
+  // Cada tipo de repetição cai nos dias certos
+  const dias = o => p.evaluate(o => { const x = { status: 'pendente', dueDate: '2026-11-16', ...o }, l = []; for (let k = '2026-11-01'; k < '2027-03-10'; k = U.addDays(k, 1)) if (Tasks.prevista(x, k)) l.push(k.slice(5)); return l; }, o);
+  check((await dias({ repeat: 'diaria' })).slice(0, 5).join() === '11-17,11-18,11-19,11-20,11-23', 'dias úteis pulam o fim de semana');
+  check((await dias({ repeat: 'dias', repeatDias: [1, 6] })).slice(0, 3).join() === '11-21,11-23,11-28', 'dias escolhidos');
+  check((await dias({ repeat: 'semanal' })).slice(0, 2).join() === '11-23,11-30' && (await dias({ repeat: 'quinzenal' })).slice(0, 2).join() === '11-30,12-14', 'toda semana e a cada 2 semanas');
+  check((await dias({ repeat: 'mensal', repeatDay: 31, dueDate: '2026-11-30' })).join() === '12-31,01-31,02-28', 'mensal no dia 31');
+  check(!(await dias({ repeat: 'todo', status: 'concluida' })).length && !(await dias({ repeat: 'todo', status: 'arquivada' })).length && !(await dias({ repeat: '' })).length, 'concluída, arquivada ou que não repete não projeta');
+  // As previstas são as mesmas datas que nascem ao concluir
+  check(await p.evaluate(() => ['todo', 'diaria', 'semanal', 'quinzenal', 'mensal', 'dias'].every(r => { const x = { status: 'pendente', dueDate: '2026-11-30', repeat: r, repeatDias: [0, 3] }; let k = U.addDays(x.dueDate, 1); while (!Tasks.prevista(x, k)) k = U.addDays(k, 1); return k === Tasks.nextDue(x); })), 'a primeira prevista é a mesma que nasce ao concluir');
+  check(await p.evaluate(() => document.documentElement.scrollWidth) <= 393, 'cabe em 393 px');
   check(!errs.length, 'sem erros ' + errs);
   await b.close();
 })().catch(e => { console.error(e.message.startsWith('FALHOU') ? e.message : 'ERRO ' + e.message); process.exit(1); });

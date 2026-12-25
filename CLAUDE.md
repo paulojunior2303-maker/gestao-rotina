@@ -189,6 +189,9 @@ e diga o que mudou e como testar no celular.
     o que parece data e não foi entendido aparece destacado (`nao`). Horário que já passou vai para amanhã com aviso e "Hoje mesmo"; com "hoje"/"ontem" escrito, fica e avisa. Dia da semana igual a hoje = hoje, com o botão da próxima semana.
     "Todo dia" = `todo` (fim de semana também); `diaria` = dia útil (valor antigo, não mudar). Testes: `tests/datas.test.js` (frases reais).
   - **Repetir**: chip no "+" (`Tasks.REPS`; `st.rep` vale mais que o texto) e dias da semana (`repeat: 'dias'` + `repeatDias`, 0 = domingo) também no `Tasks.form`; selo `Tasks.selo` em todas as listas. Testes: `tests/repetir.test.js`.
+  - **Repetições previstas** (`Tasks.prevista(x, k)`, `Tasks.previstas(k)`; pedido do usuário: remédio e planta precisam aparecer no dia): a Agenda, o Mês, os horários livres e os widgets mostram as próximas ocorrências,
+    **calculadas, nunca gravadas em `S`** (`prevista: true` em `Cal.itemsOn`; sem círculo; o toque explica e abre a da vez, `tkPrevista`). A tarefa de verdade é uma só; a próxima nasce ao concluir (`nextDue`), nas mesmas datas.
+    Contadores de Hoje, tela Tarefas, lembretes e Google Calendar usam só a da vez.
   - **Imprevisto em 1 toque** (`.in-imp`, no topo de Hoje): só o que aconteceu e a duração. Começa no minuto em que é registrado; `Capture.plano`/`empurrar` mudam rotina **e** tarefas com horário, só o necessário;
     compromissos, Google, intervalo e horário fixo não andam. A prévia e o aviso mostram os novos horários; "Desfazer imprevisto" devolve tudo. Fica em Agora até "Resolvido". Testes: `tests/imprevisto.test.js`.
   - **Avisos** (`UI.toast`, `UI.limparAvisos`): um por vez; os que têm botão somem quando os dados mudam (`commit`) e quando uma janela abre. Todo "Desfazer" tem nome ("Desfazer mudança de dia") e `feito`. Testes: `tests/avisos.test.js`.
