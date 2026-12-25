@@ -164,6 +164,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 36px 14px; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--line); }
 .topbar h1 { font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
 .top-clock { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Situação dos dados: Salvo · Sincronizando… · Sem conexão */
+.sync-st { display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 4px; font-size: 13px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
+.sync-st small { display: block; font-size: 11.5px; }
+.sync-st.s-wait, .sync-st.s-err { color: var(--text-2); }
+.sync-st:hover { color: var(--text); }
 .bottom-nav { display: none; }
 /* Botão "+" (cria o item da tela atual). Computador: flutuante e discreto. Celular: no meio da barra de baixo, é a ação principal */
 .fab { position: fixed; right: 32px; bottom: 32px; z-index: 31; width: 58px; height: 58px; border-radius: 50%; border: 1px solid var(--border-strong); display: grid; place-items: center; cursor: pointer; color: var(--accent); background: var(--surface-3); box-shadow: 0 8px 18px rgba(0, 0, 0, .28); transition: transform .22s var(--ease), opacity .22s, box-shadow .2s; }
@@ -1105,6 +1110,19 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .mais-it .nav-badge { margin: 0; }
 .mais-it:active { opacity: .72; }
 .mais-dados { margin: 0; }
+/* Cópias de segurança (Configurações → Dados) */
+@media (max-width: 900px) { .cp-lista .btn { min-height: 44px; } .cp-lista .icon-btn { min-width: 44px; min-height: 44px; } }
+.btn.bloco { width: 100%; justify-content: center; min-height: 48px; margin: 4px 0 6px; }
+.dv-antigo { margin: 14px 0 4px; padding: 13px 15px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface-2); }
+.dv-antigo p { margin: 0 0 8px; }
+.bloco ~ .row-actions { margin-bottom: 12px; }
+.cp-lista { list-style: none; margin: 0; padding: 0; }
+.cp-lista li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.cp-lista li:last-child { border-bottom: 0; }
+.cp-lista li > div { flex: 1; min-width: 0; }
+.cp-lista strong { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cp-lista small { color: var(--muted); font-size: 13px; }
+.cp-lista li > span { display: flex; align-items: center; gap: 4px; flex: none; }
 
 /* Relatório do dia */
 .gv-rel-btn { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 13px 15px; margin-bottom: 10px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: linear-gradient(120deg, color-mix(in srgb, var(--primary) 22%, var(--surface)), var(--surface)); color: var(--text); font: inherit; cursor: pointer; }
@@ -1591,6 +1609,7 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
       <header class="topbar">
         <h1 id="page-title">Dashboard</h1>
         <span class="grow"></span>
+        <a href="#config" class="sync-st" id="sync-st" data-act="cfgJump" data-id="conta"></a>
         <span id="top-clock" class="top-clock"></span>
         <a href="#guia" class="icon-btn help-btn" aria-label="Guia de uso" title="Guia de uso"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></a>
       </header>
@@ -1704,10 +1723,11 @@ const U = (() => {
   <script>/* js/store.js */
 'use strict';
 /* Estado, persistência (LocalStorage) e regras de domínio */
-/* Canal de teste (site …/teste/): dados guardados à parte, para nunca misturar com os reais */
-const CANAL_ENXUTO = typeof window !== 'undefined' && window.APP_CHANNEL === 'enxuto';   // cópia enxuta (calendário + gravar)
-const CANAL_TESTE = typeof window !== 'undefined' && (window.APP_CHANNEL === 'teste' || CANAL_ENXUTO);
-const STORAGE_KEY = 'gestao-rotina-wibicam:v1' + (CANAL_ENXUTO ? ':enxuto' : CANAL_TESTE ? ':teste' : '');
+/* Um app só. O site de teste (…/teste/) é o mesmo código antes de ir para o oficial, com os dados guardados à parte
+   para nunca mexer nos reais. As antigas cópias "enxuto" e "essencial" acabaram: os dados delas entram por Outras (js/copias.js). */
+const CANAL_TESTE = typeof window !== 'undefined' && window.APP_CHANNEL === 'teste';
+const CANAL_SUF = CANAL_TESTE ? ':teste' : '';
+const STORAGE_KEY = 'gestao-rotina-wibicam:v1' + CANAL_SUF;
 
 /* Indicadores lançados por dia. As chaves são fixas (dados guardados); os nomes podem ser trocados em
    Configurações → Metas (settings.metricNames). Os nomes padrão são genéricos, para qualquer equipe. */
@@ -1929,7 +1949,7 @@ const Store = {
     if (touch) this.marcarApagados(); else if (this.state) this._ids = this.idsAtuais();
     if (touch && this.state) { this.state.meta = this.state.meta || {}; this.state.meta.updatedAt = Date.now(); }
     if (this.persistent) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); this.lastSaved = new Date(); }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); this.lastSaved = new Date(); this.cheio = false; }
       catch (e) {
         // Memória do navegador cheia (limite ~5 MB): continua tentando nas próximas gravações e avisa uma vez, com o que fazer
         let ok = false; try { localStorage.setItem('__teste__', '1'); localStorage.removeItem('__teste__'); ok = true; } catch (x) { /* sem armazenamento */ }
@@ -1942,6 +1962,7 @@ const Store = {
     if (touch && typeof Drive !== 'undefined') Drive.schedule();
     if (touch && typeof Fire !== 'undefined') Fire.schedule();
     if (Native.available()) Native.persist();
+    if (typeof App !== 'undefined') App.pintarStatus();
     if (!this.persistent && Cloud.state !== 'on' && Cloud.state !== 'connecting' && !this.warned) {
       this.warned = true;
       UI.toast('Não foi possível salvar os dados neste navegador.', 'error');
@@ -1949,6 +1970,40 @@ const Store = {
   },
   /* Há onde guardar os dados de forma duradoura? */
   isPersistent() { return Cloud.state === 'on' || (this.persistent && !Cloud.available()); },
+
+  /* Há algo anotado? (instalação nova e rotina de exemplo não contam) */
+  temDados(st) {
+    return !!st && (['tasks', 'projects', 'occurrences', 'events', 'indicators', 'feedbacks', 'gravacoes', 'missoes', 'checks'].some(k => (st[k] || []).length)
+      || Object.keys(st.days || {}).length > 0 || !!(st.weekly && st.weekly.focus && st.weekly.focus.length)
+      || (st.routine || []).some(r => !/\(exemplo\)$/.test(r.title || '')) || !!(st.settings && (st.settings.technicians || []).length));
+  },
+
+  /* Junta dois conjuntos de dados sem perder itens: o que só existe em um lado entra; no mesmo item vale o de "a".
+     Configurações e rotina vêm de "cfg" ("a" ou "b"); o que ele não tem (pessoa, categoria, nome) é completado pelo outro.
+     O que foi apagado em qualquer um dos lados continua apagado. Não altera "a" nem "b". */
+  juntar(a, b, cfg = a) {
+    const copia = x => JSON.parse(JSON.stringify(x || {}));
+    const o = copia(a), B = copia(b), C = copia(cfg), D2 = copia(cfg === a ? b : a);
+    const mais = (x, y, chave = 'id') => { const tem = new Set((x || []).map(i => i && i[chave])); return [...(x || []), ...(y || []).filter(i => i && !tem.has(i[chave]))]; };
+    const apagados = { ...((B.meta || {}).apagados || {}), ...((o.meta || {}).apagados || {}) };
+    for (const k of this.LISTAS) o[k] = mais(o[k], B[k]).filter(i => i && !apagados[i.id]);
+    for (const k of ['missoes', 'equipes', 'checklists']) o[k] = mais(o[k], B[k]);
+    o.days = { ...(B.days || {}), ...(o.days || {}) };
+    o.diario = { ...(B.diario || {}), ...(o.diario || {}) };
+    const soExemplo = r => (r || []).every(x => /\(exemplo\)$/.test(x.title || ''));
+    o.routine = soExemplo(C.routine) && !soExemplo(D2.routine) ? D2.routine : C.routine;
+    o.weekly = C.weekly; o.monthly = C.monthly;
+    const st = C.settings || {}, so = D2.settings || {};
+    st.technicians = mais(st.technicians, so.technicians, 'name');
+    st.categories = mais(st.categories, so.categories);
+    st.goals = mais(st.goals, so.goals);
+    for (const k of ['usuario', 'empresa']) if (!st[k] && so[k]) st[k] = so[k];
+    st.ia = { ...(so.ia || {}), ...(st.ia || {}) };
+    for (const k of ['key', 'agente']) if (!st.ia[k] && so.ia && so.ia[k]) st.ia[k] = so.ia[k];
+    o.settings = st;
+    o.meta = { ...(o.meta || {}), apagados };
+    return o;
+  },
 
   replace(newState, { fromCloud = false, fromDrive = false } = {}) {
     this.state = this.migrate(newState);
@@ -2465,7 +2520,7 @@ const Cloud = {
       setTimeout(() => { this.warned = false; }, 60000);
     } finally {
       this.flushing = false;
-      if (this.again) { this.again = false; this.flush(); }
+      if (this.again) { this.again = false; this.flush(); } else App.pintarStatus();
     }
   },
   async write(fn) {
@@ -2524,7 +2579,7 @@ const Native = {
       CapApp.exitApp();
     });
     // Ao voltar ao app, atualiza horários e atrasos
-    CapApp.addListener('resume', () => { if (!document.querySelector('.modal-wrap')) App.render(); Reminders.schedule(); Drive.auto(); });
+    CapApp.addListener('resume', () => { if (!document.querySelector('.modal-wrap')) App.render(); Reminders.schedule(); Copias.diaria(); Drive.auto(); Fire.retomar(); });
   },
 
   blobToBase64(blob) {
@@ -2621,12 +2676,17 @@ const Transfer = {
     return `${U.plural(n(d.tasks), 'tarefa')}, ${U.plural(n(d.projects), 'projeto')}, ${U.plural(n(d.occurrences), 'imprevisto')}, ${U.plural(n(d.indicators), 'lançamento')} de indicadores e ${U.plural(Object.keys(d.days || {}).length, 'dia')} de agenda`;
   },
 
+  /* Troca os dados do app pelos recebidos. A chave da IA não vem neles: fica a deste aparelho */
+  aplicar(data) {
+    if (data.settings && !(data.settings.ia && data.settings.ia.key)) data.settings.ia = { ...(data.settings.ia || {}), key: IA.key() };
+    Store.replace(data);
+    App.render();
+  },
+  baixar(state, dia = U.today()) { U.download(`backup-gestao-rotina_${dia}.json`, new Blob([JSON.stringify(this.semChave(state), null, 2)], { type: 'application/json' })); },
+
   confirmImport(data) {
-    UI.confirm(`Importar estes dados?<br><br><strong>${U.esc(this.summary(data))}</strong>.<br><br>Os dados atuais <strong>desta versão</strong> serão substituídos. Se quiser, exporte um backup antes.`, () => {
-      if (data.settings && !(data.settings.ia && data.settings.ia.key)) data.settings.ia = { ...(data.settings.ia || {}), key: IA.key() };   // mantém a chave deste aparelho
-      Store.replace(data);
-      App.render();
-      UI.toast('Dados importados.');
+    UI.confirm(`Importar estes dados?<br><br><strong>${U.esc(this.summary(data))}</strong>.<br><br>Eles entram no lugar dos dados atuais. Antes, o app guarda uma cópia do que você tem agora.${Fire.wanted() ? ' Como você usa a conta FlowFire, vale para <strong>todos os seus aparelhos</strong>.' : ''}`, () => {
+      Copias.antes('receber', () => { this.aplicar(data); UI.toast('Dados importados.'); });
     }, { okLabel: 'Importar' });
   },
 
@@ -3379,12 +3439,12 @@ const IAUI = {
 </script>
   <script>/* js/drive.js */
 'use strict';
-/* Sincronização com o Google Drive do usuário (app Android e site).
-   Os dados ficam num arquivo na pasta "Gestão de Rotina" do Drive dele (permissão drive.file: o app só enxerga
-   o que ele mesmo criou). Regra: vale a versão alterada por último (meta.updatedAt). Sincroniza ao abrir,
-   ao voltar para o app e alguns segundos depois de cada alteração.
-   Android: GooglePlugin.java (token sem perguntar nada depois da 1ª autorização).
-   Site: Google Identity Services (o token dura ~1 h; depois o usuário toca em "Sincronizar"). */
+/* Google Drive do usuário (permissão drive.file: o app só enxerga o que ele mesmo criou). Dois usos:
+   1) Backup manual: "Guardar no Drive" cria um arquivo com data e hora na pasta "Gestão de Rotina"; "Buscar no Drive" lista e restaura.
+      No site de teste a pasta é outra ("Gestão de Rotina (teste)"), para nada do teste se misturar com os backups reais.
+   2) Sincronização antiga (arquivo gestao-rotina-dados.json, vale a versão alterada por último). Aposentada: ninguém mais conecta por aqui.
+      Quem já estava ligado continua sincronizando até entrar na Conta FlowFire; ali os dados do Drive são juntados e ela desliga.
+   Android: GooglePlugin.java. Site: Google Identity Services (o token dura ~1 h). */
 const Drive = {
   WEB_CLIENT_ID: '108519751846-arnrsangld9cs837vk4u7vvp58c2gsdv.apps.googleusercontent.com',
   SCOPE: 'https://www.googleapis.com/auth/drive.file',
@@ -3398,15 +3458,16 @@ const Drive = {
   error: '',
   token: null, tokenExp: 0, busy: false, again: false, timer: null, lastAuto: 0,
 
-  supported() { return !CANAL_TESTE && !Cloud.available() && (Native.available() || /^https?:/.test(location.protocol)); },
+  supported() { return !Cloud.available() && (Native.available() || /^https?:/.test(location.protocol)); },
   info() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
   setInfo(o) { try { localStorage.setItem(this.KEY, JSON.stringify({ ...this.info(), ...o })); } catch (e) { /* sem armazenamento */ } },
-  connected() { return !!this.info().email; },
+  /* Este aparelho ainda usa a sincronização antiga? (o site de teste divide o navegador com o oficial, mas não a conexão) */
+  connected() { return !CANAL_TESTE && !!this.info().email; },
+  pasta() { return this.FOLDER + (CANAL_TESTE ? ' (teste)' : ''); },
   device() { return Native.available() ? 'app Android' : 'navegador'; },
-  hasData(st) { return !!st && ['tasks', 'projects', 'occurrences', 'events', 'indicators', 'feedbacks'].some(k => (st[k] || []).length) || !!(st && st.days && Object.keys(st.days).length) || !!(st && st.weekly && st.weekly.focus && st.weekly.focus.length); },
 
   /* ---------- Token ---------- */
-  needsAuth() { const e = new Error('Toque em Sincronizar para reconectar o Google Drive.'); e.needsAuth = true; return e; },
+  needsAuth() { const e = new Error('O Google pediu para autorizar de novo. Toque outra vez.'); e.needsAuth = true; return e; },
   async getToken(interactive) {
     if (this.token && Date.now() < this.tokenExp - 60000) return this.token;
     if (Native.available()) {
@@ -3437,7 +3498,7 @@ const Drive = {
         },
         error_callback: err => reject(new Error(err && err.type === 'popup_closed' ? 'A janela do Google foi fechada.' : 'Não foi possível abrir o login do Google (pop-up bloqueado?).')),
       });
-      client.requestAccessToken({ prompt: this.connected() ? '' : 'consent', ...(this.info().email ? { login_hint: this.info().email } : {}) });
+      client.requestAccessToken({ prompt: '', ...(this.info().email ? { login_hint: this.info().email } : {}) });
     });
   },
   loadGIS() {
@@ -3468,10 +3529,10 @@ const Drive = {
   },
   q(s) { return encodeURIComponent(s); },
   async findFolder() {
-    const r = await this.api(`${this.API}/files?fields=files(id)&spaces=drive&q=${this.q(`name='${this.FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)}`);
+    const r = await this.api(`${this.API}/files?fields=files(id)&spaces=drive&q=${this.q(`name='${this.pasta()}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)}`);
     const f = (await r.json()).files[0];
     if (f) return f.id;
-    const c = await this.api(`${this.API}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: this.FOLDER, mimeType: 'application/vnd.google-apps.folder' }) });
+    const c = await this.api(`${this.API}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: this.pasta(), mimeType: 'application/vnd.google-apps.folder' }) });
     return (await c.json()).id;
   },
   async findFile(folderId) {
@@ -3494,19 +3555,22 @@ const Drive = {
     if (!d || !d.state || !Array.isArray(d.state.tasks)) throw new Error('O arquivo do Drive não é um backup válido do app.');
     return d;
   },
+  async enviar(meta, content, fileId) {
+    const b = 'gr' + Math.random().toString(36).slice(2);
+    const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${content}\r\n--${b}--`;
+    const url = fileId ? `${this.UP}/files/${fileId}?uploadType=multipart&fields=id` : `${this.UP}/files?uploadType=multipart&fields=id`;
+    return (await this.api(url, { method: fileId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body })).json();
+  },
   async upload() {
     const { folderId, fileId } = this.info();
     const at = S.meta.updatedAt || Date.now();
     const content = JSON.stringify({ app: 'gestao-rotina', formato: 1, updatedAt: at, device: this.device(), state: S });
     const meta = { name: this.FILE, mimeType: 'application/json', appProperties: { updatedAt: String(at), device: this.device() }, ...(fileId ? {} : { parents: [folderId] }) };
-    const b = 'gr' + Math.random().toString(36).slice(2);
-    const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${content}\r\n--${b}--`;
-    const url = fileId ? `${this.UP}/files/${fileId}?uploadType=multipart&fields=id` : `${this.UP}/files?uploadType=multipart&fields=id`;
-    const r = await this.api(url, { method: fileId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body });
-    const d = await r.json();
+    const d = await this.enviar(meta, content, fileId);
     this.setInfo({ fileId: d.id, syncedAt: at });
   },
   apply(d) {
+    Copias.guardar('juntar').catch(() => {});   // o que está aqui vai ser trocado pelo do Drive
     Store.replace(d.state, { fromDrive: true });
     this.setInfo({ syncedAt: d.updatedAt });
     App.render();
@@ -3514,7 +3578,7 @@ const Drive = {
 
   /* ---------- Sincronização ---------- */
   async sync({ interactive = false, quiet = true } = {}) {
-    if (!this.supported() || !this.connected()) return;
+    if (!this.supported() || !this.connected() || Fire.wanted()) return;
     if (this.busy) { this.again = true; return; }
     this.busy = true; this.setState('syncing');
     try {
@@ -3525,7 +3589,7 @@ const Drive = {
         if (!m || m.trashed) { this.setInfo({ fileId: null }); fileId = null; }
         else {
           const remote = Number((m.appProperties || {}).updatedAt || 0), local = S.meta.updatedAt || 0;
-          if (remote > local) { this.apply(await this.download(fileId)); if (!quiet || this.hasData(S)) UI.toast('Dados atualizados pelo Google Drive.'); }
+          if (remote > local) { this.apply(await this.download(fileId)); if (!quiet || Store.temDados(S)) UI.toast('Dados atualizados pelo Google Drive.'); }
           else if (local > remote) await this.upload();
         }
       }
@@ -3543,13 +3607,13 @@ const Drive = {
   },
   /* Depois de cada alteração local */
   schedule(ms = 2500) {
-    if (!this.supported() || !this.connected()) return;
+    if (!this.supported() || !this.connected() || Fire.wanted()) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.sync(), ms);
   },
   /* Ao abrir e ao voltar para o app (no máximo a cada 20 s) */
   auto() {
-    if (!this.connected() || Date.now() - this.lastAuto < 20000) return;
+    if (!this.connected() || Fire.wanted() || Date.now() - this.lastAuto < 20000) return;
     this.lastAuto = Date.now();
     this.sync();
   },
@@ -3563,40 +3627,65 @@ const Drive = {
   statusText() {
     const i = this.info();
     if (this.state === 'syncing') return 'Sincronizando…';
-    if (this.state === 'needs-auth') return 'Precisa reconectar (toque em Sincronizar)';
+    if (this.state === 'needs-auth') return 'Parada: precisa reconectar';
     if (this.state === 'error') return 'Erro: ' + U.esc(this.error);
     return i.lastSync ? `Última sincronização: ${U.fmtDateTime(new Date(i.lastSync).toISOString())}` : 'Ainda não sincronizado';
   },
 
-  /* ---------- Conectar / desconectar ---------- */
-  async connect() {
+  /* ---------- Passagem para a Conta FlowFire ----------
+     O arquivo do Drive pode ter coisas que ainda não chegaram neste aparelho (feitas em outro). Elas entram antes da primeira junção com a conta.
+     Devolve false quando não deu para ler o Drive. O arquivo antigo nunca é apagado. */
+  async trazerParaConta() {
+    if (!this.connected()) return true;
     try {
-      this.setInfo({ email: '' });
-      await this.getToken(true);
-      const about = await (await this.api(`${this.API}/about?fields=user(emailAddress)`)).json();
-      const email = (about.user && about.user.emailAddress) || 'conta Google';
-      const folderId = await this.findFolder();
-      const f = await this.findFile(folderId);
-      this.setInfo({ folderId, fileId: f ? f.id : null });
-      const done = () => { this.setInfo({ email, lastSync: Date.now() }); this.error = ''; this.setState('ok'); App.render(); UI.toast(`Conectado ao Google Drive (${U.esc(email)}).`); };
-      if (!f) { await this.upload(); done(); return; }
-      const d = await this.download(f.id);
-      if (!this.hasData(S) || d.updatedAt === S.meta.updatedAt) { if (this.hasData(d.state)) this.apply(d); else await this.upload(); done(); return; }
-      if (!this.hasData(d.state)) { await this.upload(); done(); return; }
-      // Os dois lados têm dados: o usuário escolhe
-      const m = UI.modal({
-        title: 'Já existem dados no Drive',
-        body: `<p>Encontrei dados do app no seu Google Drive, salvos em <strong>${U.fmtDateTime(new Date(d.updatedAt).toISOString())}</strong> (${U.esc(d.device || 'outro aparelho')}). Este ${this.device()} também tem dados.</p>
-          <p class="muted small">Escolha qual versão vale daqui para frente. A outra é substituída.</p>`,
-        footer: `<button class="btn" data-local>Usar os deste ${this.device()}</button><span class="grow"></span><button class="btn primary" data-remote>Usar os do Drive</button>`,
-      });
-      m.el.querySelector('[data-remote]').onclick = () => { m.close(); this.apply(d); done(); };
-      m.el.querySelector('[data-local]').onclick = async () => { m.close(); S.meta.updatedAt = Date.now(); Store.save({ cloud: true, touch: false }); try { await this.upload(); done(); } catch (e) { UI.toast(U.esc(e.message), 'error'); } };
-    } catch (e) {
-      this.setInfo({ email: '' });
-      UI.toast(U.esc(e.message), 'error');
-    }
+      await this.getToken(false);
+      const { fileId } = await this.ensureIds();
+      if (!fileId) return true;
+      const d = await this.download(fileId);
+      if (d.updatedAt === this.info().syncedAt) return true;   // nada novo desde a última sincronização
+      await Copias.guardar('juntar').catch(() => {});
+      const la = Store.migrate(d.state), novo = (d.updatedAt || 0) > ((S.meta && S.meta.updatedAt) || 0);
+      Store.replace(novo ? Store.juntar(la, S, S) : Store.juntar(S, la), { fromDrive: true });
+      return true;
+    } catch (e) { console.warn('Google Drive', e); return false; }
   },
+  aposentar() {
+    if (!this.connected()) return false;
+    clearTimeout(this.timer);
+    this.setInfo({ email: '', antigo: this.info().email }); this.error = ''; this.state = 'off';
+    return true;
+  },
+
+  /* ---------- Backup manual ---------- */
+  ARQ: 'flowfire-backup_',
+  async guardarBackup() {
+    if (!Store.temDados(S)) return UI.toast('Ainda não há nada anotado para guardar.', 'warn');
+    try {
+      await this.getToken(true);
+      UI.toast('Guardando no Google Drive…');
+      const pasta = await this.findFolder(), agora = Date.now(), name = `${this.ARQ}${U.today()}_${U.nowTime().replace(':', 'h')}.json`;
+      await this.enviar({ name, mimeType: 'application/json', parents: [pasta], appProperties: { updatedAt: String(agora), resumo: Copias.resumo(S).slice(0, 90) } },
+        JSON.stringify({ app: 'gestao-rotina', formato: 1, updatedAt: agora, device: this.device(), state: Transfer.semChave(S) }));
+      UI.toast(`Backup guardado no seu Drive, na pasta "${this.pasta()}".`);
+    } catch (e) { UI.toast(e.message, 'error'); }
+  },
+  async listarBackups() {
+    const pasta = await this.findFolder();
+    const r = await this.api(`${this.API}/files?fields=files(id,name,modifiedTime,appProperties)&orderBy=${this.q('modifiedTime desc')}&pageSize=30&spaces=drive&q=${this.q(`'${pasta}' in parents and trashed=false`)}`);
+    return (await r.json()).files || [];
+  },
+  async buscarBackup() {
+    let fs;
+    try { await this.getToken(true); fs = await this.listarBackups(); } catch (e) { return UI.toast(e.message, 'error'); }
+    if (!fs.length) return UI.toast(`Não há backup do app na pasta "${this.pasta()}" do seu Drive.`, 'warn');
+    const m = UI.modal({ title: 'Backups no Google Drive', body: `<ul class="cp-lista">${fs.map(f => { const p = f.appProperties || {}, em = Number(p.updatedAt) || Date.parse(f.modifiedTime) || 0;
+      return `<li><div><strong>${em ? U.fmtDateTime(new Date(em).toISOString()) : U.esc(f.name)}</strong><small>${f.name === this.FILE ? 'Sincronização antiga' : U.esc(p.resumo || f.name)}</small></div><span><button class="btn sm" data-f="${U.esc(f.id)}">Restaurar</button></span></li>`; }).join('')}</ul>` });
+    m.el.querySelectorAll('[data-f]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { const d = await this.download(b.dataset.f); m.close(); Transfer.confirmImport(d.state); } catch (e) { b.disabled = false; UI.toast(e.message, 'error'); }
+    });
+  },
+
   disconnect() {
     UI.confirm('Desconectar o Google Drive neste aparelho? Os dados continuam aqui e no Drive, mas param de sincronizar.', () => {
       const t = this.token;
@@ -3607,30 +3696,191 @@ const Drive = {
     }, { okLabel: 'Desconectar' });
   },
 
-  /* Configurações → Google Drive */
-  section(sec) {
-    if (CANAL_TESTE) return sec('drive', 'Google Drive', '', '<p class="muted small">No <strong>site de teste</strong> o Google Drive fica desligado, para nada do teste mexer nos seus dados reais. Para testar com os seus dados, use <strong>Dados → Receber dados</strong> com um código gerado no app oficial.</p>');
-    if (!this.supported()) return sec('drive', 'Google Drive', '', '<p class="muted small">A sincronização pelo Google Drive funciona no app Android e no site. No link do Claude, os dados ficam salvos na sua conta Claude.</p>');
-    const i = this.info();
-    return sec('drive', 'Google Drive (sincronização)', 'Seus dados ficam no seu Google Drive e iguais no celular e no computador.', i.email ? `
-      <div class="lem-row ok">${U.icon('check', 16)}<span>Conectado como <strong>${U.esc(i.email)}</strong><br><small id="drive-st" class="muted">${this.statusText()}</small></span></div>
-      <div class="row-actions wrap"><button class="btn sm primary" data-act="driveSync">${U.icon('undo', 15)} Sincronizar agora</button><button class="btn sm ghost danger-text" data-act="driveOff">Desconectar</button></div>
-      <p class="muted small mt">O arquivo fica na pasta <strong>${this.FOLDER}</strong> do seu Drive. Vale sempre a alteração mais recente: evite editar no celular e no computador ao mesmo tempo.${Native.available() ? '' : ' Neste navegador, a conexão com o Google dura cerca de 1 hora; depois disso, toque em Sincronizar.'}</p>` : `
-      <p class="small">Conecte a sua conta Google para:</p>
-      <ul class="steps small"><li>ter os mesmos dados no app e no site, sem precisar enviar códigos;</li><li>ter uma cópia de segurança automática no seu Drive.</li></ul>
-      <div class="row-actions"><button class="btn primary" data-act="driveConnect">${U.icon('user', 15)} Conectar com o Google</button></div>
-      <p class="muted small mt">O app só enxerga a pasta “${this.FOLDER}” que ele mesmo cria no seu Drive. Seus outros arquivos continuam privados.</p>`);
+  /* Configurações → Conta: só para quem ainda está na sincronização antiga */
+  avisoAntigo() {
+    if (!this.connected() || Fire.wanted()) return '';
+    return `<div class="dv-antigo" id="cfg-drive"><p><strong>Este aparelho ainda usa a sincronização antiga, pelo Google Drive</strong> (${U.esc(this.info().email)}). <small id="drive-st" class="muted">${this.statusText()}</small></p>
+      <p class="small">Entre com o Google aqui em cima, em <strong>cada aparelho</strong> que você usa. O app traz o que está no Drive, e a conta passa a cuidar de tudo. Seu arquivo no Drive continua lá, como backup.</p>
+      <div class="row-actions wrap"><button class="btn sm" data-act="driveSync">${U.icon('undo', 15)} Sincronizar pelo Drive agora</button><button class="btn sm ghost danger-text" data-act="driveOff">Desligar</button></div></div>`;
   },
   banner() {
-    if (this.state !== 'needs-auth' || !this.connected()) return '';
-    return `<div class="alert a-accent drive-banner">${U.icon('undo')}<span>Reconecte o Google Drive para continuar sincronizando os dados.</span><button class="btn sm primary" data-act="driveSync">Sincronizar</button></div>`;
+    if (this.state !== 'needs-auth' || !this.connected() || Fire.wanted()) return '';
+    return `<div class="alert a-accent drive-banner">${U.icon('undo')}<span>A sincronização pelo Google Drive parou. Entre na Conta FlowFire: ela sincroniza sozinha.</span><button class="btn sm primary" data-act="cfgJump" data-id="conta">Ver como</button><button class="btn sm ghost" data-act="driveSync">Reconectar o Drive</button></div>`;
   },
 };
 
 Object.assign(Actions, {
-  driveConnect() { Drive.connect(); },
+  driveGuardar() { Drive.guardarBackup(); },
+  driveBuscar() { Drive.buscarBackup(); },
   driveSync() { Drive.sync({ interactive: true, quiet: false }).then(() => { if (Drive.state === 'ok') UI.toast('Sincronizado com o Google Drive.'); }); },
   driveOff() { Drive.disconnect(); },
+});
+
+</script>
+  <script>/* js/copias.js */
+'use strict';
+/* Cópias de segurança automáticas, guardadas neste aparelho (IndexedDB, separado dos dados do app):
+   - uma por dia, na primeira vez que o app é aberto (ficam as últimas 7);
+   - uma antes de qualquer ação que troca ou junta os dados: receber backup, restaurar, apagar tudo (ficam as últimas 10) e juntar com a nuvem (últimas 5);
+   - as que a pessoa pede (ficam as últimas 5).
+   Restaurar também guarda antes uma cópia do que está no app, então dá para voltar atrás. A chave da IA não vai na cópia. */
+const Copias = {
+  NAME: 'flowfire-copias' + CANAL_SUF,
+  DIA: 'ff-copia-dia' + CANAL_SUF,
+  LIMITE: { dia: 7, antes: 10, sinc: 5, manual: 5 },
+  MOTIVOS: {
+    dia: 'Cópia do dia', manual: 'Guardada por você',
+    receber: 'Antes de receber dados', restaurar: 'Antes de restaurar', apagar: 'Antes de apagar tudo',
+    outra: 'Antes de juntar outra cópia',
+    juntar: 'Antes de juntar com a nuvem', nuvem: 'O que estava na nuvem',
+  },
+  db: null, fila: Promise.resolve(),
+
+  abrir() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => {
+      const req = indexedDB.open(this.NAME, 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore('info', { keyPath: 'id' }); req.result.createObjectStore('dados', { keyPath: 'id' }); };   // info: lista leve; dados: o conteúdo
+      req.onsuccess = () => { this.db = req.result; this.db.onversionchange = () => { this.db.close(); this.db = null; }; res(this.db); };
+      req.onerror = () => rej(req.error); req.onblocked = () => rej(new Error('bloqueado'));
+    });
+  },
+  async op(mode, fn) {
+    const db = await this.abrir();
+    return new Promise((res, rej) => {
+      const t = db.transaction(['info', 'dados'], mode), r = fn(t.objectStore('info'), t.objectStore('dados'));
+      t.oncomplete = () => res(r && r.result); t.onerror = t.onabort = () => rej(t.error);
+    });
+  },
+  /* Cada grupo tem o seu limite: junções com a nuvem não empurram para fora as cópias de antes de apagar ou receber */
+  grupo: motivo => ({ dia: 'dia', manual: 'manual', juntar: 'sinc', nuvem: 'sinc' })[motivo] || 'antes',
+
+  /* Da mais nova para a mais antiga */
+  async listar() { return (await this.op('readonly', i => i.getAll())).sort((a, b) => b.at - a.at); },
+  async ler(id) { const r = await this.op('readonly', (i, d) => d.get(id)); return r ? JSON.parse(r.txt) : null; },
+
+  /* Guarda uma cópia do estado. Devolve null quando não há o que guardar; dá erro se não conseguir gravar */
+  guardar(motivo, estado = S) {
+    if (!Store.temDados(estado)) return Promise.resolve(null);
+    const c = Transfer.semChave(estado), at = Date.now();   // retrato tirado agora, antes de qualquer espera
+    const txt = JSON.stringify(c);
+    if (c.meta) delete c.meta.updatedAt;
+    const h = Fire.hash(JSON.stringify(c));
+    return this.fila = this.fila.catch(() => {}).then(async () => {
+      const lista = await this.listar();
+      if (motivo !== 'manual' && lista[0] && lista[0].h === h) return lista[0];   // nada mudou desde a última
+      const x = { id: U.uid(), at, motivo, h, kb: Math.max(1, Math.round(txt.length / 1024)), resumo: this.resumo(estado) };
+      const g = this.grupo(motivo), velhas = lista.filter(y => this.grupo(y.motivo) === g).slice(this.LIMITE[g] - 1);
+      await this.op('readwrite', (i, d) => { i.put(x); d.put({ id: x.id, txt }); velhas.forEach(y => { i.delete(y.id); d.delete(y.id); }); });
+      return x;
+    });
+  },
+  resumo(s) {
+    const n = k => (s[k] || []).length;
+    return [[n('tasks'), 'tarefa'], [n('events'), 'compromisso'], [n('occurrences'), 'imprevisto'], [n('gravacoes'), 'gravação', 'gravações']]
+      .filter(([q], i) => q || !i).map(([q, um, varios]) => U.plural(q, um, varios)).join(', ');
+  },
+  /* Uma por dia. Chamado ao abrir, ao voltar para o app e na virada do dia */
+  async diaria() {
+    const k = U.today();
+    try { if (localStorage.getItem(this.DIA) === k) return; } catch (e) { return; }
+    try { if (await this.guardar('dia')) localStorage.setItem(this.DIA, k); } catch (e) { console.warn('Cópia do dia', e); }
+  },
+  /* Cópia e depois a ação. Se a cópia falhar, só segue se a pessoa mandar */
+  async antes(motivo, fn) {
+    try { await this.guardar(motivo); } catch (e) {
+      console.warn('Cópia de segurança', e);
+      return UI.confirm('Não consegui guardar uma cópia de segurança neste aparelho. Se continuar, <strong>não dá para voltar atrás</strong>.', fn, { okLabel: 'Continuar sem cópia', danger: true });
+    }
+    fn();
+  },
+
+  /* ---------- Tela ---------- */
+  async abrirLista() {
+    let lista;
+    try { lista = await this.listar(); } catch (e) { return UI.toast('Este navegador não deixa guardar cópias de segurança. Use o backup em arquivo.', 'error'); }
+    const m = UI.modal({
+      title: 'Cópias de segurança',
+      body: lista.length ? `<p class="muted small">Ficam só neste aparelho. Restaurar troca os dados do app pelos da cópia, e o que está no app agora vira outra cópia.</p>
+        <ul class="cp-lista">${lista.map(x => `<li><div><strong>${U.fmtDateTime(new Date(x.at).toISOString())}</strong><small>${this.MOTIVOS[x.motivo] || 'Cópia'} · ${U.esc(x.resumo)}</small></div>
+          <span><button class="btn sm" data-r="${x.id}">Restaurar</button><button class="icon-btn" data-b="${x.id}" aria-label="Baixar esta cópia" title="Baixar">${U.icon('download', 17)}</button></span></li>`).join('')}</ul>`
+        : '<p>Nenhuma cópia ainda. O app guarda a primeira assim que houver algo anotado.</p>',
+      footer: lista.length ? '<button class="btn ghost danger-text" data-limpar>Apagar as cópias</button>' : '',
+    });
+    m.el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { m.close(); this.restaurar(lista.find(x => x.id === b.dataset.r)); });
+    m.el.querySelectorAll('[data-b]').forEach(b => b.onclick = async () => { const x = lista.find(y => y.id === b.dataset.b); Transfer.baixar(await this.ler(x.id), U.key(new Date(x.at))); });
+    const l = m.el.querySelector('[data-limpar]');
+    if (l) l.onclick = () => { m.close(); UI.confirm(`Apagar <strong>${U.plural(lista.length, 'cópia', 'cópias')}</strong> deste aparelho? Os dados do app continuam.`, async () => { await this.op('readwrite', (i, d) => { i.clear(); d.clear(); }); App.render(); UI.toast('Cópias apagadas.'); }, { danger: true, okLabel: 'Apagar' }); };
+  },
+  restaurar(x) {
+    UI.confirm(`Voltar os dados para como estavam em <strong>${U.fmtDateTime(new Date(x.at).toISOString())}</strong>?<br><br>${U.esc(x.resumo)}.<br><br>O que mudou depois disso sai do app, mas fica guardado numa cópia nova.${Fire.wanted() ? ' Como você usa a conta FlowFire, vale para <strong>todos os seus aparelhos</strong>.' : ''}`, async () => {
+      let d; try { d = await this.ler(x.id); } catch (e) { /* ilegível */ }
+      if (!d) return UI.toast('Não consegui abrir esta cópia. Nada foi alterado.', 'error');
+      this.antes('restaurar', () => { Transfer.aplicar(d); UI.toast('Dados restaurados.'); });
+    }, { title: 'Restaurar cópia', okLabel: 'Restaurar' });
+  },
+};
+
+/* Dados deixados neste navegador pelas antigas cópias do app (Enxuto e Essencial), que dividem o mesmo endereço do site.
+   Só lê: os dados de lá nunca são alterados nem apagados. Depois de juntar, some da tela (volta se aquela cópia mudar). */
+const Outras = {
+  BASE: 'gestao-rotina-wibicam:v1', FEITAS: 'ff-outras' + CANAL_SUF,
+  CANAIS: [[':enxuto', 'FlowFire Enxuto'], [':essencial', 'FlowFire Essencial'], ...(CANAL_TESTE ? [['', 'App oficial']] : [])],
+  feitas() { try { return JSON.parse(localStorage.getItem(this.FEITAS)) || {}; } catch (e) { return {}; } },
+  ler(suf) {
+    try {
+      const txt = localStorage.getItem(this.BASE + suf); if (!txt) return null;
+      const s = JSON.parse(txt);
+      for (const k of Store.LISTAS) s[k] = (s[k] || []).filter(x => x && !x.demo);
+      return Store.temDados(s) ? { h: Fire.hash(txt), s } : null;
+    } catch (e) { return null; }
+  },
+  lista() {
+    if (Native.available() || Cloud.available()) return [];
+    const f = this.feitas();
+    return this.CANAIS.map(([suf, nome]) => ({ suf, nome, ...this.ler(suf) })).filter(x => x.s && f[x.suf || 'oficial'] !== x.h);
+  },
+  html() {
+    return this.lista().map(x => `<div class="dv-antigo outra"><p><strong>Há dados do ${x.nome} neste navegador</strong> <small class="muted">${U.esc(Copias.resumo(x.s))}</small></p>
+      <p class="small">${x.suf ? 'Aquela cópia acabou: agora o app é um só.' : 'Traz para o teste uma cópia dos seus dados reais. O app oficial não muda.'}</p>
+      <div class="row-actions wrap"><button class="btn sm" data-act="outraJuntar" data-suf="${x.suf}">Juntar com os meus dados</button></div></div>`).join('');
+  },
+  /* Áudios e transcrições ficam em outro banco: copia os das gravações que vão entrar */
+  async audios(suf, ids) {
+    const nome = 'flowfire-audio' + suf;
+    const de = await new Promise((res, rej) => {
+      const r = indexedDB.open(nome); let novo = false;
+      r.onupgradeneeded = () => { novo = true; r.transaction.abort(); };   // não existia: não cria
+      r.onsuccess = () => res(r.result); r.onerror = () => novo ? res(null) : rej(r.error);
+    });
+    if (!de) return;
+    try {
+      for (const st of ['pedacos', 'partes', 'textos']) for (const g of ids) {
+        const itens = await new Promise((res, rej) => { const r = de.transaction(st).objectStore(st).getAll(AudioDB.range([g])); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+        for (const o of itens) await AudioDB.put(st, o);
+      }
+    } finally { de.close(); }
+  },
+  juntar(suf) {
+    const x = this.lista().find(y => y.suf === suf); if (!x) return;
+    UI.confirm(`Juntar os dados do <strong>${x.nome}</strong> com os seus?<br><br>${U.esc(Copias.resumo(x.s))}.<br><br>Nada do que você tem agora sai. Suas configurações continuam as mesmas.${Fire.wanted() ? ' O resultado vai para todos os seus aparelhos.' : ''}`, () => Copias.antes('outra', async () => {
+      const la = Store.migrate(x.s), tem = new Set((S.gravacoes || []).map(g => g.id));
+      try { await this.audios(suf, (la.gravacoes || []).map(g => g.id).filter(id => !tem.has(id))); }
+      catch (e) { console.warn('Áudios', e); return UI.toast('Não consegui copiar os áudios daquela cópia, então não juntei nada. Tente de novo.', 'error'); }
+      Store.replace(Store.juntar(S, la));
+      try { localStorage.setItem(this.FEITAS, JSON.stringify({ ...this.feitas(), [suf || 'oficial']: x.h })); } catch (e) { /* sem armazenamento */ }
+      App.render(); Gravador.processar(); UI.toast('Dados juntados.');
+    }), { title: 'Juntar dados', okLabel: 'Juntar' });
+  },
+};
+
+Object.assign(Actions, {
+  outraJuntar({ suf }) { Outras.juntar(suf || ''); },
+  cpVer() { Copias.abrirLista(); },
+  async cpGuardar() {
+    try { UI.toast(await Copias.guardar('manual') ? 'Cópia guardada neste aparelho.' : 'Ainda não há nada anotado para guardar.'); }
+    catch (e) { UI.toast('Não consegui guardar a cópia. Use o backup em arquivo.', 'error'); }
+  },
 });
 
 </script>
@@ -3655,10 +3905,15 @@ const Fire = {
   SCOPES: ['openid', 'email', 'profile'],
   KEY: 'flowfire-conta' + (typeof CANAL_TESTE !== 'undefined' && CANAL_TESTE ? ':teste' : ''),   // lembra que a pessoa usa a conta neste aparelho
   state: 'off',      // off | loading | on | syncing | error
-  user: null, api: null, last: {}, timer: null, unsub: null, msg: '',
+  user: null, api: null, timer: null, unsub: null, msg: '',
+  last: {},          // o que a nuvem tem, confirmado por ela (id → texto). Só muda depois da resposta do servidor
+  voo: {},           // o que está sendo enviado agora (id → texto; null = apagando)
+  ger: 0,            // muda ao sair da conta: respostas de uma conexão antiga são ignoradas
+  mudancas: 0,       // conta as alterações feitas aqui (para saber se algo mudou durante um envio)
+  pendente: false,   // há alteração daqui que a nuvem ainda não confirmou
   dev: (() => { try { let d = localStorage.getItem('ff-dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('ff-dev', d); } return d; } catch (e) { return 'x'; } })(),
 
-  supported() { return (typeof CANAL_ENXUTO === 'undefined' || !CANAL_ENXUTO) && (typeof Cloud === 'undefined' || !Cloud.available()); },
+  supported() { return !Cloud.available(); },
   canal() { return typeof CANAL_TESTE !== 'undefined' && CANAL_TESTE ? 'teste' : 'oficial'; },
   wanted() { try { return localStorage.getItem(this.KEY) === '1'; } catch (e) { return false; } },
   setWanted(v) { try { v ? localStorage.setItem(this.KEY, '1') : localStorage.removeItem(this.KEY); } catch (e) { /* sem armazenamento */ } },
@@ -3697,6 +3952,8 @@ const Fire = {
     for (const k of Object.keys(s)) if (s[k] === undefined) delete s[k];
     return s;
   },
+  /* Documento da nuvem que não dá para ler: para tudo e avisa, em vez de seguir como se ele tivesse sido apagado */
+  conferir(raw) { for (const [id, txt] of Object.entries(raw)) { let ok = false; try { ok = !!JSON.parse(txt); } catch (e) { /* ilegível */ } if (!ok) throw new Error('nuvem-ilegivel ' + id); } },
   parse(raw) { const o = {}; for (const [id, txt] of Object.entries(raw)) { try { o[id] = JSON.parse(txt); } catch (e) { /* documento inválido */ } } return o; },
 
   /* ---------- Biblioteca do Firebase (carregada só quando usada) ---------- */
@@ -3711,13 +3968,16 @@ const Fire = {
       signInPopup: async () => { await U.signInWithPopup(auth, new U.GoogleAuthProvider()); },
       signInToken: async token => { await U.signInWithCredential(auth, U.GoogleAuthProvider.credential(null, token)); },
       signOut: () => U.signOut(auth),
-      getAll: async uid => { const snap = await F.getDocs(col(uid)); const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); return o; },
+      // Sempre do servidor: sem internet, getDocs responderia "vazio" e o app acharia que a nuvem não tem nada
+      getAll: async uid => { const snap = await F.getDocsFromServer(col(uid)); const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); return o; },
       set: (uid, id, data) => F.setDoc(F.doc(col(uid), id), data),
       del: (uid, id) => F.deleteDoc(F.doc(col(uid), id)),
-      listen: (uid, cb) => F.onSnapshot(col(uid), snap => {
-        if (snap.metadata.hasPendingWrites) return;
+      // Só o que veio do servidor: sem internet o Firestore avisa com a lista da memória, que pode vir vazia ou incompleta.
+      // includeMetadataChanges: avisa também quando a lista passa a ser a do servidor (ao voltar a internet)
+      listen: (uid, cb) => F.onSnapshot(col(uid), { includeMetadataChanges: true }, snap => {
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
         const all = {}; snap.forEach(d => { all[d.id] = d.data(); }); cb(all);
-      }, e => this.fail(e)),
+      }, e => { this.unsub = null; this.fail(e); }),
       // Operações gerais (equipes): caminho como lista, ex.: ['canais', 'oficial', 'equipes', id]
       d: {
         get: async p => { const x = await F.getDoc(F.doc(db, ...p)); return x.exists() ? x.data() : null; },
@@ -3783,7 +4043,8 @@ const Fire = {
   hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + str.length; },
   baseKey() { return `${this.BASE}:${this.canal()}`; },
   loadBase() { try { const b = JSON.parse(localStorage.getItem(this.baseKey()) || 'null'); return b && this.user && b.uid === this.user.uid ? b.h || {} : null; } catch (e) { return null; } },
-  saveBase() { try { if (this.user) localStorage.setItem(this.baseKey(), JSON.stringify({ uid: this.user.uid, h: Object.fromEntries(Object.entries(this.last).map(([id, v]) => [id, this.hash(v)])) })); } catch (e) { /* sem armazenamento */ } },
+  /* Se o aparelho não conseguiu gravar os próprios dados, o retrato também não muda: senão, ao reabrir, a versão velha daqui passaria por "alterada" */
+  saveBase() { try { if (this.user && Store.persistent && !Store.cheio) localStorage.setItem(this.baseKey(), JSON.stringify({ uid: this.user.uid, h: Object.fromEntries(Object.entries(this.last).map(([id, v]) => [id, this.hash(v)])) })); } catch (e) { /* sem armazenamento */ } },
   /* Junta duas versões (texto JSON) do mesmo documento. novo = 'l' (este aparelho) ou 'r' (nuvem): quem foi alterado por último */
   /* apagados = ids apagados em qualquer um dos aparelhos (meta.apagados dos dois lados): não voltam na junção */
   mergeDoc(id, l, r, novo, apagados = {}) {
@@ -3822,83 +4083,150 @@ const Fire = {
   },
 
   /* Conexão: junta o que há aqui com o que há na nuvem */
-  async attach() {
+  attach() {
+    if (this.unsub) return Promise.resolve();
+    return this._attach = this._attach || this.juntarAoAbrir().finally(() => { this._attach = null; });
+  },
+  async juntarAoAbrir() {
     this.setState('syncing');
-    const raw = await this.api.getAll(this.user.uid);
+    // Vindo da sincronização antiga: primeiro entra o que está no Drive
+    const doDrive = Drive.connected(), leuDrive = await Drive.trazerParaConta();
+    const ger = this.ger, raw = await this.api.getAll(this.user.uid);
+    if (ger !== this.ger) return;   // saiu da conta enquanto esperava
     const rawV = Object.fromEntries(Object.entries(raw).map(([id, d]) => [id, d.v]));
+    this.conferir(rawV);
     const remote = this.parse(rawV);
     const local = this.split(S);
-    const temNuvem = !!remote.core, temLocal = Drive.hasData(S) || (S.missoes || []).length > 0;
+    const temNuvem = !!remote.core, temLocal = Store.temDados(S);
     const base = this.loadBase();
     if (temNuvem && base) {
       // Este aparelho já sincronizou antes com esta conta: junta sozinho, sem perguntar
       const remotoAt = Math.max(0, ...Object.values(raw).map(d => Number(d.at) || 0)), localAt = (S.meta && S.meta.updatedAt) || 0;
       const { next, conflitos } = this.tresVias(local, rawV, base, localAt > remotoAt ? 'l' : 'r');
+      if (!next.core) next.core = local.core;
+      if (conflitos) Copias.guardar('juntar').catch(() => {});
       this.last = { ...rawV };
       if (Object.keys(next).some(id => next[id] !== local[id]) || Object.keys(local).some(id => !(id in next))) { Store.replace(this.join(this.parse(next)), { fromCloud: true }); App.render(); }
       await this.push();
       this.saveBase();
-      this.listen(); this.setState('on');
-      if (conflitos) UI.toast('Os dados deste aparelho e da nuvem foram juntados.');
+      this.ligar();
+      if (doDrive) this.saiuDoDrive(leuDrive);
+      else if (conflitos) UI.toast('Os dados deste aparelho e da nuvem foram juntados.');
       if (['config', 'equipe'].includes(App.route)) App.render();
       return;
     }
     let escolha = 'nuvem';
+    if (temNuvem) { try { await Copias.guardar('juntar'); await Copias.guardar('nuvem', this.join(this.parse(rawV))); } catch (e) { console.warn('Cópia de segurança', e); } if (ger !== this.ger) return; }
     if (!temNuvem) escolha = 'local';
     else if (temLocal && JSON.stringify(this.join(remote)) !== JSON.stringify(this.join(this.parse(local)))) escolha = await this.ask(remote.core && remote.core.meta && remote.core.meta.updatedAt);
-    if (escolha === 'nuvem') {
-      this.last = Object.fromEntries(Object.entries(raw).map(([id, d]) => [id, d.v]));
+    if (ger !== this.ger) return;
+    this.last = { ...rawV };
+    if (escolha === 'juntar') {   // nada se perde: itens dos dois lados, configurações da nuvem
+      const la = Store.migrate(this.join(remote)), daquiMaisNovo = ((S.meta && S.meta.updatedAt) || 0) > ((la.meta && la.meta.updatedAt) || 0);
+      Store.replace(daquiMaisNovo ? Store.juntar(S, la, la) : Store.juntar(la, S), { fromCloud: true });
+      App.render();
+      await this.push();
+    } else if (escolha === 'nuvem') {
       Store.replace(this.join(remote), { fromCloud: true });
       App.render();
-    } else {
-      this.last = Object.fromEntries(Object.entries(raw).map(([id, d]) => [id, d.v]));
-      await this.push(true);
-    }
+    } else await this.push(true);
     this.saveBase();
-    this.listen();
-    this.setState('on');
+    if (doDrive) this.saiuDoDrive(leuDrive);
+    this.ligar();
     if (['config', 'equipe'].includes(App.route)) App.render();
   },
+  saiuDoDrive(leu) {
+    if (!Drive.aposentar()) return;
+    UI.toast(leu ? 'Pronto: agora a conta FlowFire sincroniza seus dados. O Google Drive fica só para backup.'
+      : 'Conta ligada, mas não consegui ler o Google Drive agora. Se você usou o app em outro aparelho, entre na conta nele também.', leu ? 'ok' : 'warn');
+  },
+  /* Fica ouvindo a nuvem; o que mudou aqui enquanto conectava sobe agora */
+  ligar() { this.listen(); this.setState('on'); if (this.pendente) this.schedule(); },
   ask(remoteAt) {
     const localAt = (S.meta && S.meta.updatedAt) || 0, fmt = t => t ? new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'sem data';
     return new Promise(res => {
       const m = UI.modal({
         title: 'Juntar os dados',
-        body: `<p>Sua conta já tem dados salvos na nuvem, e este aparelho também tem dados diferentes. Qual versão você quer manter?</p>
+        body: `<p>Sua conta já tem dados salvos na nuvem, e este aparelho também tem dados diferentes. O que você quer fazer?</p>
           <ul class="ms-prev"><li><strong>Nuvem</strong>: alterada em ${fmt(remoteAt)}${remoteAt >= localAt ? ' (mais recente)' : ''}</li><li><strong>Este aparelho</strong>: alterado em ${fmt(localAt)}${localAt > remoteAt ? ' (mais recente)' : ''}</li></ul>
-          <p class="muted small">A versão escolhida passa a valer em todos os aparelhos. Se estiver em dúvida, faça antes um backup em Configurações → Dados.</p>`,
-        footer: `<button class="btn ghost" data-local>Usar a deste aparelho</button><span class="grow"></span><button class="btn primary" data-nuvem>Usar a da nuvem</button>`,
+          <button class="btn primary bloco" data-juntar>Juntar os dois (recomendado)</button>
+          <p class="muted small">Ficam as tarefas e os compromissos dos dois lados. As configurações e a rotina são as da nuvem.</p>
+          <p class="small">Ou ficar com um lado só:</p>
+          <div class="row-actions wrap"><button class="btn sm" data-nuvem>Só a da nuvem</button><button class="btn sm" data-local>Só a deste aparelho</button></div>
+          <p class="muted small">O resultado vale em todos os aparelhos. O que estava antes fica guardado em Configurações → Dados → Ver cópias.</p>`,
         canClose: () => false,
       });
+      m.el.querySelector('[data-close]').remove();   // precisa escolher
+      m.el.querySelector('[data-juntar]').onclick = () => { m.close(); res('juntar'); };
       m.el.querySelector('[data-local]').onclick = () => { m.close(); res('local'); };
       m.el.querySelector('[data-nuvem]').onclick = () => { m.close(); res('nuvem'); };
     });
   },
-  detach() { if (this.unsub) { try { this.unsub(); } catch (e) { /* ok */ } } this.unsub = null; clearTimeout(this.timer); this.last = {}; },
+  detach() {
+    if (this.unsub) { try { this.unsub(); } catch (e) { /* ok */ } }
+    this.unsub = null; this.ger++; this.enviando = null; this.denovo = false; this.last = {}; this.voo = {};
+    clearTimeout(this.timer); clearTimeout(this.tentarEm); clearTimeout(this.lentoEm); this.lento = false;
+  },
 
   /* ---------- Sincronização ---------- */
   schedule() {
-    if (!this.user || !this.unsub) return;
+    if (!this.wanted() || !this.supported()) return;
+    this.pendente = true; this.mudancas++;
+    if (!this.user || !this.unsub) return;   // sobe quando conectar (juntarAoAbrir)
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.push().catch(e => this.fail(e)), 1200);
-  },
-  async push(all) {
-    if (!this.user) return;
-    const parts = this.split(S), uid = this.user.uid, at = Date.now(), jobs = [];
-    for (const [id, v] of Object.entries(parts)) if (all || this.last[id] !== v) { this.last[id] = v; jobs.push(this.api.set(uid, id, { v, at, dev: this.dev })); }
-    for (const id of Object.keys(this.last)) if (!(id in parts)) { delete this.last[id]; jobs.push(this.api.del(uid, id)); }
-    if (!jobs.length) return;
     this.setState('syncing');
-    await Promise.all(jobs);
-    this.saveBase();
-    this.setState('on');
+  },
+  /* Um envio de cada vez: o que mudar durante o envio sobe logo depois */
+  push(all) {
+    if (!this.user) return Promise.resolve();
+    clearTimeout(this.timer);
+    if (this.enviando) { this.denovo = true; return this.enviando; }
+    const ger = this.ger;
+    return this.enviando = this.enviar(all, ger).finally(() => {
+      if (ger !== this.ger) return;
+      this.enviando = null;
+      if (this.denovo) { this.denovo = false; this.schedule(); }
+    });
+  },
+  async enviar(all, ger) {
+    const parts = this.split(S), uid = this.user.uid, at = Date.now(), jobs = [], ate = this.mudancas;
+    for (const [id, v] of Object.entries(parts)) if (all || this.last[id] !== v) { this.voo[id] = v; jobs.push(this.api.set(uid, id, { v, at, dev: this.dev }).then(() => { if (ger === this.ger) this.last[id] = v; })); }
+    for (const id of Object.keys(this.last)) if (!(id in parts)) { this.voo[id] = null; jobs.push(this.api.del(uid, id).then(() => { if (ger === this.ger) delete this.last[id]; })); }
+    if (!jobs.length) { this.pendente = false; if (this.unsub) this.setState('on'); return; }
+    this.pendente = true; this.setState('syncing');
+    // Sem internet a resposta só vem quando ela voltar: depois de alguns segundos o aviso passa a "Sem conexão"
+    this.lentoEm = setTimeout(() => { this.lento = true; this.setState(this.state); }, 8000);
+    const falhou = (await Promise.allSettled(jobs)).find(r => r.status === 'rejected');
+    if (ger !== this.ger) return;
+    clearTimeout(this.lentoEm); this.lento = false; this.voo = {};
+    this.saveBase();   // guarda só o que a nuvem confirmou; o que falhou continua "alterado aqui" e sobe na próxima
+    if (falhou) throw falhou.reason;
+    this.tentativas = 0; this.pendente = ate !== this.mudancas;
+    if (this.unsub) this.setState(this.pendente ? 'syncing' : 'on');
+  },
+  /* Volta a tentar: a internet voltou, o app foi reaberto ou passou um tempo depois de um erro */
+  async retomar() {
+    if (!this.supported() || !this.wanted() || this.enviando || this._attach || this.state === 'loading') return;
+    clearTimeout(this.tentarEm);
+    try {
+      if (!this._authUnsub) { this.setState('loading'); await this.start(); }
+      else if (!this.user) return;
+      else if (!this.unsub) await this.attach();
+      else await this.push();
+    } catch (e) { this.fail(e); }
   },
   listen() {
     this.unsub = this.api.listen(this.user.uid, all => {
       const remote = Object.fromEntries(Object.entries(all).map(([id, d]) => [id, d.v]));
+      if (!remote.core) return;   // lista incompleta nunca troca os dados daqui
+      try { this.conferir(remote); } catch (e) { return this.fail(e); }
       const local = this.split(S);
       let changed = false;
       const next = {};
+      for (const [id, v] of Object.entries(this.voo)) {   // é o eco do próprio envio
+        if (v === null ? !(id in remote) : remote[id] === v) { if (v === null) delete this.last[id]; else this.last[id] = v; }
+      }
       const ids = new Set([...Object.keys(remote), ...Object.keys(local)]);
       for (const id of ids) {
         const mudouAqui = local[id] !== this.last[id];          // alterado neste aparelho e ainda não enviado
@@ -3918,10 +4246,15 @@ const Fire = {
   },
 
   /* ---------- Estado e interface ---------- */
-  setState(s) { this.state = s; if (typeof App !== 'undefined' && App.renderNav && S) App.renderNav(); const el = document.getElementById('fire-status'); if (el) el.innerHTML = this.statusText(); },
-  fail(e) { console.warn('Conta FlowFire', e); this.msg = this.erro(e); this.setState('error'); },
+  setState(s) { this.state = s; App.pintarStatus(); const el = document.getElementById('fire-status'); if (el) el.innerHTML = this.statusText(); },
+  fail(e) {
+    console.warn('Conta FlowFire', e); this.msg = this.erro(e); this.semRede = /sem conexão/.test(this.msg); this.pendente = true; this.setState('error');
+    clearTimeout(this.tentarEm);   // tenta de novo sozinho: 15 s, 30 s, 1 min… até 10 min
+    this.tentarEm = setTimeout(() => this.retomar(), Math.min(600000, 15000 * 2 ** Math.min(6, this.tentativas = (this.tentativas || 0) + 1) / 2));
+  },
   erro(e) {
     const c = String((e && (e.code || e.message)) || e);
+    if (/nuvem-ilegivel/.test(c)) return 'a nuvem respondeu algo que o app não conseguiu ler. Nada foi alterado neste aparelho.';
     if (/permission|insufficient/i.test(c)) return 'sem permissão no banco de dados (confira as regras do Firestore).';
     if (/network|offline|unavailable|Failed to fetch|import/i.test(c)) return 'sem conexão com a internet.';
     if (/unauthorized-domain/i.test(c)) return 'este endereço não está autorizado no Firebase.';
@@ -3929,6 +4262,7 @@ const Fire = {
     return c.replace(/^Firebase: /, '');
   },
   statusText() {
+    if (this.wanted() && App.situacao().curto === 'Sem conexão') return `<span class="dot-wait"></span> ${App.situacao().texto}.`;
     if (this.state === 'syncing') return `<span class="dot-wait"></span> Sincronizando…`;
     if (this.state === 'loading') return `<span class="dot-wait"></span> Conectando…`;
     if (this.state === 'error') return `<span class="dot-err"></span> Erro: ${U.esc(this.msg)}`;
@@ -3939,12 +4273,13 @@ const Fire = {
   section(sec) {
     if (!this.supported()) return '';
     const on = !!this.user;
-    return sec('conta', 'Conta FlowFire (nuvem)', 'Entre com a sua conta Google: seus dados ficam salvos na nuvem, iguais no celular, no computador e no site, atualizando sozinhos. O app continua funcionando sem internet.', `
+    return sec('conta', 'Conta FlowFire (nuvem)', 'Entre com a mesma conta Google no celular e no computador: os dados ficam iguais nos dois, sozinhos. Sem internet o app continua funcionando e sincroniza depois.', `
       <p class="fire-status" id="fire-status">${this.statusText()}</p>
       <div class="row-actions wrap">
         ${on ? `<button class="btn ghost" data-act="fireSync">${U.icon('undo', 15)} Sincronizar agora</button><button class="btn ghost danger-text" data-act="fireSair">Sair da conta</button>`
           : `<button class="btn primary" data-act="fireEntrar"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z"/></svg> Entrar com Google</button>`}
       </div>
+      ${Drive.avisoAntigo()}
       <p class="muted small">Cada pessoa só enxerga os próprios dados. ${typeof CANAL_TESTE !== 'undefined' && CANAL_TESTE ? 'Esta versão de teste usa um espaço separado do app oficial.' : ''}</p>`);
   },
 };
@@ -3952,7 +4287,7 @@ const Fire = {
 Object.assign(Actions, {
   fireEntrar() { Fire.connect(); },
   fireSair() { UI.confirm('Sair da conta FlowFire neste aparelho? Os dados continuam aqui, mas deixam de sincronizar.', () => Fire.disconnect(), { okLabel: 'Sair' }); },
-  async fireSync() { try { await Fire.push(true); UI.toast('Sincronizado.'); } catch (e) { Fire.fail(e); } },
+  async fireSync() { try { if (!Fire.unsub) await Fire.attach(); await Fire.push(true); UI.toast('Sincronizado.'); } catch (e) { Fire.fail(e); } },
 });
 
 </script>
@@ -5342,7 +5677,7 @@ Object.assign(Actions, {
      resumo, combinados: [], ref: { kind: ev|fb, id }, audio: bool, recuperada }] */
 
 const AudioDB = {
-  NAME: 'flowfire-audio' + (typeof CANAL_ENXUTO !== 'undefined' && CANAL_ENXUTO ? ':enxuto' : typeof CANAL_TESTE !== 'undefined' && CANAL_TESTE ? ':teste' : ''),
+  NAME: 'flowfire-audio' + CANAL_SUF,
   db: null, mem: null,
   open() {
     if (this.db) return Promise.resolve(this.db);
@@ -6422,18 +6757,31 @@ Views.config = {
 
     ${Reminders.section(sec)}
 
-    ${sec('dados', 'Dados e armazenamento', `Os dados ficam salvos ${Guide.whereData()} (~${lsSize} KB)${Drive.connected() ? ' e sincronizados com o seu Google Drive.' : `. Cada versão (app Android, site) guarda os seus próprios dados${Fire.supported() ? '; entre na Conta FlowFire (acima) para deixá-los iguais' : ''}.`}`, `
-      <h4>Levar dados para outra versão ou aparelho</h4>
-      <p class="muted small">Gera um <strong>código de texto</strong> com todos os seus dados. Mande para você mesmo (WhatsApp, e-mail, Keep) e cole na outra versão.</p>
+    ${sec('dados', 'Dados e backup', `Seus dados ficam salvos ${Guide.whereData()} (~${lsSize} KB).${Fire.wanted() ? '' : Fire.supported() ? ' Para ter os mesmos dados em outro aparelho, entre na Conta FlowFire, logo acima.' : Cloud.available() ? ' <strong>Este link é uma cópia à parte</strong>: não conversa com o app nem com o site. Para levar os dados daqui, use o backup abaixo.' : ''}`, `
+      ${Outras.html()}
+      <h4>Cópias de segurança automáticas</h4>
+      <p class="muted small">O app guarda uma cópia por dia e outra antes de receber, juntar, restaurar ou apagar dados.</p>
       <div class="row-actions wrap">
-        <button class="btn primary" data-act="xferOut">${U.icon('arrow', 15)} Enviar meus dados</button>
-        <button class="btn" data-act="xferIn">${U.icon('download', 15)} Receber dados</button>
+        <button class="btn" data-act="cpVer">${U.icon('undo', 15)} Ver cópias</button>
+        <button class="btn" data-act="cpGuardar">${U.icon('check', 15)} Guardar cópia agora</button>
       </div>
-      <h4>Backup em arquivo</h4>
+      <h4>Backup fora do aparelho</h4>
+      <p class="muted small">Guarde um de vez em quando: serve se você perder o celular ou limpar o app.</p>
       <div class="row-actions wrap">
-        <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar backup (arquivo)</button>
-        <label class="btn">${U.icon('upload', 15)} Importar backup<input type="file" data-change="dataImport" hidden></label>
+        <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar arquivo</button>
+        <label class="btn">${U.icon('upload', 15)} Importar arquivo<input type="file" data-change="dataImport" hidden></label>
       </div>
+      ${Drive.supported() ? `<div class="row-actions wrap">
+        <button class="btn" data-act="driveGuardar">${U.icon('download', 15)} Guardar no Google Drive</button>
+        <button class="btn" data-act="driveBuscar">${U.icon('upload', 15)} Buscar no Drive</button>
+      </div>` : ''}
+      <details class="ia-help" ${Fire.supported() ? '' : 'open'}><summary>Enviar os dados como texto</summary>
+        <p class="muted small">Gera um <strong>código</strong> com todos os seus dados, para mandar pelo WhatsApp ou e-mail e colar em outro aparelho.</p>
+        <div class="row-actions wrap">
+          <button class="btn" data-act="xferOut">${U.icon('arrow', 15)} Enviar meus dados</button>
+          <button class="btn" data-act="xferIn">${U.icon('download', 15)} Receber dados</button>
+        </div>
+      </details>
       <h4>Dados de demonstração</h4>
       <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
       <div class="row-actions wrap">
@@ -6460,7 +6808,7 @@ Views.config = {
         <li>Abra <strong>aistudio.google.com</strong> e entre com sua conta Google.</li>
         <li>Toque em <strong>Get API key</strong> e depois em <strong>Create API key</strong>.</li>
         <li>Copie a chave e cole no campo acima.</li></ol></details>
-      <p class="muted small mt">A chave fica guardada neste aparelho e na sua conta (FlowFire/Drive), mas <strong>não vai</strong> no arquivo de backup nem no código de transferência. O app só manda algo para a IA quando você grava, envia um áudio ou toca em “Preencher com IA”. No plano gratuito, o Google pode usar o conteúdo para treinar os modelos; para evitar, ative o faturamento no AI Studio.</p>`)}
+      <p class="muted small mt">A chave fica guardada neste aparelho e na sua conta FlowFire, mas <strong>não vai</strong> no arquivo de backup nem no código de transferência. O app só manda algo para a IA quando você grava, envia um áudio ou toca em “Preencher com IA”. No plano gratuito, o Google pode usar o conteúdo para treinar os modelos; para evitar, ative o faturamento no AI Studio.</p>`)}
 
     ${dob(`${U.esc(st.workStart)} às ${U.esc(st.workEnd)}`)('jornada', 'Jornada de trabalho', 'Horários usados para alertas de “fora do expediente” e para encaixar imprevistos.', `
       <form class="form-grid cfg-form" data-submit="cfgJornada">
@@ -6498,7 +6846,6 @@ Views.config = {
       <div class="cfg-list">${st.technicians.length ? st.technicians.map(t => `<div class="cfg-item"><input type="text" value="${U.esc(t.name)}" data-change="tecName" data-id="${t.id}">${H.demo(t)}<button class="icon-btn xs" data-act="tecDel" data-id="${t.id}">${U.icon('trash', 14)}</button></div>`).join('') : '<p class="muted small">Ninguém cadastrado ainda.</p>'}</div>
       <form class="inline-add" data-submit="tecAdd"><input name="name" placeholder="Nome da pessoa…" required><button class="btn sm">${U.icon('plus', 15)} Adicionar</button></form>`)}
 
-    ${Drive.section(dob(CANAL_TESTE ? 'Desligado no teste' : !Drive.supported() ? 'Não disponível aqui' : Drive.connected() ? 'Conectado' : 'Não conectado'))}
     </section>`;
   },
 };
@@ -6604,7 +6951,7 @@ Object.assign(Actions, {
   tecAdd(_, form) { const name = form.elements.name.value.trim(); if (D.techNames().includes(name)) return UI.toast('Essa pessoa já está cadastrada.', 'warn'); S.settings.technicians.push({ id: U.uid(), name }); commit(); },
   tecName({ id }, el) { const t = S.settings.technicians.find(x => x.id === id); if (el.value.trim()) { t.name = el.value.trim(); commit(); } },
   tecDel({ id }) { const t = S.settings.technicians.find(x => x.id === id); UI.confirm(`Remover <strong>${U.esc(t.name)}</strong>? Os lançamentos já feitos são mantidos.`, () => { S.settings.technicians = S.settings.technicians.filter(x => x.id !== id); commit(); }, { danger: true, okLabel: 'Remover' }); },
-  dataExport() { U.download(`backup-gestao-rotina_${U.today()}.json`, new Blob([JSON.stringify(Transfer.semChave(S), null, 2)], { type: 'application/json' })); UI.toast('Backup exportado.'); },
+  dataExport() { Transfer.baixar(S); UI.toast('Backup exportado.'); },
   dataImport(_, el) {
     const file = el.files[0]; if (!file) return;
     file.text().then(txt => Transfer.decode(txt)).then(data => Transfer.confirmImport(data)).catch(e => UI.toast(U.esc(e.message), 'error'));
@@ -6618,7 +6965,7 @@ Object.assign(Actions, {
   xferIn() { Transfer.openImport(); },
   demoLoad() { Store.loadDemo(); commit(); UI.toast('Dados de demonstração carregados (marcados como EXEMPLO).'); },
   demoRemove() { UI.confirm('Remover todos os dados de demonstração? Seus dados reais não serão afetados.', () => { Store.removeDemo(); commit(); UI.toast('Dados de demonstração removidos.'); }, { okLabel: 'Remover' }); },
-  dataReset() { UI.confirm('Apagar <strong>todos</strong> os dados e voltar às configurações iniciais? Essa ação não pode ser desfeita. Considere exportar um backup antes.', () => { Store.replace(Store.defaults()); App.render(); UI.toast('Dados apagados.'); }, { danger: true, okLabel: 'Apagar tudo' }); },
+  dataReset() { UI.confirm('Apagar <strong>todos</strong> os dados e voltar às configurações iniciais?' + (Fire.wanted() ? ' Como você usa a conta FlowFire, eles somem de <strong>todos os seus aparelhos</strong>.' : '') + '<br><br>Antes, o app guarda uma cópia neste aparelho. Para apagar também as cópias, abra <strong>Ver cópias</strong> depois.', () => Copias.antes('apagar', () => { Store.replace(Store.defaults()); App.render(); UI.toast('Dados apagados.'); }), { danger: true, okLabel: 'Apagar tudo' }); },
 });
 
 </script>
@@ -6629,7 +6976,8 @@ Object.assign(Actions, {
 const Guide = {
   /* Onde os dados ficam, conforme o modo em que o app está rodando */
   whereData() {
-    if (typeof Drive !== 'undefined' && Drive.connected()) return `${Native.available() ? 'neste celular' : 'neste navegador'} e no seu Google Drive (iguais no app e no site)`;
+    if (Fire.wanted()) return `${Native.available() ? 'neste celular' : 'neste navegador'} e na sua conta FlowFire`;
+    if (Drive.connected()) return `${Native.available() ? 'neste celular' : 'neste navegador'} e no seu Google Drive (iguais no app e no site)`;
     if (Native.available()) return 'neste celular';
     if (Cloud.state === 'on') return 'na sua conta Claude (área privada), iguais no celular e no computador';
     return 'neste navegador';
@@ -6648,7 +6996,7 @@ Views.guia = {
   renderEnxuto() {
     const sec = (id, icon, title, html, open) => `<details class="guide-sec card" ${open ? 'open' : ''} id="g-${id}"><summary>${U.icon(icon)}<span>${title}</span>${U.icon('right', 16)}</summary><div class="guide-body">${html}</div></details>`;
     const li = arr => `<ul>${arr.map(x => `<li>${x}</li>`).join('')}</ul>`;
-    return `<div class="card guide-hero"><div><h2>${CANAL_ENXUTO ? 'FlowFire Enxuto' : 'FlowFire'}</h2><p class="muted">Você grava ou cola o que aconteceu, e o app põe na agenda: tarefas, compromissos e imprevistos do seu dia.</p></div></div>
+    return `<div class="card guide-hero"><div><h2>FlowFire</h2><p class="muted">Você grava ou cola o que aconteceu, e o app põe na agenda: tarefas, compromissos e imprevistos do seu dia.</p></div></div>
     ${sec('gravar', 'mic', 'Gravar uma reunião ou feedback', li([
       'Abra <strong>Mais → Gravações</strong>, toque em <strong>Gravar reunião ou feedback</strong> e escolha <strong>Reunião</strong>, <strong>Feedback</strong> ou <strong>Relatório do dia</strong>. A gravação começa na hora, sem você criar a reunião antes.',
       'Pode deixar o celular na mesa. A tela fica acesa e você grava por horas.',
@@ -6681,11 +7029,16 @@ Views.guia = {
       'Sem data no texto, ela vai para <strong>Sem data</strong>, na tela Tarefas. Com outro dia escolhido na aba Mês, ela vai para aquele dia.',
       'Depois de salvar, o aviso tem <strong>Desfazer</strong> e os botões <strong>Hoje</strong>, <strong>Amanhã</strong> e <strong>Sem data</strong>. Prioridade, duração, responsável e observação: toque na tarefa para editar.',
       'Para marcar reunião, compromisso ou feedback sem gravar, toque no <strong>+</strong> e em <strong>Outro tipo</strong>. Gravados, ficam em <strong>Gravações</strong>.',
-      CANAL_ENXUTO ? 'Esta cópia guarda os dados só neste aparelho, separados do FlowFire.' : 'Entre com a <strong>conta FlowFire</strong> (Configurações → Conta) para guardar os dados na nuvem. O áudio e a transcrição completa ficam no aparelho.',
     ]))}
     ${sec('mais', 'more', 'Mais e Configurações', li([
       'Em <strong>Mais</strong> ficam Imprevistos, Gravações, Configurações e este guia. No computador, essas telas estão no menu da esquerda.',
-      'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, conta, lembretes e dados. IA, jornada, rotina, categorias, equipe e Google Drive ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
+      'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, conta, lembretes e dados. IA, jornada, rotina, categorias e equipe ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
+    ]))}
+    ${sec('dados', 'check', 'Seus dados', li([
+      'O topo de todas as telas diz como estão os dados: <strong>Salvo</strong>, <strong>Sincronizando…</strong> ou <strong>Sem conexão, salvo no aparelho</strong>. Sem internet você continua anotando, e tudo sobe quando ela voltar.',
+      'Para ter os mesmos dados no celular e no computador, entre com a mesma conta Google em <strong>Configurações → Conta</strong>, nos dois. O áudio e a transcrição completa das gravações ficam só no aparelho.',
+      'O app guarda uma <strong>cópia de segurança</strong> por dia e outra antes de receber, juntar, restaurar ou apagar dados. Para voltar atrás: <strong>Configurações → Dados → Ver cópias</strong>.',
+      'Essas cópias ficam no aparelho. Para ter uma fora dele, use <strong>Exportar arquivo</strong> ou <strong>Guardar no Google Drive</strong>.',
     ]))}
     ${sec('agenda', 'clock', 'Agenda e imprevistos', li([
       'O botão <strong>Agenda</strong>, na barra de baixo, abre o dia por horário: sua rotina e as tarefas, tudo junto. A semana fica em cima.',
@@ -7153,22 +7506,41 @@ const App = {
     const n = this.badge(id);
     return n ? `<span class="nav-badge">${n}<span class="so-leitor"> ${id === 'tarefas' ? (n === 1 ? 'atrasada' : 'atrasadas') : n === 1 ? 'imprevisto aberto' : 'imprevistos abertos'}</span></span>` : '';
   },
-  /* Onde os dados estão sendo salvos (rodapé do menu, no computador; tela "Mais", no celular) */
-  statusHtml() {
-    const dv = typeof Drive !== 'undefined' && Drive.connected() ? Drive.state : '';
-    const fv = typeof Fire !== 'undefined' && Fire.wanted() ? Fire.state : '';
-    return fv === 'on' ? '<span class="dot-ok"></span> Sincronizado com a sua conta'
-      : fv === 'syncing' || fv === 'loading' ? '<span class="dot-wait"></span> Sincronizando com a sua conta…'
-      : fv === 'error' ? '<span class="dot-err"></span> Conta: erro ao sincronizar'
-      : fv === 'needs-auth' ? '<span class="dot-wait"></span> Conta: entre de novo'
-      : dv === 'ok' ? '<span class="dot-ok"></span> Sincronizado com o Google Drive'
-      : dv === 'syncing' ? '<span class="dot-wait"></span> Sincronizando com o Google Drive…'
-      : dv === 'needs-auth' ? '<span class="dot-wait"></span> Google Drive: toque em Sincronizar'
-      : dv === 'error' ? '<span class="dot-err"></span> Google Drive: erro ao sincronizar'
-      : Cloud.state === 'on' ? '<span class="dot-ok"></span> Dados salvos na sua conta (privados)'
-      : Cloud.state === 'connecting' ? '<span class="dot-wait"></span> Conectando…'
-      : Store.persistent ? `<span class="dot-ok"></span> Dados salvos neste ${Native.available() ? 'aparelho' : 'navegador'}`
-      : '<span class="dot-err"></span> Sem onde salvar: você perde os dados ao fechar';
+  /* Situação dos dados, sempre à vista no topo (issue #2, Fase 5). curto/sub = etiqueta do topo; texto = frase inteira
+     (rodapé do menu, no computador; fim da tela "Mais", no celular). cor: ok | wait | err */
+  situacao() {
+    const x = (cor, curto, sub, texto) => ({ cor, curto, sub, texto });
+    const onde = Native.available() ? 'neste aparelho' : 'neste navegador';
+    if (Cloud.available()) {
+      if (Cloud.state === 'connecting') return x('wait', 'Conectando…', '', 'Conectando…');
+      if (Cloud.state === 'on') return Cloud.timer || Cloud.flushing ? x('wait', 'Salvando…', '', 'Salvando na sua conta Claude…') : x('ok', 'Salvo', '', 'Salvo na sua conta Claude. Este link é uma cópia à parte do app');
+    }
+    if (!Store.persistent) return x('err', 'Não está salvando', '', 'Sem onde salvar: você perde os dados ao fechar');
+    if (Store.cheio) return x('err', 'Não salvou', 'memória cheia', 'A memória deste navegador encheu: a última alteração não foi salva');
+    const semRede = navigator.onLine === false, off = t => x('wait', 'Sem conexão', 'salvo no aparelho', t || 'Sem conexão — salvo no aparelho. Sincroniza sozinho quando a internet voltar');
+    if (Fire.wanted()) {
+      if (Fire.state === 'needs-auth') return x('wait', 'Entre de novo', 'salvo no aparelho', 'Salvo no aparelho. Entre de novo na conta para sincronizar');
+      if (semRede || Fire.lento || (Fire.state === 'error' && Fire.semRede)) return off();
+      if (Fire.state === 'error') return x('err', 'Não sincronizou', 'salvo no aparelho', 'Salvo no aparelho, mas não sincronizou: ' + Fire.msg);
+      return Fire.state === 'on' && !Fire.pendente ? x('ok', 'Salvo', '', 'Salvo no aparelho e na sua conta') : x('wait', 'Sincronizando…', '', 'Sincronizando com a sua conta…');
+    }
+    if (Drive.connected()) {   // sincronização antiga
+      if (semRede) return off();
+      if (Drive.state === 'needs-auth' || Drive.state === 'error') return x('err', 'Não sincronizou', 'salvo no aparelho', `Salvo ${onde}, mas o Google Drive parou de sincronizar`);
+      return Drive.state === 'ok' ? x('ok', 'Salvo', '', `Salvo ${onde} e no Google Drive`) : x('wait', 'Sincronizando…', '', 'Sincronizando com o Google Drive…');
+    }
+    return x('ok', 'Salvo', '', `Salvo ${onde}`);
+  },
+  statusHtml() { const s = this.situacao(); return `<span class="dot-${s.cor}"></span> ${U.esc(s.texto)}`; },
+  pintarStatus() {
+    if (!S) return;
+    const s = this.situacao(), html = this.statusHtml(), el = document.getElementById('sync-st');
+    if (el) {
+      const novo = `<span class="dot-${s.cor}"></span><span>${s.curto}${s.sub ? `<small>${s.sub}</small>` : ''}</span>`;
+      if (el.dataset.h !== novo) { el.dataset.h = novo; el.innerHTML = novo; el.className = 'sync-st s-' + s.cor; el.setAttribute('aria-label', s.texto + '. Abrir as configurações de dados'); el.title = s.texto; }
+      el.dataset.id = Fire.supported() ? 'conta' : 'dados';
+    }
+    for (const id of ['storage-status', 'mais-dados']) { const e = document.getElementById(id); if (e) e.innerHTML = html; }
   },
 
   renderNav() {
@@ -7177,9 +7549,7 @@ const App = {
     document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'ADD' ? '<span class="bn-vao" aria-hidden="true"></span>' : link(id, naBarra(this.route) === id, `<span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('');
     FAB.render(this.route);
     const sub = document.getElementById('brand-sub'); if (sub) sub.textContent = (S.settings.empresa || '').trim() || 'Calma Pae!';
-    const st = this.statusHtml(), mais = document.getElementById('mais-dados');
-    document.getElementById('storage-status').innerHTML = st;
-    if (mais) mais.innerHTML = st;
+    this.pintarStatus();
   },
 
   render(opts = {}) {
@@ -7197,7 +7567,7 @@ const App = {
     if (view.hero) h1.innerHTML = view.hero(); else h1.textContent = view.title;
     this.tick && this.tick();
     if (opts.resetScroll) { root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter'); }
-    document.title = `${view.title} · FlowFire${CANAL_ENXUTO ? ' Enxuto' : ''}${CANAL_TESTE ? ' (TESTE)' : ''}`;
+    document.title = `${view.title} · FlowFire${CANAL_TESTE ? ' (TESTE)' : ''}`;
     const demo = Store.hasDemo() ? `<div class="alert a-yellow demo-banner">${U.icon('info')} <span>Há <strong>dados de demonstração</strong> carregados (marcados como EXEMPLO). Eles não representam sua operação.</span> <button class="btn sm ghost" data-act="demoRemove">Remover</button></div>` : '';
     const warn = Cloud.state === 'error' ? `<div class="alert a-red">${U.icon('alert')} <span>O app não conseguiu entrar na sua conta para salvar os dados. ${Store.persistent ? 'Por enquanto eles ficam só neste navegador.' : 'Você perde o que mudar até conseguir.'} Recarregue a página para tentar de novo.</span></div>`
       : Store.isPersistent() ? '' : `<div class="alert a-red">${U.icon('alert')} <span>Não há onde salvar os dados nesta visualização. ${Cloud.available() ? 'Entre na sua conta Claude para guardar os dados.' : 'Abra o app num navegador comum (Chrome, Edge, Firefox, Safari).'} Enquanto isso, faça um backup em Configurações → Exportar backup.</span></div>`;
@@ -7216,10 +7586,11 @@ const App = {
   async init() {
     if (CANAL_TESTE) {   // marca visível: é a versão de teste
       document.body.classList.add('canal-teste');
-      document.querySelector('.topbar').insertAdjacentHTML('afterbegin', `<span class="teste-tag" title="Versão de teste: dados separados do app oficial">${CANAL_ENXUTO ? 'ENXUTO' : 'TESTE'}</span>`);
+      document.querySelector('.topbar').insertAdjacentHTML('afterbegin', `<span class="teste-tag" title="Versão de teste: dados separados do app oficial">TESTE</span>`);
     }
     if (Native.available()) { await Native.restore(); Native.init(); document.body.classList.add('native'); }
     Store.load();
+    if (!Cloud.available()) Copias.diaria();   // antes de sincronizar: retrato de como o aparelho estava
     Theme.init();
     if (Cloud.available()) {
       document.getElementById('view').innerHTML = '<div class="loading"><span class="spinner"></span> Carregando seus dados…</div>';
@@ -7294,7 +7665,7 @@ const App = {
       const busy = document.querySelector('.modal-wrap') || (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
       if (!busy && Fire.pendingRender) { Fire.pendingRender = false; this.render(); }
       if (!busy && ['dashboard', 'agenda'].includes(this.route)) this.render();
-      if (U.today() !== lastDay) { lastDay = U.today(); if (!busy) this.render(); }
+      if (U.today() !== lastDay) { lastDay = U.today(); Copias.diaria(); if (!busy) this.render(); }
     }, 5000);
 
     document.body.classList.add('intro');
@@ -7304,7 +7675,9 @@ const App = {
     Drive.auto();
     Fire.init();
     Gravador.init();
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Drive.auto(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { Copias.diaria(); Drive.auto(); Fire.retomar(); } });
+    window.addEventListener('online', () => { this.pintarStatus(); Fire.retomar(); });
+    window.addEventListener('offline', () => this.pintarStatus());
     // Tarefas em colunas no computador e em lista no celular: refaz a tela ao cruzar a largura de 901 px
     if (window.matchMedia) matchMedia('(min-width: 901px)').addEventListener('change', () => { if (this.route === 'tarefas' && !document.querySelector('.modal-wrap')) this.render(); });
     if (!CANAL_TESTE && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !Cloud.available() && !Native.available()) navigator.serviceWorker.register('sw.js').catch(() => {});
