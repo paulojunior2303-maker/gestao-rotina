@@ -240,7 +240,7 @@ const Updater = {
   info: null,
   newer(a, b) { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d > 0; } return false; },
   async check() {
-    if (!Native.available()) return;
+    if (!Native.available() || CANAL_TESTE) return;   // o APK de teste não oferece o oficial como atualização
     try {
       const cur = (await Native.P().App.getInfo()).version;
       const r = await fetch(`https://api.github.com/repos/${this.REPO}/releases/latest`, { cache: 'no-store' });

@@ -1,0 +1,107 @@
+# APK de TESTE: gerado a cada mudança no app fora do main. É outro app para o Android (pacote …lideranca.teste, nome "FlowFire TESTE"),
+# com o mesmo código do site de teste e dados separados: instala ao lado do oficial, sem trocar nada nele.
+# Sai numa pré-lançamento de endereço fixo (apk-teste). O app oficial só olha a última Release normal, então nunca oferece esta.
+# Usa a mesma chave de assinatura do oficial (secrets de android-apk.yml), para uma versão de teste instalar por cima da outra.
+name: APK de teste
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'index.html'
+      - 'css/**'
+      - 'fonts/**'
+      - 'js/**'
+      - 'icon.svg'
+      - 'build.py'
+      - 'android-app/**'
+      - 'tests/android/**'
+      - '.github/workflows/apk-teste.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-teste
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Android SDK e emulador
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Gerar o app web de teste (arquivo único)
+        run: |
+          python3 build.py --teste
+          mkdir -p android-app/www
+          cp dist/gestao-rotina-teste.html android-app/www/index.html
+
+      - name: Capacitor
+        working-directory: android-app
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Compilar para o emulador
+        working-directory: android-app/android
+        run: ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
+
+      - name: Conferir o widget no emulador
+        run: |
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n teste -k "system-images;android-34;google_apis;x86_64" -d pixel_5
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd teste -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulador.log 2>&1 &
+          timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          bash tests/android/emulador.sh || { adb logcat -d -t 400 '*:W'; exit 1; }
+
+      - name: Chave de assinatura
+        working-directory: android-app
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::error::Secret ANDROID_KEYSTORE_BASE64 não configurado"; exit 1; fi
+          mkdir -p keystore
+          echo "$KS_B64" | base64 -d > keystore/gestao-rotina.jks
+          printf 'storeFile=gestao-rotina.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KS_PASS" "$KEY_ALIAS" "$KEY_PASS" > keystore/keystore.properties
+
+      - name: Compilar o APK de teste
+        working-directory: android-app/android
+        run: ./gradlew assembleTeste --no-daemon -PappVersionCode=${{ github.run_number }} -PappVersionName=teste.${{ github.run_number }}
+
+      - name: Conferir pacote e assinatura
+        run: |
+          APK=android-app/android/app/build/outputs/apk/teste/app-teste.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | grep -E "^package|^application-label:"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | grep -q "package: name='app.gestaorotina.lideranca.teste'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep -E "SHA-(1|256)"
+          mv "$APK" FlowFire-Teste.apk
+          rm -rf android-app/keystore
+
+      - name: Publicar (endereço fixo)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-teste --cleanup-tag --yes 2>/dev/null || true
+          gh release create apk-teste FlowFire-Teste.apk --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "FlowFire TESTE ${{ github.run_number }}" \
+            --notes "Versão de teste (${GITHUB_SHA::7}). Instala ao lado do FlowFire oficial, com dados separados."

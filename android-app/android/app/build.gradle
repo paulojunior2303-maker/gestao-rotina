@@ -34,6 +34,13 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+        // APK de teste (.github/workflows/apk-teste.yml): outro pacote, então instala AO LADO do app oficial,
+        // com dados separados. Nome e fundo do ícone próprios em src/teste/res.
+        teste {
+            initWith release
+            applicationIdSuffix '.teste'
+            matchingFallbacks = ['release']
+        }
     }
 }
 
