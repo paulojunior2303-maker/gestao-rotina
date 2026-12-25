@@ -7,7 +7,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -57,21 +56,21 @@ public class RelogioWidget extends AppWidgetProvider {
             int larg = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), alt = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
             m.updateAppWidget(id, montar(c, w, agora, larg > 0 ? larg : 320, alt > 0 ? alt : 150));
         }
-        marcar(c, w.proximaMudanca(agora));
+        marcar(c, w.proximaMudanca(agora), tique(c));
     }
 
     static RemoteViews montar(Context c, WidgetDados w, int agora, int larg, int alt) {
         boolean lado = larg >= 230 && larg >= alt * 1.25f, pilha = !lado && larg >= 150 && alt >= larg + 70;
         RemoteViews v = new RemoteViews(c.getPackageName(), lado ? R.layout.widget_lado : pilha ? R.layout.widget_pilha : R.layout.widget_so);
-        Tema t = new Tema(c, w.tema);
-        v.setInt(android.R.id.background, "setBackgroundResource", t.fundo);
+        WidgetTema t = new WidgetTema(c, w.tema);
+        v.setInt(android.R.id.background, "setBackgroundResource", t.quadro);
         v.setOnClickPendingIntent(android.R.id.background, abrir(c));
 
         // Tamanho do relógio, em dp
         int tam = lado ? Math.min(alt - MARGEM, Math.round(larg * .46f)) : pilha ? Math.min(larg - MARGEM, Math.round(alt * .56f)) : Math.min(larg, alt) - MARGEM;
         tam = Math.max(80, Math.min(tam, 260));
         float den = c.getResources().getDisplayMetrics().density;
-        v.setImageViewBitmap(R.id.wid_relogio, RelogioDesenho.desenhar(w, agora, t.cores, Math.min(780, Math.round(tam * den)), den));
+        v.setImageViewBitmap(R.id.wid_relogio, RelogioDesenho.desenhar(w, agora, t, Math.min(780, Math.round(tam * den)), den));
 
         List<WidgetDados.Item> faltam = w.restantes(agora);
         String resumo = w.dia == null ? c.getString(R.string.widget_sem_dados)
@@ -80,8 +79,8 @@ public class RelogioWidget extends AppWidgetProvider {
         v.setContentDescription(R.id.wid_relogio, c.getString(R.string.widget_descricao_relogio, WidgetDados.hora(w.ini), WidgetDados.hora(w.fim), resumo));
         if (!lado && !pilha) {
             v.setViewVisibility(R.id.wid_aviso, w.dia == null ? View.VISIBLE : View.GONE);
-            v.setTextColor(R.id.wid_aviso, t.cores.texto);
-            v.setInt(R.id.wid_aviso, "setBackgroundResource", t.fundo);
+            v.setTextColor(R.id.wid_aviso, t.texto);
+            v.setInt(R.id.wid_aviso, "setBackgroundResource", t.quadro);
             return v;
         }
 
@@ -89,7 +88,7 @@ public class RelogioWidget extends AppWidgetProvider {
         float letra = c.getResources().getConfiguration().fontScale;
         String data = new SimpleDateFormat("EEE, d MMM", new Locale("pt", "BR")).format(new java.util.Date()).replace(".", "");
         v.setTextViewText(R.id.wid_data, data);
-        v.setTextColor(R.id.wid_data, t.cores.apagado);
+        v.setTextColor(R.id.wid_data, t.apagado);
         float livre = (lado ? alt - MARGEM : alt - MARGEM - tam - 8) - 20 * letra;
         int linha = Math.round(37 * letra) + 4;
         int cabem = Math.max(1, (int) ((livre - (w.dia != null && w.dia.semHorario > 0 ? 18 * letra : 0)) / linha));
@@ -98,43 +97,25 @@ public class RelogioWidget extends AppWidgetProvider {
         for (int n = 0; n < Math.min(cabem, faltam.size()); n++) {
             WidgetDados.Item i = faltam.get(n);
             RemoteViews l = new RemoteViews(c.getPackageName(), R.layout.widget_linha);
-            l.setInt(R.id.wid_cor, "setColorFilter", i.tarefa ? t.cores.tarefa : t.cores.agenda);
+            l.setInt(R.id.wid_cor, "setColorFilter", i.tarefa ? t.tarefa : t.reuniao);
             boolean agoraMesmo = i.s <= agora;
             l.setTextViewText(R.id.wid_hora, WidgetDados.hora(i.s) + (i.temFim ? " – " + WidgetDados.hora(i.e) : "") + (agoraMesmo ? " · " + c.getString(R.string.widget_agora) : ""));
-            l.setTextColor(R.id.wid_hora, agoraMesmo ? t.destaque : t.cores.apagado);
+            l.setTextColor(R.id.wid_hora, agoraMesmo ? t.destaque : t.apagado);
             l.setTextViewText(R.id.wid_titulo, i.titulo);
-            l.setTextColor(R.id.wid_titulo, t.cores.texto);
+            l.setTextColor(R.id.wid_titulo, t.texto);
             v.addView(R.id.wid_lista, l);
         }
         v.setViewVisibility(R.id.wid_vazio, faltam.isEmpty() ? View.VISIBLE : View.GONE);
         v.setTextViewText(R.id.wid_vazio, resumo);
-        v.setTextColor(R.id.wid_vazio, t.cores.texto);
+        v.setTextColor(R.id.wid_vazio, t.texto);
 
         int mais = faltam.size() - Math.min(cabem, faltam.size()), sem = w.dia == null ? 0 : w.dia.semHorario;
         String rodape = (mais > 0 ? c.getString(R.string.widget_mais, mais) : "") + (mais > 0 && sem > 0 ? " · " : "")
             + (sem > 0 ? c.getResources().getQuantityString(R.plurals.widget_sem_horario, sem, sem) : "");
         v.setViewVisibility(R.id.wid_rodape, rodape.isEmpty() ? View.GONE : View.VISIBLE);
         v.setTextViewText(R.id.wid_rodape, rodape);
-        v.setTextColor(R.id.wid_rodape, t.cores.apagado);
+        v.setTextColor(R.id.wid_rodape, t.apagado);
         return v;
-    }
-
-    /** Cores do tema escolhido no app (Configurações → Aparência). "auto" segue o celular. */
-    private static final class Tema {
-        final RelogioDesenho.Cores cores = new RelogioDesenho.Cores();
-        final int fundo, destaque;
-
-        Tema(Context c, String tema) {
-            boolean noite = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-            int lista;
-            if ("sol".equals(tema)) { lista = R.array.widget_sol; fundo = R.drawable.widget_fundo_sol; }
-            else if ("claro".equals(tema) || ("auto".equals(tema) && !noite)) { lista = R.array.widget_claro; fundo = R.drawable.widget_fundo_claro; }
-            else { lista = R.array.widget_escuro; fundo = R.drawable.widget_fundo_escuro; }
-            int[] v = c.getResources().getIntArray(lista);
-            cores.fundo = v[0]; cores.borda = v[1]; cores.texto = v[2]; cores.apagado = v[3]; cores.ponteiro = v[4];
-            cores.dia = v[5]; cores.noite = v[6]; cores.agenda = v[7]; cores.tarefa = v[8];
-            destaque = v[9];
-        }
     }
 
     private static PendingIntent abrir(Context c) {
@@ -147,13 +128,12 @@ public class RelogioWidget extends AppWidgetProvider {
     }
 
     /** Alarme que não acorda o celular: com a tela apagada, espera ela acender. */
-    private static void marcar(Context c, int minuto) {
+    static void marcar(Context c, int minuto, PendingIntent pi) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         Calendar q = Calendar.getInstance();
         q.set(Calendar.HOUR_OF_DAY, 0); q.set(Calendar.MINUTE, 0); q.set(Calendar.SECOND, 1); q.set(Calendar.MILLISECOND, 0);
         if (minuto >= 1440) q.add(Calendar.DAY_OF_MONTH, 1);
         else { q.set(Calendar.HOUR_OF_DAY, minuto / 60); q.set(Calendar.MINUTE, minuto % 60); }
-        PendingIntent pi = tique(c);
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) am.setExact(AlarmManager.RTC, q.getTimeInMillis(), pi);
             else am.setWindow(AlarmManager.RTC, q.getTimeInMillis(), 10 * 60000L, pi);

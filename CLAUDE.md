@@ -205,13 +205,15 @@ e diga o que mudou e como testar no celular.
   `Theme.apply` troca a barra de status (escuro: `black-translucent`; claro: `default`). Campos com 16 px só no iOS (`@supports (-webkit-touch-callout: none)`, evita zoom).
   Cartão "Use como app no iPhone" no fim da aba Hoje (`Views.dashboard.iphoneCard`, some com "Entendi" → `localStorage['ff-iphone-ok']`). Áudio do Safari é MP4: `IA.mimeIA`.
   `sw.js`: a lista `FILES` precisa bater com os `<script>` do `index.html` (`tests/iphone.test.js` confere; antes listava arquivos apagados e o cache offline falhava).
-- **Widget "Relógio da agenda" (Android; issue #2, Fase 7)**: `js/widget.js` (`Widget`) entrega ao plugin `WidgetPlugin.java` um resumo de 14 dias (`Relogio.itens`, expediente, tema),
+- **Widgets do Android (issue #2, Fase 7): "Relógio da agenda" e "Mês"**: `js/widget.js` (`Widget`) entrega ao plugin `WidgetPlugin.java` um resumo de 14 dias (`Relogio.itens`, expediente, tema),
   a cada `Store.save`, leitura do Google, abertura e volta ao app; fica em `no_backup/widget.json`, só no aparelho. `RelogioWidget.java` monta os três formatos (2×2 só relógio, 4×2 com lista
   ao lado, alto com lista embaixo), `RelogioDesenho.java` desenha com as regras de `js/relogio.js` (mudou uma, mude a outra) e um alarme que não acorda o celular redesenha a cada 5 min no
   expediente e quando um item começa ou termina. Só leitura; o toque abre `flowfire://agenda` (`Widget.abrir`). Horários sempre absolutos, nunca "daqui a X min" (o Android pode atrasar o redesenho).
-  Cores em `res/values/widget_cores.xml`, iguais ao CSS (`tests/widget.test.js` confere). O widget do **mês** não foi feito: o do Google Agenda cobre (recomendação levada ao usuário).
+  **Mês** (`MesWidget.java`, `MesDesenho.java`; o usuário quis o próprio, em vez de usar só o do Google Agenda): `Widget.mes` manda do mês passado até dois à frente (`Cal.itemsOn`, inclusive tarefa só com
+  o dia); setas trocam de mês sem abrir o app, tocar no dia abre `flowfire://dia/AAAA-MM-DD`; baixo mostra pontinhos, alto mostra títulos. Atrasada fica no dia dela, em vermelho.
+  Cores em `res/values/widget_cores.xml` (`WidgetTema.java`), iguais ao CSS (`tests/widget.test.js` confere).
 - **APK de teste** (`.github/workflows/apk-teste.yml`): push com mudança no app em qualquer ramo fora do `main` → confere o widget num emulador (`tests/android/`, `WidgetTest.java`) e publica
-  https://github.com/paulojunior2303-maker/gestao-rotina/releases/download/apk-teste/FlowFire-Teste.apk (pré-lançamento). Pacote `…lideranca.teste` (buildType `teste`), nome "FlowFire TESTE", código do
+  https://github.com/paulojunior2303-maker/gestao-rotina/releases/download/apk-teste/FlowFire-Teste.apk (pré-lançamento). Pacote `…lideranca.teste` (buildType `canalTeste`), nome "FlowFire TESTE", código do
   site de teste: instala ao lado do oficial, com dados separados e sem aviso de versão nova. Login do Google nele exige um cliente OAuth Android próprio (pacote de teste + mesmo SHA-1).
 - **Aviso de versão nova** (`Updater`): o APK compara `App.getInfo().version` com a última Release do GitHub.
 - **Reuniões** são `S.events` com `reuniao: true` e/ou `pautas`; `registro` = tratadas + combinados + resumo (as gravadas ficam ligadas por `gravacaoId`).

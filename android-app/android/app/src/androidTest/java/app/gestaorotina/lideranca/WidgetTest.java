@@ -28,14 +28,17 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.junit.runners.MethodSorters;
 
 /**
  * Coloca o widget de verdade numa tela inicial simulada e confere o que aparece. Roda no emulador (tests/android/emulador.sh),
  * que antes abre o app e anota os itens: o primeiro teste usa os dados que o app web entregou.
  */
 @RunWith(AndroidJUnit4.class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class WidgetTest {
     private final Instrumentation ins = InstrumentationRegistry.getInstrumentation();
     private final Context c = ins.getTargetContext();
@@ -45,13 +48,15 @@ public class WidgetTest {
     private int id;
 
     @Before
-    public void colocar() {
+    public void colocar() { colocar(RelogioWidget.class); }
+
+    private void colocar(Class<?> qual) {
         ins.runOnMainSync(() -> {
             host = new AppWidgetHost(c, 77);
             host.startListening();
             id = host.allocateAppWidgetId();
         });
-        assertTrue("widget não registrado", m.bindAppWidgetIdIfAllowed(id, new ComponentName(c, RelogioWidget.class)));
+        assertTrue("widget não registrado", m.bindAppWidgetIdIfAllowed(id, new ComponentName(c, qual)));
         ins.runOnMainSync(() -> vista = host.createView(c, id, m.getAppWidgetInfo(id)));
     }
 
@@ -117,6 +122,71 @@ public class WidgetTest {
         assertEquals("meia-noite", 1440, w.proximaMudanca(1300));
         assertEquals(1, w.restantes(1199).size());
         assertEquals(0, w.restantes(1200).size());
+    }
+
+    @Test
+    public void a_mes() throws Exception {   // antes de b_: ainda com os dados que o app entregou
+        tirar();
+        colocar(MesWidget.class);
+        tamanho(340, 420);
+        foto("mes-1-4x5", 340, 420);
+        assertEquals("Novembro 2026", nomeDoMes());
+        assertTrue("dia 11: " + dia("11 de novembro"), dia("11 de novembro").contentDescription().endsWith(", 7 itens"));
+        assertTrue("tarefa só com o dia", dia("20 de novembro").contentDescription().endsWith(", 1 item"));
+        assertTrue("dia sem toque", dia("20 de novembro").v.hasOnClickListeners());
+        assertTrue("sem virada do dia marcada", shell("dumpsys alarm").contains("MES_TIQUE"));
+        tamanho(340, 230);
+        foto("mes-2-4x3-pontos", 340, 230);
+
+        // Setas: vai até dois meses à frente (o que o app entregou) e o nome do mês volta ao atual
+        for (String mes : new String[] { "Dezembro 2026", "Janeiro 2027" }) { tocar(R.id.wim_depois); assertEquals(mes, nomeDoMes()); }
+        assertEquals("sem dados além de janeiro", View.INVISIBLE, vista.findViewById(R.id.wim_depois).getVisibility());
+        tocar(R.id.wim_nome);
+        assertEquals("Novembro 2026", nomeDoMes());
+        tocar(R.id.wim_antes);
+        assertEquals("Outubro 2026", nomeDoMes());
+        assertEquals(View.INVISIBLE, vista.findViewById(R.id.wim_antes).getVisibility());
+        tamanho(340, 420);
+        foto("mes-3-outubro", 340, 420);
+        tocar(R.id.wim_nome);
+
+        WidgetDados.Mes m = WidgetDados.lerMes(c);
+        assertTrue("tarefa aberta de ontem fica vermelha", m.dia("2026-11-10", "2026-11-11").itens.get(0).atrasado);
+        assertFalse("no próprio dia ainda não", m.dia("2026-11-10", "2026-11-10").itens.get(0).atrasado);
+    }
+
+    @Test
+    public void c_mesSemDados() throws Exception {
+        WidgetDados.salvar(c, "{}");
+        tirar();
+        colocar(MesWidget.class);
+        tamanho(340, 300);
+        String t = foto("mes-4-sem-dados", 340, 300);
+        assertTrue(t, t.contains("Abra o FlowFire"));
+    }
+
+    private static final class Achado {
+        final View v;
+        Achado(View v) { this.v = v; }
+        String contentDescription() { return v == null ? "(não achei)" : String.valueOf(v.getContentDescription()); }
+        @Override public String toString() { return contentDescription(); }
+    }
+
+    private Achado dia(String nome) {
+        ViewGroup dias = vista.findViewById(R.id.wim_dias);
+        for (int s = 0; s < dias.getChildCount(); s++) {
+            ViewGroup sem = (ViewGroup) dias.getChildAt(s);
+            assertEquals(7, sem.getChildCount());
+            for (int i = 0; i < 7; i++) if (String.valueOf(sem.getChildAt(i).getContentDescription()).startsWith(nome)) return new Achado(sem.getChildAt(i));
+        }
+        return new Achado(null);
+    }
+
+    private String nomeDoMes() { return ((TextView) vista.findViewById(R.id.wim_nome)).getText().toString(); }
+
+    private void tocar(int v) throws Exception {
+        ins.runOnMainSync(() -> vista.findViewById(v).performClick());
+        Thread.sleep(1500);
     }
 
     private void tamanho(int larg, int alt) {

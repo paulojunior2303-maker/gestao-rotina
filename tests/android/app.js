@@ -28,12 +28,15 @@ const PASSOS = {
     await js(`(() => { const t = U.today(); S.settings.workStart = '08:00'; S.settings.workEnd = '18:00';
       const tk = (id, title, x) => S.tasks.push({ id, title, status: 'pendente', priority: 'media', category: 'administrativo', createdAt: new Date().toISOString(), dueDate: t, ...x });
       S.events.push({ id: 'e1', date: t, time: '08:30', title: 'Reunião cedo', reuniao: true }, { id: 'e2', date: t, time: '14:00', title: 'Visita ao cliente' }, { id: 'e3', date: t, time: '19:30', title: 'Jantar' });
-      tk('t1', 'Conferir escala', { dueTime: '11:00', dur: 60 }); tk('t2', 'Ligar para o fornecedor', { dueTime: '16:00', dur: 30 }); tk('t3', 'Comprar luvas', {}); tk('t4', 'Responder e-mails', {}); commit(); })()`);
+      tk('t1', 'Conferir escala', { dueTime: '11:00', dur: 60 }); tk('t2', 'Ligar para o fornecedor', { dueTime: '16:00', dur: 30 }); tk('t3', 'Comprar luvas', {}); tk('t4', 'Responder e-mails', {});
+      tk('t5', 'Enviar relatório', { dueDate: '2026-11-20' }); tk('t6', 'Pagar fornecedor', { dueDate: '2026-11-10' }); tk('t7', 'Feita', { dueDate: '2026-11-05', status: 'concluida' });
+      S.events.push({ id: 'e4', date: '2026-11-17', time: '09:00', title: 'Treinamento' }, { id: 'e5', date: '2026-10-14', time: '09:00', title: 'Visita de outubro' }); commit(); })()`);
     await dorme(3000);
     return js('!!Widget.plugin() && Widget.timer === null');
   },
   async agenda(js) { await dorme(2500); const ok = await js("App.route === 'agenda' && App.ui.agendaDate === U.today()"); await js("location.hash = '#tarefas'"); await dorme(800); return ok; },
   async 'agenda-aberta'(js) { await dorme(1500); return js("App.route === 'agenda'"); },
+  async dia(js) { await dorme(1500); return js("App.route === 'dashboard' && Views.dashboard.aba() === 'mes' && Cal.st('home').sel === '2026-11-20'"); },
 };
 (async () => {
   const p = process.argv[2], { js, fim } = await conectar();

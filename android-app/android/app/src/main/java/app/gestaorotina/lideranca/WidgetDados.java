@@ -44,12 +44,18 @@ final class WidgetDados {
         if (!novo.renameTo(arquivo(c))) throw new Exception("Não foi possível guardar os dados do widget");
     }
 
-    static synchronized WidgetDados ler(Context c, String hoje) {
+    private static synchronized String texto(Context c) throws Exception {
         try (FileInputStream in = new FileInputStream(arquivo(c))) {
             byte[] b = new byte[(int) arquivo(c).length()];
             int lido = 0, n;
             while (lido < b.length && (n = in.read(b, lido, b.length - lido)) > 0) lido += n;
-            return montar(new String(b, 0, lido, StandardCharsets.UTF_8), hoje);
+            return new String(b, 0, lido, StandardCharsets.UTF_8);
+        }
+    }
+
+    static WidgetDados ler(Context c, String hoje) {
+        try {
+            return montar(texto(c), hoje);
         } catch (Exception e) {
             return new WidgetDados();
         }
@@ -112,5 +118,61 @@ final class WidgetDados {
 
     static String hora(int m) {
         return String.format(java.util.Locale.ROOT, "%02d:%02d", (m / 60) % 24, m % 60);
+    }
+
+    // ---------- Widget do mês ----------
+    static final class ItemMes {
+        String titulo, tipo;
+        boolean feito, atrasado;
+    }
+
+    static final class DiaMes {
+        int numero, total;
+        boolean hoje, fora;
+        final List<ItemMes> itens = new ArrayList<>();
+    }
+
+    static final class Mes {
+        String tema = "escuro", de = "", ate = "";   // meses que o app entregou (aaaa-mm); vazio = app nunca aberto
+        JSONObject dias = new JSONObject();
+
+        /** O app entregou o mês que fica n meses depois deste? */
+        boolean temMes(String chave, int n) {
+            int m = Integer.parseInt(chave.substring(0, 4)) * 12 + Integer.parseInt(chave.substring(5)) - 1 + n;
+            String k = String.format(java.util.Locale.ROOT, "%04d-%02d", m / 12, m % 12 + 1);
+            return !de.isEmpty() && k.compareTo(de) >= 0 && k.compareTo(ate) <= 0;
+        }
+
+        DiaMes dia(String k, String hoje) {
+            DiaMes d = new DiaMes();
+            JSONObject o = dias.optJSONObject(k);
+            JSONArray l = o == null ? null : o.optJSONArray("it");
+            if (l == null) return d;
+            d.total = o.optInt("n");
+            for (int i = 0; i < l.length(); i++) {
+                JSONObject t = l.optJSONObject(i);
+                if (t == null) continue;
+                ItemMes it = new ItemMes();
+                it.titulo = t.optString("t");
+                it.tipo = t.optString("tp");
+                it.feito = t.optBoolean("ok");
+                it.atrasado = t.optBoolean("ab") && k.compareTo(hoje) < 0;   // em aberto e o dia já passou
+                d.itens.add(it);
+            }
+            return d;
+        }
+    }
+
+    static Mes lerMes(Context c) {
+        Mes m = new Mes();
+        try {
+            JSONObject o = new JSONObject(texto(c));
+            m.tema = o.optString("tema", "escuro");
+            JSONObject x = o.getJSONObject("mes");
+            m.dias = x.getJSONObject("dias");
+            m.ate = x.getString("ate");
+            m.de = x.getString("de");
+        } catch (Exception e) { /* sem dados: o widget pede para abrir o app */ }
+        return m;
     }
 }

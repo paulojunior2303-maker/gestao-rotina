@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Topo de 40 dp e margem de 8 dp: iguais a MesWidget.TOPO e MesWidget.MARGEM -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_fundo_escuro"
+    android:clipToOutline="true"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/wim_antes"
+            android:layout_width="48dp"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/widget_mes_antes"
+            android:scaleType="center"
+            android:src="@drawable/widget_antes" />
+
+        <TextView
+            android:id="@+id/wim_nome"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/widget_escuro_texto"
+            android:textSize="16sp" />
+
+        <ImageView
+            android:id="@+id/wim_depois"
+            android:layout_width="48dp"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/widget_mes_depois"
+            android:scaleType="center"
+            android:src="@drawable/widget_depois" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/wim_grade"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY" />
+
+        <!-- Um espaço de toque por dia, por cima do desenho; o vão é a linha D S T Q Q S S (MesDesenho.SEMANA) -->
+        <LinearLayout
+            android:id="@+id/wim_dias"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginTop="18dp"
+            android:orientation="vertical" />
+
+        <TextView
+            android:id="@+id/wim_aviso"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="@string/widget_sem_dados"
+            android:textColor="@color/widget_escuro_texto"
+            android:textSize="14sp" />
+    </FrameLayout>
+</LinearLayout>

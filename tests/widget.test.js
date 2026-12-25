@@ -48,6 +48,18 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   const g = await p.evaluate(() => { GCal.dias = { [U.today()]: [{ id: 'g', titulo: 'Médico', time: '15:00', end: '15:40' }, { id: 'g2', titulo: 'Feriado', time: '', end: '' }] }; return Widget.dados().dias[0].it.filter(i => ['Médico', 'Feriado'].includes(i.t)); });
   check(g.length === 1 && g[0].s === 900 && g[0].e === 940, 'evento do Google com horário entra; o de dia inteiro, não');
 
+  const m = await p.evaluate(() => {
+    const t = U.today(), tk = (id, title, x) => S.tasks.push({ id, title, status: 'pendente', priority: 'media', category: 'administrativo', createdAt: new Date().toISOString(), ...x });
+    GCal.dias = { '2026-11-25': [{ id: 'g', titulo: 'Feriado', time: '', end: '' }] };
+    tk('m1', 'Só com o dia', { dueDate: '2026-11-20' }); tk('m2', 'Atrasada', { dueDate: '2026-11-10' }); tk('m3', 'Longe', { dueDate: '2027-01-31' }); tk('m4', 'Fora', { dueDate: '2027-06-01' });
+    for (let i = 0; i < 9; i++) tk('c' + i, 'Cheio ' + i, { dueDate: '2026-12-01', status: i ? 'pendente' : 'concluida' });
+    return Widget.dados().mes;
+  });
+  check(m.de === '2026-10' && m.ate === '2027-01' && m.dias['2027-01-31'].n === 1 && !m.dias['2027-06-01'], 'mês: do mês passado até dois à frente');
+  check(m.dias['2026-11-20'].it[0].t === 'Só com o dia' && m.dias['2026-11-20'].it[0].ab && m.dias['2026-11-25'].it[0].tp === 'google', 'mês: tarefa só com o dia e evento do Google de dia inteiro aparecem');
+  check(m.dias['2026-12-01'].n === 9 && m.dias['2026-12-01'].it.length === 6 && m.dias['2026-12-01'].it[0].ok, 'mês: dia cheio manda 6 títulos e o total; a feita vai marcada');
+  check(!m.dias['2026-11-11'].it.some(i => i.t === 'Atrasada') && m.dias['2026-11-10'].it[0].t === 'Atrasada' && !m.dias['2026-11-19'], 'mês: a atrasada fica no dia dela e dia vazio não é enviado');
+
   console.log('[2] Quando envia');
   let a = await n();
   await p.evaluate(() => { for (let i = 0; i < 5; i++) Store.save(); }); await p.clock.runFor(600);
@@ -72,6 +84,10 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   await p.keyboard.press('Escape'); await p.clock.runFor(800); await p.waitForTimeout(200);
   await p.evaluate(() => window.__fire('appUrlOpen', { url: 'flowfire://agenda' })); await p.waitForTimeout(200);
   check(await p.evaluate(() => App.route === 'agenda' && App.ui.agendaDate === U.today()), 'app aberto: vai para a Agenda de hoje');
+  await p.evaluate(() => window.__fire('appUrlOpen', { url: 'flowfire://dia/2026-12-01' })); await p.waitForTimeout(200);
+  check(await p.locator('.in-tab.active').textContent() === 'Mês' && await p.locator('.calx-d.sel[data-k="2026-12-01"]').count() === 1, 'toque num dia do mês: abre a aba Mês nele');
+  await p.evaluate(() => window.__fire('appUrlOpen', { url: 'flowfire://dia/2026-13-45' })); await p.waitForTimeout(150);
+  check(await p.evaluate(() => Cal.st('home').sel) === '2026-12-01', 'dia que não existe é ignorado');
   check(p.errs.length === 0, 'sem erros na página' + (p.errs[0] ? ': ' + p.errs[0] : ''));
   const f = await nova('gestao-rotina-teste.html', 'flowfire://agenda');
   check(await f.p.evaluate(() => App.route) === 'agenda', 'app fechado: abre direto na Agenda');
@@ -86,7 +102,7 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
       const el = document.body.appendChild(document.createElement('i')), rgb = c => { el.style.color = c; return getComputedStyle(el).color; };
       const r = lista.filter(([v, hex]) => rgb(`var(${v})`) !== rgb(hex)).map(([v, hex]) => `${v} ${hex} ≠ ${rgb(`var(${v})`)}`); el.remove(); return r;
     }, [tema, lista]);
-    check(lista.length === 10 && !dif.length, `tema ${tema}: 10 cores iguais ao CSS ${dif.join('; ')}`);
+    check(lista.length === 16 && !dif.length, `tema ${tema}: 16 cores iguais ao CSS ${dif.join('; ')}`);
   }
   const web = await b.newPage(); await web.goto('http://localhost:8765/dist/gestao-rotina.html'); await web.waitForTimeout(400);
   check(await web.evaluate(() => { Store.save(); return Widget.timer === null; }), 'no navegador não faz nada');

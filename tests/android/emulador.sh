@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Teste do widget num Android de verdade (emulador). Roda no GitHub (.github/workflows/apk-teste.yml), com o APK debug já gerado:
-# abre o app, anota itens pelo app web, confere o widget (WidgetTest.java) e o toque nele. As imagens saem no registro da execução.
+# Teste dos widgets num Android de verdade (emulador). Roda no GitHub (.github/workflows/apk-teste.yml), com o APK debug já gerado:
+# abre o app, anota itens pelo app web, confere os widgets (WidgetTest.java) e o toque neles. As imagens saem no registro da execução.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 PKG=app.gestaorotina.lideranca
@@ -23,7 +23,7 @@ adb shell am instrument -w -e class $PKG.WidgetTest $PKG.test/androidx.test.runn
 for f in $(adb shell run-as $PKG ls files/widget | tr -d '\r'); do
   echo "IMAGEM $f $(adb exec-out run-as $PKG cat "files/widget/$f" | base64 -w0)"
 done
-grep -q '^OK (3 tests)' saida.txt
+grep -q '^OK (5 tests)' saida.txt
 
 # Toque no widget: com o app fechado e com o app aberto em outra tela
 adb shell am force-stop $PKG
@@ -31,4 +31,6 @@ adb shell am start -W -a android.intent.action.VIEW -d flowfire://agenda -n $PKG
 node tests/android/app.js agenda
 adb shell am start -W -a android.intent.action.VIEW -d flowfire://agenda -n $PKG/.MainActivity >/dev/null
 node tests/android/app.js agenda-aberta
-echo "Widget conferido no emulador."
+adb shell am start -W -a android.intent.action.VIEW -d flowfire://dia/2026-11-20 -n $PKG/.MainActivity >/dev/null
+node tests/android/app.js dia
+echo "Widgets conferidos no emulador."

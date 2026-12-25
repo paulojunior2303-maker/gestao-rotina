@@ -5,7 +5,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** Recebe do app web (js/widget.js) o resumo dos próximos dias e redesenha o widget da tela inicial. */
+/** Recebe do app web (js/widget.js) o resumo dos dias e redesenha os widgets da tela inicial. */
 @CapacitorPlugin(name = "Widget")
 public class WidgetPlugin extends Plugin {
 
@@ -16,6 +16,7 @@ public class WidgetPlugin extends Plugin {
         try {
             WidgetDados.salvar(getContext(), dados);
             RelogioWidget.atualizar(getContext());
+            MesWidget.atualizar(getContext());
             call.resolve();
         } catch (Exception e) {
             call.reject(e.getMessage() == null ? "Não foi possível atualizar o widget" : e.getMessage());

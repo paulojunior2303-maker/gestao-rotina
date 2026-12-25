@@ -13,13 +13,9 @@ import java.util.List;
  * Medidas na escala 320×320 do app; letras e traços crescem quando o widget é pequeno.
  */
 final class RelogioDesenho {
-    static final class Cores {
-        int fundo, borda, texto, apagado, ponteiro, dia, noite, agenda, tarefa;
-    }
-
     private static final float C = 160, R = 138;
 
-    static Bitmap desenhar(WidgetDados w, int agora, Cores cor, int px, float densidade) {
+    static Bitmap desenhar(WidgetDados w, int agora, WidgetTema cor, int px, float densidade) {
         Bitmap bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bmp);
         cv.scale(px / 320f, px / 320f);
@@ -110,10 +106,10 @@ final class RelogioDesenho {
         return bmp;
     }
 
-    private static void arco(Canvas cv, Paint p, RectF anel, WidgetDados.Item i, WidgetDados w, int agora, Cores cor, float larg) {
+    private static void arco(Canvas cv, Paint p, RectF anel, WidgetDados.Item i, WidgetDados w, int agora, WidgetTema cor, float larg) {
         if (i.s < w.ini || i.s >= w.fim) return;   // fora do expediente: só na lista
         float a1 = ang(i.s, w) + .4f, a2 = Math.max(ang(Math.min(i.e, w.fim), w) - .4f, a1 + 1.1f);
-        int c = i.tarefa ? cor.tarefa : cor.agenda;
+        int c = i.tarefa ? cor.tarefa : cor.reuniao;
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(larg);
         p.setColor(i.feito || i.e <= agora ? comAlfa(c, .32f) : c);
