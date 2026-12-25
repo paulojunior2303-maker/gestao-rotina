@@ -17,6 +17,20 @@ const Capture = {
   DURS: [[15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']],
   WD: ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'],
 
+  /* "segunda via", "quarta câmera", "a segunda visita": número de ordem, não dia da semana. Coisas (ORDEM) valem sempre;
+     o que também cabe num dia (EVENTO: "sexta visita técnica", "sexta sala 3") só conta como ordem depois de artigo ou "minha", "outra"… */
+  ORDEM: /^(?:vias?|vez|cameras?|lentes?|telas?|fontes?|placas?|caixas?|portas?|antenas?|baterias?|gravadora|partes?|etapas?|fases?|tarefas?|opcao|opcoes|versao|copia|remessa|parcelas?|linha|pagina|fileira|prateleira|semana|quinzena|tentativa|chamada|proposta|nota|pessoa|chance|mao)$/,
+  EVENTO: /^(?:unidade|loja|torre|sala|rua|visitas?|reuniao|entrega|vistoria|instalacao|manutencao|ligacao|conversa|turma|equipe|revisao|cobranca|consulta|aula|prova)$/,
+  /* O primeiro dia da semana citado no texto (já normalizado), ou undefined */
+  diaSemana(t) {
+    for (const m of t.matchAll(/(?:(\w+) )?\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)\b(?: (\w+))?/g)) {
+      const [, antes = '', dia, depois = ''] = m;
+      if (/^(?:sabado|domingo)$/.test(dia)) return dia;
+      if (Capture.ORDEM.test(depois) || (Capture.EVENTO.test(depois) && /^(?:a|as|da|pela|uma|minha|sua|nossa|essa|esta|outra)$/.test(antes))) continue;
+      return dia;
+    }
+  },
+
   norm: s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(),
 
   /* Lê o texto e devolve o que conseguiu entender: { date, time, dur, who } (cada um pode faltar) */
@@ -36,8 +50,8 @@ const Capture = {
         if (!m[3] && k < base) k = `${y + 1}-${U.pad(mo)}-${U.pad(d)}`;
         out.date = k;
       }
-    } else if ((m = t.match(/\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/))) {
-      const wd = Capture.WD.indexOf(m[1]);
+    } else if ((m = Capture.diaSemana(t))) {
+      const wd = Capture.WD.indexOf(m);
       let k = base; for (let i = 0; i < 7 && U.weekday(k) !== wd; i++) k = U.addDays(k, 1);
       out.date = k;
     } else if ((m = t.match(/\bdia (\d{1,2})\b/))) {

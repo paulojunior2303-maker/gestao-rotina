@@ -42,6 +42,15 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(P[6].who === 'João' && P[6].time === '14:30', 'nome sem acento e "14:30"');
   check(!P[7].date && !P[7].time && !P[7].dur && !P[7].who, 'texto comum não inventa nada');
 
+  // Número de ordem não é dia da semana (hoje é quarta, 11/11)
+  const dia = l => p.evaluate(l => l.map(x => Capture.parse(x).date || ''), l);
+  const ORD = ['Pedir segunda via do boleto', 'Trocar a quarta câmera', 'Limpar a quinta lente', 'Segunda tarefa', 'trocar cabo na sexta câmera do bloco B', 'Fazer a segunda etapa', 'Preparar a segunda visita ao cliente', 'ligar pela segunda vez'];
+  const lidos = await dia(ORD);
+  check(lidos.every(x => !x), `"segunda via", "quarta câmera", "segunda tarefa"… ficam sem data (${lidos.map((x, i) => x && ORD[i]).filter(Boolean).join('; ') || 'todas'})`);
+  const DIAS = { 'reunião segunda': 16, 'segunda às 9h visita': 16, 'segunda-feira ligar para o cliente': 16, 'ligar na quinta para o João': 12, 'sexta visita técnica no cliente': 13, 'segunda reunião com a diretoria': 16, 'entregar até quarta': 11, 'relatório toda segunda': 16, 'na segunda trocar câmera': 16, 'sexta: câmera do portão': 13, 'pedir segunda via na sexta': 13, 'reunião sexta sala 3': 13, 'segunda via do boleto dia 20': 20 };
+  const dd = await dia(Object.keys(DIAS));
+  check(Object.values(DIAS).every((d, i) => dd[i] === `2026-11-${d}`), `o dia da semana de verdade continua valendo (${dd.map((x, i) => x === `2026-11-${Object.values(DIAS)[i]}` ? '' : Object.keys(DIAS)[i] + ' → ' + x).filter(Boolean).join('; ') || 'todos'})`);
+
   // ---- Início: + abre um campo só (issue #2, Fase 1). Antes abria cinco abas de tipo e um formulário com dia, horário, prioridade,
   //      duração, repetir, quem faz e observação; por isso as verificações daqueles campos no "+" foram trocadas.
   await go('dashboard');

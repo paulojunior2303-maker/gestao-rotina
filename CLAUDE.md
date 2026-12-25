@@ -67,7 +67,7 @@ e diga o que mudou e como testar no celular.
   `Tasks.form` (Editar tarefa): Prioridade, Duração, Dia, Horário, Quem faz, Repetir e Observação, dois por linha também no celular (`.form-grid:has(.tk-form-dica)`); **sem** categoria,
   status e data de início (ficam como estão; status pelos botões da lista). Ao editar, `description` + `notes` antigas viram um campo só ("Observação").
 - **Anotação rápida** (`js/captura.js`, `Capture`): um campo de texto único.
-  `Capture.parse` lê, sem internet, data/horário/duração/nome da equipe. Imprevisto com tempo
+  `Capture.parse` lê, sem internet, data/horário/duração/nome da equipe. Número de ordem não é dia (`Capture.diaSemana`: "segunda via", "quarta câmera"). Imprevisto com tempo
   (`Capture.encaixarAgora`) entra na agenda **agora** e empurra o resto (a atividade em andamento continua depois), com "Desfazer". Testes: `tests/captura.test.js`.
 - **Recursos do dia a dia que ficaram**: `js/replan.js` (`Replan`, "Reorganizar meu dia" no menu da Agenda; `Replan.fromNow` adianta a agenda quando um imprevisto
   termina antes); tarefas que se repetem (`task.repeat` diaria|semanal|quinzenal|mensal, `repeatDay`; `Tasks.setStatus` cria a próxima e a apaga ao reabrir);
