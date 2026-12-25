@@ -225,7 +225,7 @@ const Store = {
     if (touch) this.marcarApagados(); else if (this.state) this._ids = this.idsAtuais();
     if (touch && this.state) { this.state.meta = this.state.meta || {}; this.state.meta.updatedAt = Date.now(); }
     if (this.persistent) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); this.lastSaved = new Date(); }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); this.lastSaved = new Date(); this.cheio = false; }
       catch (e) {
         // Memória do navegador cheia (limite ~5 MB): continua tentando nas próximas gravações e avisa uma vez, com o que fazer
         let ok = false; try { localStorage.setItem('__teste__', '1'); localStorage.removeItem('__teste__'); ok = true; } catch (x) { /* sem armazenamento */ }

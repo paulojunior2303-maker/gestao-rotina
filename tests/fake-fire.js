@@ -5,11 +5,15 @@ const fake = ident => {   // roda dentro da página
   let user = JSON.parse(localStorage.getItem('__ffuser') || 'null'), auth = [], ls = [], qls = [];
   const setUser = u => { user = u; localStorage.setItem('__ffuser', JSON.stringify(u)); auth.forEach(cb => cb(u)); };
   const run = async l => l.cb(await window.__ffDQuery(l.col, l.w));
-  window.__ffNotify = async () => { if (user) { const all = await window.__ffGet(user.uid); ls.forEach(cb => cb(all)); } for (const l of qls) await run(l); };
+  window.__ffLista = all => ls.forEach(cb => cb(all));   // a nuvem manda uma lista qualquer (ex.: vazia)
+  window.__ffNotify = async () => { if (window.__ffCai) return; if (user) { const all = await window.__ffGet(user.uid); ls.forEach(cb => cb(all)); } for (const l of qls) await run(l); };
   window.__fireFake = {
     onAuth: cb => { auth.push(cb); setTimeout(() => cb(user), 0); return () => {}; },
     signInPopup: async () => setUser(ident), signInToken: async () => setUser(ident), signOut: async () => setUser(null),
-    getAll: uid => window.__ffGet(uid), set: (uid, id, data) => window.__ffSet(uid, id, data), del: (uid, id) => window.__ffDel(uid, id),
+    getAll: async uid => { if (window.__ffCai) throw new Error('unavailable'); return window.__ffGet(uid); },
+    // __ffCai: sem internet (o envio só responde quando ela volta, como no Firestore); __ffRecusa: a nuvem recusa
+    set: async (uid, id, data) => { if (window.__ffRecusa) throw new Error('unavailable'); while (window.__ffCai) await new Promise(r => setTimeout(r, 50)); return window.__ffSet(uid, id, data); },
+    del: (uid, id) => window.__ffDel(uid, id),
     listen: (uid, cb) => { ls.push(cb); setTimeout(() => window.__ffNotify(), 0); return () => { ls = ls.filter(x => x !== cb); }; },
     d: {
       get: p => window.__ffDGet(p.join('/')), set: (p, data, merge) => window.__ffDSet(p.join('/'), data, !!merge),

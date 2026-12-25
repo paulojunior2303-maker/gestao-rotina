@@ -201,7 +201,8 @@ const App = {
     Drive.auto();
     Fire.init();
     Gravador.init();
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Drive.auto(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { Drive.auto(); Fire.retomar(); } });
+    window.addEventListener('online', () => Fire.retomar());
     // Tarefas em colunas no computador e em lista no celular: refaz a tela ao cruzar a largura de 901 px
     if (window.matchMedia) matchMedia('(min-width: 901px)').addEventListener('change', () => { if (this.route === 'tarefas' && !document.querySelector('.modal-wrap')) this.render(); });
     if (!CANAL_TESTE && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !Cloud.available() && !Native.available()) navigator.serviceWorker.register('sw.js').catch(() => {});

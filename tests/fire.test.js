@@ -85,6 +85,27 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await W(A, 800);
   check(!(await titles(A)).includes('Feita no A enquanto isso'), 'o outro aparelho também apaga');
 
+  console.log('\n[8] Internet ruim não apaga nem perde nada');
+  const n8 = await A.evaluate(() => S.tasks.length);
+  await A.evaluate(() => __ffLista({})); await W(A);
+  check(await A.evaluate(() => S.tasks.length) === n8 && await A.evaluate(() => S.routine.length) === 12, 'lista vazia vinda da nuvem não apaga os dados do aparelho');
+  await A.evaluate(t => { window.__ffRecusa = true; S.tasks.push(t); commit(); }, mk('r1', 'Recusada pela nuvem')); await W(A, 1800);
+  check(await A.evaluate(() => Fire.state === 'error' && Fire.pendente && Fire.last.tasks !== Fire.split(S).tasks), 'envio recusado: o app sabe que a tarefa ainda não subiu');
+  await A.reload(); await W(A, 2000);
+  check((await titles(A)).includes('Recusada pela nuvem') && nuvem.u1.tasks.v.includes('Recusada pela nuvem'), 'fechou e abriu depois da falha: a tarefa continua no aparelho e sobe');
+  await A.evaluate(t => { window.__ffCai = true; S.tasks.push(t); commit(); }, mk('r2', 'Feita sem internet')); await W(A, 1600);
+  await A.evaluate(t => { S.tasks.push(t); commit(); }, mk('r3', 'Outra sem internet')); await W(A, 1600);
+  check(!nuvem.u1.tasks.v.includes('Outra sem internet') && await A.evaluate(() => Fire.pendente), 'sem internet: fica no aparelho, esperando');
+  await A.evaluate(() => { window.__ffCai = false; }); await W(A, 3000);
+  check(nuvem.u1.tasks.v.includes('Feita sem internet') && nuvem.u1.tasks.v.includes('Outra sem internet') && !(await A.evaluate(() => Fire.pendente)), 'a internet voltou: as duas sobem sozinhas');
+  await W(B, 500); check((await titles(B)).includes('Outra sem internet'), 'e chegam no outro aparelho');
+  const guarda = nuvem.u1.tasks.v; nuvem.u1.tasks.v = '{quebrado';
+  const n9 = await A.evaluate(() => S.tasks.length);
+  await A.reload(); await W(A, 1500);
+  check(await A.evaluate(() => S.tasks.length) === n9 && await A.evaluate(() => Fire.state) === 'error', 'documento ilegível na nuvem: o app avisa e não mexe nos dados do aparelho');
+  nuvem.u1.tasks.v = guarda; await A.evaluate(() => Fire.retomar()); await W(A, 1200);
+  check(await A.evaluate(() => Fire.state) === 'on', 'com a nuvem normal de novo, volta a sincronizar');
+
   const errs = pages.flatMap(p => p.errs);
   check(!errs.length, 'nenhum erro de JavaScript' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   console.log(`\nRESULTADO: ${pass} ok, ${fail} falhas`);
