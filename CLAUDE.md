@@ -195,7 +195,7 @@ e diga o que mudou e como testar no celular.
   - **Imprevisto em 1 toque** (`.in-imp`, no topo de Hoje): só o que aconteceu e a duração. Começa no minuto em que é registrado; `Capture.plano`/`empurrar` mudam rotina **e** tarefas com horário, só o necessário;
     compromissos, Google, intervalo e horário fixo não andam. A prévia e o aviso mostram os novos horários; "Desfazer imprevisto" devolve tudo. Fica em Agora até "Resolvido". Testes: `tests/imprevisto.test.js`.
   - **Avisos** (`UI.toast`, `UI.limparAvisos`): um por vez; os que têm botão somem quando os dados mudam (`commit`) e quando uma janela abre. Todo "Desfazer" tem nome ("Desfazer mudança de dia") e `feito`. Testes: `tests/avisos.test.js`.
-  - **Contadores**: "até domingo" = de hoje ao próximo domingo (`Cal.ateDomingo`), sem atrasadas; a lista de Hoje é "Resto de hoje". Atividade de exemplo (`D.exemplo`: nome termina em "(exemplo)") não conta em nada. Testes: `tests/contadores.test.js`.
+  - **Contadores**: "até domingo" = de hoje ao próximo domingo (`Cal.ateDomingo`), sem atrasadas; a lista de Hoje é "Resto de hoje". Atrasada em Agora/Próxima/Foco leva o selo "atrasada" no cartão, e a seção vira "Outras atrasadas". Atividade de exemplo (`D.exemplo`: nome termina em "(exemplo)") não conta em nada. Testes: `tests/contadores.test.js`.
   - **Triagem** (`Tasks.triar`, caixa de entrada e Sem data): Hoje, Amanhã, Semana (segunda que vem, com a data no botão) e Arquivar; idade (`Tasks.idade`). `status: 'arquivada'` não é aberta nem apagada:
     aba Arquivadas em Tarefas, "Desarquivar" no ⋯, e ganhar um dia a traz de volta. Testes: `tests/triagem.test.js`.
 - **Testes antes do APK**: o `android-apk.yml` tem o job `testes` (Playwright 1.63 + `tests/run.sh`); o job `apk` só roda se ele passar.
