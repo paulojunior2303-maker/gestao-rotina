@@ -49,7 +49,7 @@ Views.dashboard = {
       const nome = x ? x.title : i.title, late = x && D.taskLate(x);
       const quando = !i ? [x.dueDate === U.today() && x.dueTime ? x.dueTime : '', x.responsible ? U.esc(x.responsible) : ''].filter(Boolean).join(' · ')
         : `${U.fromMin(i.s)}${i.fim ? ' – ' + U.fromMin(i.e) : ''} · ${i.s > n ? Relogio.falta(i, n) : i.fim ? `termina em ${U.fmtDur(Math.max(1, i.e - n))}` : i.s === n ? 'começa agora' : `começou há ${U.fmtDur(n - i.s)}`}`;
-      const alvo = x ? `data-act="tkEdit" data-id="${x.id}"` : i.bloco ? `data-act="goAgenda" data-d="${U.today()}"` : `data-act="evView" data-id="${i.id}"`;
+      const alvo = x ? `data-act="tkEdit" data-id="${x.id}"` : i.bloco ? `data-act="goAgenda" data-d="${U.today()}"` : `data-act="${i.act}" data-id="${i.id}"`;
       return `<div class="hj-ag ${tag === 'Próxima' ? 'prox' : ''} ${i && i.oc ? 'oc' : ''}">${x ? Tasks.botao(x, late) : `<span class="hj-ic">${U.icon(i.oc ? 'alert' : i.bloco ? 'clock' : 'calendar', 17)}</span>`}
         <div class="hj-ag-tx" role="button" tabindex="0" ${alvo}><span class="hj-tag">${tag}</span><strong>${U.esc(nome)}</strong>${quando ? `<small>${quando}</small>` : ''}</div>${x ? Tasks.iniciar(x) : ''}</div>`;
     };
@@ -63,6 +63,12 @@ Views.dashboard = {
     return `<div class="task pendente hj-ev ${passou || e.registro ? 'passou' : ''}"><span class="hj-ic">${U.icon(Meetings.isMeeting(e) ? 'users' : 'calendar', 17)}</span>
       <div class="tk-body" role="button" tabindex="0" data-act="evView" data-id="${e.id}"><div class="tk-title">${U.esc(e.title)}${H.demo(e)}</div><div class="tk-meta">${[e.time || 'dia todo', Cal.TYPES[Meetings.isMeeting(e) ? 'reuniao' : 'evento'].toLowerCase(), e.registro ? 'registrada' : passou ? 'já passou' : ''].filter(Boolean).join(' · ')}</div></div></div>`;
   },
+  /* Evento do Google: igual, só leitura */
+  eventoGoogle(e) {
+    const passou = e.end && U.toMin(e.end) <= U.nowMin();
+    return `<div class="task pendente hj-ev hj-google ${passou ? 'passou' : ''}"><span class="hj-ic">${U.icon('calendar', 17)}</span>
+      <div class="tk-body" role="button" tabindex="0" data-act="gcView" data-id="${e.id}"><div class="tk-title">${U.esc(e.titulo)}</div><div class="tk-meta">${e.time ? `${e.time} – ${e.end}` : 'dia todo'} · Google${passou ? ' · já passou' : ''}</div></div></div>`;
+  },
   hojeHtml() {
     const t = U.today(), ag = this.agora();
     const usados = new Set([...ag.run, ...ag.agora, ...(ag.prox ? [ag.prox] : [])].map(i => i.id).filter(Boolean));
@@ -72,7 +78,7 @@ Views.dashboard = {
     const ab = S.tasks.filter(x => OPEN(x.status) && !usados.has(x.id));
     const atr = ab.filter(D.taskLate).sort((a, b) => P(a) - P(b) || a.dueDate.localeCompare(b.dueDate) || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
     // De hoje: primeiro o que tem horário, em ordem; depois as sem horário, as importantes antes
-    const hoje = [...ab.filter(x => x.dueDate === t && !D.taskLate(x)).map(x => ({ h: x.dueTime || '99', p: P(x), html: Tasks.linha(x) })), ...eventos.map(e => ({ h: e.time || '00', p: 0, html: this.evento(e) }))]
+    const hoje = [...ab.filter(x => x.dueDate === t && !D.taskLate(x)).map(x => ({ h: x.dueTime || '99', p: P(x), html: Tasks.linha(x) })), ...eventos.map(e => ({ h: e.time || '00', p: 0, html: this.evento(e) })), ...GCal.noDia(t).filter(e => !usados.has(e.id)).map(e => ({ h: e.time || '00', p: 0, html: this.eventoGoogle(e) }))]
       .sort((a, b) => a.h.localeCompare(b.h) || a.p - b.p);
     const caixa = ab.filter(x => !x.dueDate).sort((a, b) => P(a) - P(b) || (b.createdAt || '').localeCompare(a.createdAt || ''));
     const feitas = S.tasks.filter(x => x.status === 'concluida' && x.completedAt && U.key(new Date(x.completedAt)) === t).sort((a, b) => b.completedAt.localeCompare(a.completedAt));
@@ -98,7 +104,7 @@ Views.dashboard = {
     ${Updater.banner()}
     ${this.topo()}
     <div class="in-painel" id="in-painel" role="tabpanel" aria-labelledby="in-tab-${mes ? 'mes' : 'hoje'}">
-    ${mes ? `<section class="card cal-card cal-home">${Cal.render('home')}${Cal.day('home')}</section>` : this.hojeHtml() + this.avisos()}</div>`;
+    ${mes ? `${GCal.aviso()}<section class="card cal-card cal-home">${Cal.render('home')}${Cal.day('home')}</section>` : this.hojeHtml() + this.avisos()}</div>`;
   },
   /* iPhone no Safari (ainda não instalado): ensina a pôr na Tela de Início. Some ao tocar em "Entendi" (vale por aparelho). */
   ehIphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },

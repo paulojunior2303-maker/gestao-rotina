@@ -1577,3 +1577,17 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
   .hj.duas { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; align-items: start; }
   .hj-lista .tk-grp:first-child { padding-top: 0; }
 }
+
+/* Google Calendar (Fase 8): eventos só de leitura, com cor própria, e a linha discreta de "Atualizar" */
+:root { --t-google: #2f74b8; }
+:root[data-theme="dark"] { --t-google: #6fb0ea; }
+:root[data-contraste="alto"] { --t-google: #1f5a96; }
+.calx-dots i.t-google, i.t-google, .legend i.t-google { background: var(--t-google); }
+.calx-chip.t-google { border-color: var(--t-google) !important; border-left-style: solid; }
+.calx-it.t-google::before { background: var(--t-google); }
+.hj-lista .hj-google { --fx: var(--t-google); }
+.gc-aviso { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.gc-aviso span { flex: 1; min-width: 0; }
+.gc-aviso .btn { min-height: 44px; }
+.check.gc-cal { min-height: 44px; }
+.check.gc-cal input:checked + span { text-decoration: none; color: var(--text); }

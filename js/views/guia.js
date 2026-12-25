@@ -68,6 +68,13 @@ Views.guia = {
       'O app guarda uma <strong>cópia de segurança</strong> por dia e outra antes de receber, juntar, restaurar ou apagar dados. Para voltar atrás: <strong>Configurações → Dados → Ver cópias</strong>.',
       'Essas cópias ficam no aparelho. Para ter uma fora dele, use <strong>Exportar arquivo</strong> ou <strong>Guardar no Google Drive</strong>.',
     ]))}
+    ${sec('google', 'calendar', 'Google Calendar', li([
+      'Ligue em <strong>Configurações → Outros ajustes → Google Calendar</strong>, em cada aparelho que você usa.',
+      'O que tem <strong>dia e horário</strong> no app aparece no seu Google, num calendário separado do FlowFire. Vão só o título e o horário.',
+      'Seus eventos do Google aparecem em Hoje, no Mês e na Agenda. São só leitura: toque num deles e em <strong>Abrir no Google</strong> para mudar.',
+      'Item do FlowFire se muda no FlowFire. O que você alterar nele pelo Google volta a ser como está no app.',
+      'No computador, o Google pede um toque em <strong>Atualizar</strong> de tempos em tempos.',
+    ]))}
     ${sec('agenda', 'clock', 'Agenda e imprevistos', li([
       'O botão <strong>Agenda</strong>, na barra de baixo, abre o dia por horário: sua rotina e as tarefas, tudo junto. A semana fica em cima.',
       'No dia de hoje a Agenda tem o <strong>relógio</strong>: cada compromisso ou tarefa com horário vira um arco. Toque no arco para ver o que é.',

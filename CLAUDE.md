@@ -192,6 +192,14 @@ e diga o que mudou e como testar no celular.
   (`Drive.connected()`) até entrar na conta: `trazerParaConta` junta o que está no Drive e `aposentar` desliga. O arquivo antigo nunca é apagado.
   Android: `GooglePlugin.java` (AuthorizationClient do play-services-auth; cliente OAuth Android = pacote + SHA-1 da chave de release).
   Site: Google Identity Services com o cliente Web (token ~1 h em sessionStorage). Projeto Google Cloud do usuário. `tests/drive.test.js` simula a API do Drive.
+- **Google Calendar (issue #2, Fase 8)** (`js/gcal.js`, `GCal`; autorização comum com o Drive em `js/google.js`, `GoogleAuth`): **sem mão dupla**. Configurações → Outros ajustes → Google Calendar; a ligação é por aparelho (`localStorage['ff-gcal'+CANAL_SUF]`).
+  - **Envia** tarefas e `S.events` com dia **e** horário (só título, início e fim; nunca observações, nomes ou atas) para um calendário do app ("FlowFire"; no teste "FlowFire (teste)"), achado pela marca na descrição.
+    Sem rotina, exemplos, canceladas, nem o que passou há mais de 30 dias. O número do evento sai do id do item (`evId`): dois aparelhos não duplicam. O que mudarem lá num item do app é desfeito.
+  - **Só apaga com prova** (não afrouxar): o item existe aqui sem dia/horário, ou está em `S.meta.apagados`. Item desconhecido fica. Com a Conta FlowFire atrasada (`contaEmDia`), não envia.
+    Calendário apagado no Google: para e avisa (`sumiu`), não recria sozinho.
+  - **Lê** os calendários da pessoa (30 dias para trás, 92 para a frente) para `ff-gcal-lidos`: **nunca** em `S`, na conta, no backup ou na IA. Entram por `GCal.noDia` (Cal.itemsOn, Hoje, relógio) e `GCal.ocupados` (horários livres e Reorganizar).
+  - Permissões: `calendar.app.created` (escreve só no que o app criou), `calendar.events.readonly` e `calendar.calendarlist.readonly`. Precisa da Google Calendar API ativada no projeto Google Cloud do usuário.
+    No site o token dura ~1 h e só se renova com um toque (`.gc-aviso`); no Android renova sozinho. Testes: `tests/gcal.test.js` (Google simulado em `tests/fake-gcal.js`).
 - **iPhone (PWA na Tela de Início; não há app iOS)**: metas `apple-mobile-web-app-*`, `viewport-fit=cover`, `apple-touch-icon` = `icon-180.png`
   (gerado por `node tools/icone-iphone.js`, junto com `icon-512.png`; o `build.py` troca por endereço completo, menos no teste, que usa `teste/icon-180.png`).
   `Theme.apply` troca a barra de status (escuro: `black-translucent`; claro: `default`). Campos com 16 px só no iOS (`@supports (-webkit-touch-callout: none)`, evita zoom).

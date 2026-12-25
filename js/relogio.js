@@ -33,6 +33,7 @@ const Relogio = {
       const s = U.toMin(x.dueTime), d = Number(x.dur) || 0;
       out.push({ k: 't:' + x.id, id: x.id, tipo: 'tarefa', title: x.title, s, e: s + (d || this.MIN_FIM), fim: !!d, done: x.status === 'concluida', act: 'tkEdit' });
     });
+    GCal.noDia(k).filter(e => e.time).forEach(e => { const s = U.toMin(e.time); out.push({ k: 'g:' + e.id, id: e.id, tipo: 'agenda', title: e.titulo, s, e: Math.max(U.toMin(e.end), s + 5), fim: true, done: false, act: 'gcView' }); });
     return out.sort((a, b) => a.s - b.s || a.e - b.e);
   },
   /* Próximo item do dia: o que está acontecendo ou o primeiro que ainda vai começar */
@@ -106,7 +107,7 @@ const Relogio = {
   },
   card(i, eProx, agora) {
     const tipo = i.tipo === 'tarefa' ? 'Tarefa' : eProx ? 'Próximo compromisso' : 'Agenda';
-    const quando = U.fromMin(i.s) + (i.tipo === 'tarefa' && i.fim ? ' – ' + U.fromMin(i.e) : '');
+    const quando = U.fromMin(i.s) + (i.fim ? ' – ' + U.fromMin(i.e) : '');
     const falta = this.falta(i, agora);
     return `<div class="rlx-card ${i.tipo}" aria-live="polite">
       <div class="rlx-card-tx"><small>${tipo}</small><strong>${U.esc(i.title)}</strong><span>${quando} · <b class="${falta === 'acontecendo agora' ? 'agora' : ''}">${falta}</b></span></div>

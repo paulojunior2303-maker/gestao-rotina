@@ -4,7 +4,8 @@
      A permissão (calendar.app.created) não deixa o app escrever em nenhum outro calendário. O que for mudado lá num item do app volta a ser como está no app.
    - Só APAGA do Google com prova: o item existe aqui e perdeu dia/horário (ou foi cancelado), ou está na lista de apagados (S.meta.apagados).
      Item que este aparelho simplesmente não conhece fica quieto: aparelho novo, vazio ou atrasado não limpa o calendário.
-   - A ligação vale por aparelho (localStorage) e nada do Google entra em S. O número do evento sai do id do item, então dois aparelhos não duplicam. */
+   - LÊ os eventos dos outros calendários da pessoa e mostra junto com o dia, só leitura. Ficam numa cópia à parte (LIDOS): nunca em S, na conta, no backup ou na IA.
+   - A ligação vale por aparelho (localStorage). O número do evento sai do id do item, então dois aparelhos não duplicam. */
 const GCal = {
   ...GoogleAuth,
   SERVICO: 'Google Calendar',
@@ -14,10 +15,12 @@ const GCal = {
   TOKEN_KEY: 'ff-gcal-token' + CANAL_SUF,
   NOME: 'FlowFire' + (CANAL_TESTE ? ' (teste)' : ''),
   MARCA: `[flowfire:${CANAL_TESTE ? 'teste' : 'oficial'}]`,   // na descrição do calendário: acha o certo mesmo se a pessoa trocar o nome
+  LIDOS: 'ff-gcal-lidos' + CANAL_SUF,
+  FUTURO: 92,         // dias para a frente que são lidos
   PASSADO: 30,        // dias para trás que são enviados e conferidos
   DUR: 30,            // sem duração definida
   state: 'off',       // off | syncing | ok | needs-auth | error
-  erro: '', espera: false, rodando: null, denovo: false, timer: null, falhas: 0, ultima: 0,
+  erro: '', espera: false, rodando: null, denovo: false, timer: null, falhas: 0, ultima: 0, lidoEm: 0, dias: null,
 
   supported() { return Drive.supported(); },
   info() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
@@ -81,6 +84,7 @@ const GCal = {
       const eu = (cals.find(c => c.primary) || {}).id || '';
       if (!this.ligado()) return;
       if (this.info().email !== eu) this.setInfo({ email: eu, calId: '', sumiu: false });   // outra conta Google
+      if (interactive || Date.now() - this.lidoEm > 60000) await this.ler(cals);
       this.espera = !this.contaEmDia();
       if (!this.espera) await this.enviar(cals);
       this.erro = ''; this.falhas = 0;
@@ -93,11 +97,77 @@ const GCal = {
       if (!e.needsAuth) this.timer = setTimeout(() => this.sync(), Math.min(600000, 60000 * 2 ** this.falhas++));   // 1, 2, 4… até 10 min
     }
   },
+
+  /* ---------- Eventos do Google (só leitura) ---------- */
+  nosso(c) { return c.accessRole === 'owner' && (c.description || '').includes(this.MARCA); },
+  /* Começam à vista os calendários da própria pessoa; os que ela só acompanha (feriados, de outras pessoas) ela marca se quiser */
+  mostra(c) { const m = this.info().mostrar || {}; return c.id in m ? m[c.id] : c.dono; },
+  async ler(cals) {
+    const lista = cals.filter(c => !this.nosso(c) && c.accessRole !== 'freeBusyReader').map(c => ({ id: c.id, nome: c.primary ? 'Minha agenda' : c.summaryOverride || c.summary || 'Calendário', dono: c.accessRole === 'owner' }));
+    this.setInfo({ cals: lista });
+    const ver = [...lista.filter(c => this.mostra(c)), ...cals.filter(c => this.nosso(c)).map(c => ({ id: c.id, nome: this.NOME, nosso: true }))];   // no do app, só o que a pessoa criou à mão lá
+    const t = U.today(), per = `timeMin=${encodeURIComponent(U.parse(U.addDays(t, -this.PASSADO)).toISOString())}&timeMax=${encodeURIComponent(U.parse(U.addDays(t, this.FUTURO)).toISOString())}`;
+    const out = (await Promise.all(ver.map(async (c, n) => {
+      const evs = await this.paginas(`${this.cal(c.id)}/events?singleEvents=true&orderBy=startTime&maxResults=2500&${per}`).catch(e => { if (e.status === 403 || e.status === 404) return []; throw e; });
+      return evs.filter(e => !(c.nosso && /^ff([0-9a-f]{2})+$/.test(e.id)) && e.status !== 'cancelled' && e.start && e.end && e.eventType !== 'workingLocation'
+        && !(e.attendees || []).some(a => a.self && a.responseStatus === 'declined'))
+        .map(e => ({ id: `g${n}-${String(e.id).replace(/[^\w-]/g, '')}`, cal: c.nome, titulo: (e.summary || 'Sem título').slice(0, 200), ...(e.start.date ? { s: e.start.date, e: e.end.date } : { s: Date.parse(e.start.dateTime), e: Date.parse(e.end.dateTime) }),
+          ...(e.location ? { local: e.location.slice(0, 200) } : {}), ...(e.transparency === 'transparent' ? { livre: 1 } : {}), link: e.htmlLink || '' }));
+    }))).flat();
+    if (!this.ligado()) return;
+    this.lidoEm = Date.now();
+    this.guardarLidos(out);
+  },
+  guardarLidos(l) {
+    const novo = JSON.stringify(l), antes = JSON.stringify(this.lidos());
+    if (novo === antes) return;
+    this._lidos = l; this.dias = null;
+    try { localStorage.setItem(this.LIDOS, novo); } catch (e) { try { localStorage.removeItem(this.LIDOS); } catch (x) { /* ok */ } }   // memória cheia: o espaço é dos dados do app
+    if (['dashboard', 'agenda'].includes(App.route) && this.livre()) App.render();
+  },
+  lidos() { if (!this._lidos) { try { this._lidos = JSON.parse(localStorage.getItem(this.LIDOS)) || []; } catch (e) { this._lidos = []; } } return this._lidos; },
+  /* Eventos de um dia: { id, titulo, time, end, … }. Dia inteiro: time vazio. Passou da meia-noite: aparece em cada dia, com o trecho dele */
+  noDia(k) {
+    if (!this.dias) {
+      this.dias = {};
+      if (this.ligado()) for (const e of this.lidos()) {
+        const inteiro = typeof e.s === 'string', a = inteiro ? e.s : U.key(new Date(e.s)), z = inteiro ? U.addDays(e.e, -1) : U.key(new Date(Math.max(e.s, e.e - 1)));
+        const hora = x => { const d = new Date(x); return U.fromMin(d.getHours() * 60 + d.getMinutes()); };
+        for (const d of U.daysInRange(a, z < a ? a : z).slice(0, 130)) {
+          const time = inteiro || (d > a && d < z) ? '' : d === a ? hora(e.s) : '00:00';
+          (this.dias[d] = this.dias[d] || []).push({ ...e, time, end: !time ? '' : d < z || U.key(new Date(e.e)) > d ? '23:59' : hora(e.e) });
+        }
+      }
+    }
+    return this.dias[k] || [];
+  },
+  /* Horários realmente ocupados (o Google deixa marcar um evento como "livre") */
+  ocupados(k) { return this.noDia(k).filter(e => e.time && !e.livre && e.end > e.time).map(e => ({ id: e.id, title: e.titulo, start: e.time, end: e.end })); },
+  ver(id) {
+    const e = this.lidos().find(x => x.id === id); if (!e) return;
+    const inteiro = typeof e.s === 'string', a = inteiro ? e.s : U.key(new Date(e.s)), z = inteiro ? U.addDays(e.e, -1) : U.key(new Date(e.e)), h = x => new Date(x).toTimeString().slice(0, 5);
+    const quando = inteiro ? (z > a ? `${U.fmtLong(a)} até ${U.fmtLong(z)}` : `${U.fmtLong(a)}, dia todo`) : a === z ? `${U.fmtLong(a)}, das ${h(e.s)} às ${h(e.e)}` : `${U.fmtLong(a)}, ${h(e.s)}, até ${U.fmtLong(z)}, ${h(e.e)}`;
+    UI.modal({
+      title: e.titulo,
+      body: `<p class="muted">${quando}</p>${e.local ? `<p class="pre">${U.esc(e.local)}</p>` : ''}<p class="muted small">Do Google Calendar (${U.esc(e.cal)}). Para mudar, abra no Google.</p>`,
+      footer: /^https:\/\/(www|calendar)\.google\.com\//.test(e.link) ? `<span class="grow"></span><a class="btn primary" target="_blank" rel="noopener" href="${U.esc(e.link)}">${U.icon('calendar', 15)} Abrir no Google</a>` : '',
+    });
+  },
+  /* Agenda e Mês: só aparece quando falta um toque da pessoa */
+  aviso() {
+    if (!this.ligado()) return '';
+    const sumiu = this.info().sumiu;
+    if (this.state !== 'needs-auth' && !sumiu) return '';
+    const em = this.info().em;
+    return `<div class="gc-aviso">${U.icon('calendar', 16)}<span>${sumiu ? 'O calendário do FlowFire foi apagado no Google.' : `Google Calendar${em ? ` atualizado em ${U.fmtDateTime(new Date(em).toISOString())}` : ' parado'}.`}</span>
+      ${sumiu ? '<button class="btn sm ghost" data-act="cfgJump" data-id="gcal">Ver</button>' : '<button class="btn sm ghost" data-act="gcSync">Atualizar</button>'}</div>`;
+  },
+
   aguardar() { clearTimeout(this.timer); this.timer = setTimeout(() => this.contaEmDia() ? this.sync() : this.aguardar(), 5000); },
   async enviar(cals) {
     const i = this.info();
     if (i.sumiu) return;
-    const nosso = cals.find(c => c.accessRole === 'owner' && (c.description || '').includes(this.MARCA));
+    const nosso = cals.find(c => this.nosso(c));
     let calId = nosso ? nosso.id : i.calId;
     if (!calId) calId = (await this.api('/calendars', 'POST', { summary: this.NOME, description: `Criado pelo app FlowFire com o que tem dia e horário. Mude no app: o que for alterado aqui volta a ser como está lá. ${this.MARCA}` })).id;
     this.setInfo({ calId });
@@ -139,7 +209,7 @@ const GCal = {
   /* ---------- Ligar e desligar ---------- */
   async ligar() {
     try { await this.getToken(true); } catch (e) { return UI.toast(e.message, 'error'); }
-    this.setInfo({ on: true });
+    this.setInfo({ on: true }); this.dias = null;
     await this.sync({ interactive: true });
     if (this.state === 'ok') UI.toast(`Google Calendar ligado. O que tem dia e horário aparece lá no calendário "${this.NOME}".`);
     else UI.toast(this.erro, 'error');
@@ -148,7 +218,7 @@ const GCal = {
     const m = UI.modal({
       title: 'Desligar o Google Calendar?',
       body: `<p>Este aparelho para de enviar e de mostrar os eventos do Google. Suas tarefas e compromissos continuam no app.</p>
-        ${this.info().calId ? `<label class="check"><input type="checkbox" name="apagar"> <span>Apagar também o calendário "${this.NOME}" do Google, com tudo o que há nele</span></label>` : ''}`,
+        ${this.info().calId ? `<label class="check gc-cal"><input type="checkbox" name="apagar"> <span>Apagar também o calendário "${this.NOME}" do Google, com tudo o que há nele</span></label>` : ''}`,
       footer: '<span class="grow"></span><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-yes>Desligar</button>',
     });
     m.el.querySelector('[data-no]').onclick = () => m.close();
@@ -160,7 +230,8 @@ const GCal = {
         catch (e) { if (e.status !== 404 && e.status !== 410) return UI.toast('Não consegui apagar o calendário, então continua ligado. ' + e.message, 'error'); }
       }
       clearTimeout(this.timer); this.esquecerToken();
-      try { localStorage.removeItem(this.KEY); } catch (e) { /* ok */ }
+      try { localStorage.removeItem(this.KEY); localStorage.removeItem(this.LIDOS); } catch (e) { /* ok */ }
+      this._lidos = null; this.dias = null; this.lidoEm = 0;
       this.erro = ''; this.espera = false; this.falhas = 0; this.state = 'off'; App.render();
       UI.toast(apagar ? 'Google Calendar desligado e calendário apagado.' : 'Google Calendar desligado.');
     };
@@ -168,9 +239,10 @@ const GCal = {
 
   /* ---------- Interface ---------- */
   setState(s) {
+    const antes = this.fixo; if (s !== 'syncing') this.fixo = s;   // último estado que não é "atualizando"
     this.state = s;
     const el = document.getElementById('gc-st'); if (el) el.innerHTML = this.statusHtml();
-    if (s !== 'syncing' && App.route === 'config' && this.livre()) App.render();
+    if (s !== 'syncing' && this.livre() && (App.route === 'config' || (s !== antes && [s, antes].includes('needs-auth') && ['agenda', 'dashboard'].includes(App.route)))) App.render();
   },
   /* Pode redesenhar a tela sem atrapalhar quem está digitando ou com uma janela aberta? */
   livre() { const a = document.activeElement; return !document.querySelector('.modal-wrap') && !(a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName)); },
@@ -188,13 +260,15 @@ const GCal = {
     if (!this.supported()) return '';
     const on = this.ligado();
     return dob(on ? `Ligado${this.info().email ? ' · ' + U.esc(this.info().email) : ''}` : 'Desligado')('gcal', 'Google Calendar',
-      `O que tem dia e horário no app aparece no seu Google, num calendário separado chamado "${this.NOME}".`, on ? `
+      `O que tem dia e horário no app aparece no seu Google, num calendário separado chamado "${this.NOME}". E os seus eventos do Google aparecem aqui, junto com o seu dia.`, on ? `
       <p id="gc-st" role="status">${this.statusHtml()}</p>
       <div class="row-actions wrap">
         ${this.info().sumiu ? `<button class="btn primary" data-act="gcRecriar">${U.icon('plus', 15)} Criar o calendário de novo</button>` : ''}
         <button class="btn" data-act="gcSync">${U.icon('undo', 15)} Atualizar agora</button>
         <button class="btn ghost danger-text" data-act="gcDesligar">Desligar</button>
       </div>
+      ${(this.info().cals || []).length ? `<h4>Mostrar no app</h4><p class="muted small">Só leitura: para mudar um evento do Google, abra no Google.</p>
+      ${this.info().cals.map(c => `<label class="check gc-cal"><input type="checkbox" data-change="gcCal" data-id="${U.esc(c.id)}" ${this.mostra(c) ? 'checked' : ''}> <span>${U.esc(c.nome)}</span></label>`).join('')}` : ''}
       <p class="muted small">Para mudar um item do FlowFire, mude no app: o que for alterado no Google volta a ser como está aqui.</p>` : `
       <p class="small">Vão só o título e o horário. Observações, nomes da equipe e atas ficam no app. O app não consegue mudar os seus outros calendários.</p>
       <div class="row-actions wrap"><button class="btn primary" data-act="gcLigar">${U.icon('calendar', 15)} Ligar ao Google Calendar</button></div>
@@ -206,5 +280,7 @@ Object.assign(Actions, {
   gcLigar() { return GCal.ligar(); },
   gcDesligar() { GCal.desligar(); },
   gcSync() { return GCal.sync({ interactive: true }); },
+  gcView({ id }) { GCal.ver(id); },
+  gcCal({ id }, el) { el.blur(); GCal.setInfo({ mostrar: { ...(GCal.info().mostrar || {}), [id]: el.checked } }); GCal.lidoEm = 0; return GCal.sync(); },
   gcRecriar() { GCal.setInfo({ sumiu: false, calId: '' }); return GCal.sync({ interactive: true }); },
 });
