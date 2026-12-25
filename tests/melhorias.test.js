@@ -82,6 +82,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, '…e no topo da agenda do dia');
   await p.evaluate(() => { location.hash = '#dashboard'; }); await W(300);
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1 && await p.locator('.calx-d.today.has-occ').count() === 1, '…e no Início, com o dia de hoje marcado no calendário');
+  check(await p.locator('.toast').count() === 1 && await p.evaluate(() => { const r = document.querySelector('.oc-card [data-act=occComecar]').getBoundingClientRect(); return !document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('.toast'); }), 'fica só o último aviso, e ele não tapa o "Começar" do imprevisto');
   const antesOc = await p.evaluate(() => JSON.stringify(D.dayBlocks(U.today())));
   await p.tap('.oc-card [data-act=occComecar]'); await W(400);
   const avOc = await p.locator('.toast').last().textContent();
