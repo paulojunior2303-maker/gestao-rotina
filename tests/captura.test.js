@@ -135,6 +135,41 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await orc() === '2026-11-12 15:00', 'de "Sem data" para Amanhã o horário do texto também volta');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
 
+  // ---- Duas tarefas seguidas, sem esperar o aviso sumir. Antes o aviso ficava por cima do "+": o toque caía em "Sem data" e tirava
+  //      a data da tarefa recém-salva. Os toques aqui são na posição da tela, como o dedo faz.
+  const cx = l => l.evaluate(e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; });
+  const bate = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  const dedo = async l => { const r = await cx(l); await p.touchscreen.tap(r.l + r.w / 2, r.t + r.h / 2); };
+  const salvar = async txt => { await p.locator(`${M} #cap-t`).fill(txt); await dedo(p.locator(`${M} [data-save]`)); };
+  const nAntes = (await st()).tasks.length;
+  for (const [larg, hora, bateRotina] of [[393, '20h', false], [394, '10h', true], [360, '20h', false], [361, '10h', true]]) {   // às 10h bate com a rotina: aviso maior, com Reorganizar
+    await p.setViewportSize({ width: larg, height: larg > 390 ? 873 : 740 }); await go('tarefas');
+    await dedo(p.locator('#fab')); await W();
+    await salvar(`Primeira ${larg} amanhã às ${hora}`); await W(500);
+    const av = await cx(aviso()), bts = await Promise.all((await aviso().locator('button').all()).map(cx));
+    check(!bate(av, await cx(p.locator('#fab'))) && !bate(av, await cx(p.locator('.bottom-nav'))) && (await Promise.all((await p.locator('.bottom-nav a, .bottom-nav button, .bottom-nav .bn-ic').all()).map(cx))).every(r => !bate(av, r)), `${larg} px: o aviso não cobre o + nem a barra de baixo`);
+    check(bts.length === (bateRotina ? 5 : 4) && bts.every(r => r.h >= 44 && r.w >= 44 && r.l >= av.l && r.r <= av.r) && bts.every((r, i) => bts.every((q, j) => i === j || !bate(r, q))) && new Set(bts.slice(1, 4).map(r => Math.round(r.t))).size === 1, `${larg} px: Desfazer, Hoje, Amanhã e Sem data com 44 px ou mais, sem se encostar`);
+    // Rolando até o fim, a última linha da lista fica acima do aviso (dá para concluir)
+    await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await W();
+    const ult = await cx(p.locator('#view .task:visible').last());
+    check(ult.b <= (await cx(aviso())).t, `${larg} px: a última tarefa da lista não fica presa atrás do aviso`);
+    await p.evaluate(() => window.scrollTo(0, 0)); await W(400);
+    // O "+" logo em seguida
+    await dedo(p.locator('#fab')); await W();
+    check(await p.locator(`${M} #cap-t`).isVisible() && await aviso().count() === 1, `${larg} px: o + abre com o aviso ainda na tela`);
+    check(!bate(await cx(aviso()), await cx(p.locator(`${M} .modal`))), `${larg} px: com o + aberto, o aviso não cobre o campo nem o Salvar`);
+    if (larg === 393) await p.screenshot({ path: OUT + '/captura-seguidas.png' });
+    await salvar(`Outra ${larg}`); await W(500);
+    const ts = (await st()).tasks, um = ts.find(x => x.title.startsWith(`Primeira ${larg}`)), dois = ts.find(x => x.title === `Outra ${larg}`);
+    check(um && um.dueDate === '2026-11-12' && um.dueTime === hora.replace('h', ':00') && dois && dois.dueDate === '', `${larg} px: as duas foram salvas e a data da primeira não mudou`);
+    check(await p.locator('.toast.com-chips').count() === 1 && (await aviso().textContent()).includes('Sem data'), `${larg} px: fica só o aviso da última (não empilha por cima da lista)`);
+    await dedo(aviso().locator('.link')); await W();
+    check((await st()).tasks.every(x => x.title !== `Outra ${larg}`) && (await st()).tasks.some(x => x.title.startsWith(`Primeira ${larg}`)), `${larg} px: Desfazer tira só a segunda`);
+    await p.evaluate(w => { document.querySelectorAll('.toast').forEach(t => t.remove()); S.tasks = S.tasks.filter(x => !x.title.startsWith(`Primeira ${w}`)); commit(); }, larg);
+  }
+  await p.setViewportSize({ width: 393, height: 873 }); await go('dashboard');
+  check((await st()).tasks.length === nAntes, 'as tarefas do teste de duas seguidas foram retiradas');
+
   // ---- Horário e duração no texto (sem data escrita, horário quer dizer hoje)
   await p.tap('#fab'); await W();
   await p.locator(`${M} #cap-t`).fill('Ligar para fornecedor às 16:15, 15 min');

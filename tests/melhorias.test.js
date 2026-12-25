@@ -81,6 +81,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, '…e no topo da agenda do dia');
   await p.evaluate(() => { location.hash = '#dashboard'; }); await W(300);
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1 && await p.locator('.calx-d.today.has-occ').count() === 1, '…e no Início, com o dia de hoje marcado no calendário');
+  check(await p.locator('.toast').count() === 1 && await p.evaluate(() => { const r = document.querySelector('.oc-card [data-act=occComecar]').getBoundingClientRect(); return !document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('.toast'); }), 'fica só o último aviso, e ele não tapa o "Começar" do imprevisto');
   await p.tap('.oc-card [data-act=occComecar]'); await W(400);
   let s9 = await p.evaluate(() => ({ o: S.occurrences.find(o => o.title === 'Câmera do portão caiu'), t: S.tasks.find(t => t.id === 'trun'), d: D.dayBlocks(U.today()) }));
   check(s9.o.status === 'andamento' && s9.o.scheduled && s9.d.some(b => b.occurrenceId === s9.o.id) && s9.t.status === 'pendente', '"Começar": entra na agenda agora e pausa a tarefa que estava em execução');

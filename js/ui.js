@@ -158,6 +158,7 @@ const UI = (() => {
       el.addEventListener('click', e => { if (Date.now() - desde < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
     }
     const rootEl = document.getElementById('toast-root');
+    if (action) rootEl.querySelectorAll('.com-chips').forEach(t => t.remove());   // duas tarefas seguidas: fica só o aviso da última (dois empilhados cobririam a lista)
     while (rootEl.children.length >= 2) rootEl.firstChild.remove();   // no máximo 2 avisos na tela
     rootEl.appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));

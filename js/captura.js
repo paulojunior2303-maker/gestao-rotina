@@ -180,7 +180,7 @@ const Capture = {
       const now = !!st.dur && k === t;
       const o = { id: U.uid(), createdAt: new Date().toISOString(), scheduled: null, title, description: (st.obs || '').trim(), priority: st.oprio || 'urgente', status: now ? 'andamento' : 'pendente', date: t, time: U.nowTime(), dueDate: '', dueTime: '', responsible: st.who, notes: '' };
       S.occurrences.push(o);
-      if (!now) { commit(); UI.toast('Imprevisto registrado.', 'ok', { label: 'Encaixar na agenda', onClick: () => Agenda.scheduleDialog(o) }); return; }
+      if (!now) { commit(); UI.toast('Imprevisto registrado.', 'ok', { label: 'Pôr na agenda', onClick: () => Agenda.scheduleDialog(o) }); return; }
       const tk = Tasks.emExecucao(); if (tk) tk.status = 'pendente';   // imprevisto vem antes de tudo: pausa a tarefa em execução
       const r = Capture.encaixarAgora(o, st.dur);
       commit();

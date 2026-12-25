@@ -48,6 +48,8 @@ e diga o que mudou e como testar no celular.
 - **Aviso depois de salvar** (`Capture.aviso`, `UI.toast(msg, tipo, ação, chips)`): diz onde a tarefa foi parar, "Desfazer" e **Hoje · Amanhã · Sem data** (um toque). Hoje/Amanhã trocam só o dia e mantêm o horário;
   "Sem data" tira os dois, e "Desfazer" (ou os outros botões) devolve o que veio do texto. Os botões ignoram toques nos primeiros 450 ms (toque duplo no Salvar). Tarefa que se repete só tem "Desfazer".
   Se bater com a rotina, ganha "Reorganizar".
+  **No celular o aviso fica ao lado do "+"** (`#toast-root` com margem direita de 84 px, acima da barra e do botão Gravar) e nunca por cima dele; com o "+" aberto (`:has(#cap-t)`) sobe para o topo;
+  uma tarefa salva logo em seguida troca o aviso da anterior, sem empilhar. O fim das telas tem espaço para a última linha rolar acima do aviso. Testes: `tests/captura.test.js` ("duas tarefas seguidas").
 - **Tarefa e agenda são uma coisa só (pedido do usuário, v1.1.23)**: no "+" a **Tarefa** é o padrão; o antigo "Na agenda" virou
   tarefa com `dueDate` + `dueTime` + `dur` (minutos, opcional; `Cal.fimTarefa`). Não criar bloco em `S.days` a partir do "+" nem do relatório/áudio (`Gravador.aplicar`
   e `IA.itensNorm` convertem `tipo: 'agenda'` em tarefa). `Cal.itemsOn(hoje)` também traz as tarefas **atrasadas** (`semData: 'atrasada'`). As **sem data não entram mais**
