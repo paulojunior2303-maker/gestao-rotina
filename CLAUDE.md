@@ -38,30 +38,32 @@ e diga o que mudou e como testar no celular.
   O selo de atrasadas fica em Tarefas.
   Menu lateral (☰ ou arrastar da borda): no celular mostra só o que **não** está na barra de baixo (Configurações, Guia; classe `in-bottom`);
   no computador (sem barra de baixo) mostra tudo e o Calendário tem o botão grande de gravar (`.gv-rec-big`, escondido no celular).
-- **Botão flutuante "+"** (`#fab`, `FAB` em `app.js`): cada view declara `fab` (objeto ou função `{ act, label, data }`). **Um "+" só para tudo** (pedido do usuário:
-  escolhe o dia no calendário e adiciona o que quiser): Calendário, Agenda e Tarefas usam `quickAdd` → `Capture.open`, com cinco tipos (`Capture.TYPES`, `.cap-tipo`):
-  **Tarefa** e **Imprevisto** preenchidos ali; **Reunião**, **Compromisso** e **Feedback** (`Capture.OUTROS`) fecham o "+" e abrem `Events.form` / `FB.form` já no dia
-  escolhido, com o texto digitado (título da reunião/compromisso, anotações do feedback) e a data/horário lidos do texto. Imprevistos usa `capture` com `type: 'imprevisto'`.
-  Repetidos que saíram: "Marcar reunião ou compromisso" de Gravações (`gvMarcar`), o ⚠ de Tarefas, o "Registrar imprevisto" vazio do Início e a ação `tkNew`
-  (o `Tasks.form` continua para editar; "+ Adicionar" das colunas do computador também abre o `Capture`).
-- **Tarefa e agenda são uma coisa só (pedido do usuário, v1.1.23)**: no "+" a **Tarefa** é o padrão, já no dia escolhido; o antigo "Na agenda" virou
+- **Botão flutuante "+"** (`#fab`, `FAB` em `app.js`): cada view declara `fab` (objeto ou função `{ act, label, data }`). Calendário, Agenda e Tarefas usam `quickAdd` → `Capture.open`;
+  Imprevistos usa `capture` com `type: 'imprevisto'`.
+- **"+" de um campo só (issue #2, Fase 1: capturar nunca exige decisão)**: abriu, escreveu, salvou. É sempre **tarefa**; só o texto é obrigatório. **Não** pôr de volta no "+" abas de tipo,
+  dia, horário, prioridade, duração, repetir, quem faz ou observação: isso é do formulário de editar (`Tasks.form`, ao tocar na tarefa).
+  `Capture.destino(texto, k)` decide para onde vai: data do texto > dia escolhido no calendário/agenda (`k`, se não for hoje) > hoje, quando o texto tem horário ou repetição > **"Sem data"**.
+  Com outro dia escolhido, a data aparece no título da janela. A linha `.cap-lido` ("Vai para: amanhã, 12/11, às 10:00 · 30 min") mostra o que foi entendido.
+  **"Outro tipo"** (`data-outro`, link discreto embaixo do campo): Imprevisto (preenchido ali mesmo) e Reunião, Compromisso e Feedback (`Capture.OUTROS` → `Events.form` / `FB.form`, já no dia e com o texto).
+- **Aviso depois de salvar** (`Capture.aviso`, `UI.toast(msg, tipo, ação, chips)`): diz onde a tarefa foi parar, "Desfazer" e **Hoje · Amanhã · Sem data** (um toque). Hoje/Amanhã trocam só o dia e mantêm o horário;
+  "Sem data" tira os dois, e "Desfazer" (ou os outros botões) devolve o que veio do texto. Os botões ignoram toques nos primeiros 450 ms (toque duplo no Salvar). Tarefa que se repete só tem "Desfazer".
+  Se bater com a rotina, ganha "Reorganizar".
+- **Tarefa e agenda são uma coisa só (pedido do usuário, v1.1.23)**: no "+" a **Tarefa** é o padrão; o antigo "Na agenda" virou
   tarefa com `dueDate` + `dueTime` + `dur` (minutos, opcional; `Cal.fimTarefa`). Não criar bloco em `S.days` a partir do "+" nem do relatório/áudio (`Gravador.aplicar`
   e `IA.itensNorm` convertem `tipo: 'agenda'` em tarefa). `Cal.itemsOn(hoje)` também traz as tarefas **atrasadas** (`semData: 'atrasada'`). As **sem data não entram mais**
   (pedido do usuário: poluíam o dia): viram uma linha só, `Cal.semDataLinha` (`.calx-semdata`, "N tarefas sem data"), no dia de hoje do Calendário e da Agenda,
   que abre Tarefas filtrada em Sem data (`tkSemData`); nas duas listas a tarefa tem ✓/↶ (`Cal.check` → `tkSet`). "Intervalo agora" (flexível) fica no topo da Agenda (`.ag-btns`).
   Blocos da rotina (`S.days`) continuam: vêm da rotina padrão e o `Actions.agNew` segue existindo (formulário completo), mas sem botão no "+".
-- **Dia e horário obrigatórios na tarefa** (pedido do usuário: toda tarefa entra na agenda): no "+" não há mais "Sem data", o horário é exigido ao salvar e
-  a duração padrão é 30 min; `Agenda.livres(dia, dur)` sugere até 6 horários (livres de tarefas, compromissos, intervalo e horário fixo; primeiro os sem rotina,
-  depois os que caem sobre uma atividade da rotina, marcados com "•"). `Tasks.form` também exige dia e horário e mostra os mesmos horários livres (`.tk-livres`).
-  Tarefas antigas sem data/horário continuam aparecendo (hoje / "Sem horário").
-- **Formulário de tarefa enxuto (pedido do usuário)**: tudo numa tela só, sem "Mais detalhes"/"Mais opções". No "+" (`Capture`, aba Tarefa): Quando, Prioridade + Duração
-  (`#cap-prio`, `#cap-dur`, `Tasks.DURS`), horários livres, Horário + Repetir (`#cap-time`, `#cap-rep`), Quem faz e Observação (`#cap-obs` → `description`). Aba Imprevisto: tempo agora,
-  Quem resolve, Prioridade + Prazo para resolver (`#cap-oprio`, `#cap-odue`) e Observação. **Não há mais "Mais detalhes"** (nem `Capture.details`).
+- **Dia e horário são opcionais na tarefa** (issue #2, Fase 1; antes eram obrigatórios, e isso fez o usuário parar de anotar): sem dia, a tarefa fica em "Sem data".
+  No `Tasks.form`, abrir uma tarefa sem data não inventa um dia; apagar o dia tira o horário, e pôr horário sem dia marca hoje (tudo à vista). Com dia, mostra os horários livres (`.tk-livres`):
+  `Agenda.livres(dia, dur)` sugere até 6 (livres de tarefas, compromissos, intervalo e horário fixo; primeiro os sem rotina, depois os que caem sobre uma atividade da rotina, marcados com "•").
+  Tarefa com horário e sem duração ganha 30 min.
+- **Formulários enxutos (pedido do usuário)**: tudo numa tela só, sem "Mais detalhes"/"Mais opções". Imprevisto no "+" (`Capture`): tempo agora, Quem resolve, Prioridade (`#cap-oprio`) e Observação (`#cap-obs`).
   `Occ.form` (Registrar/Editar imprevisto) também é uma tela só, dois campos por linha, sem status (botões Iniciar/Resolver/Reabrir do cartão).
-  `Tasks.form` (Nova tarefa da tela Tarefas e Editar): os mesmos campos, dois por linha também no celular (`.form-grid:has(.tk-form-dica)`); **sem** categoria,
+  `Tasks.form` (Editar tarefa): Prioridade, Duração, Dia, Horário, Quem faz, Repetir e Observação, dois por linha também no celular (`.form-grid:has(.tk-form-dica)`); **sem** categoria,
   status e data de início (ficam como estão; status pelos botões da lista). Ao editar, `description` + `notes` antigas viram um campo só ("Observação").
-- **Anotação rápida** (`js/captura.js`, `Capture`): o "+" de todas as telas abre o tipo em cima (Tarefa · Imprevisto · Reunião · Compromisso · Feedback)
-  e um campo de texto único. `Capture.parse` lê, sem internet, data/horário/duração/nome da equipe. Imprevisto com tempo
+- **Anotação rápida** (`js/captura.js`, `Capture`): um campo de texto único.
+  `Capture.parse` lê, sem internet, data/horário/duração/nome da equipe. Imprevisto com tempo
   (`Capture.encaixarAgora`) entra na agenda **agora** e empurra o resto (a atividade em andamento continua depois), com "Desfazer". Testes: `tests/captura.test.js`.
 - **Recursos do dia a dia que ficaram**: `js/replan.js` (`Replan`, "Reorganizar meu dia" no menu da Agenda; `Replan.fromNow` adianta a agenda quando um imprevisto
   termina antes); tarefas que se repetem (`task.repeat` diaria|semanal|quinzenal|mensal, `repeatDay`; `Tasks.setStatus` cria a próxima e a apaga ao reabrir);
@@ -157,17 +159,15 @@ e diga o que mudou e como testar no celular.
   na visão por dia as de prioridade **baixa** ficam recolhidas (`.tk-simples`, `tkSimples`, `App.ui.tkSimples`) quando o grupo tem outras mais importantes (não em Atrasadas/Em execução).
   (4) Troca **"Por dia / Por prioridade"** (`.tk-visao`, `tkVisao`, guardada em `localStorage['ff-tk-visao']`, sempre com try: no link do claude.ai o LocalStorage é bloqueado):
   grupos Urgente · Alta · Média · Baixa, cada tarefa com o dia ("hoje", "amanhã"…); sem colunas no computador nem Foco. (5) `Agenda.livres(..., { prio })`: urgente = os mais cedo
-  (mesmo sobre a rotina), alta = os livres mais cedo, média = espalhados, baixa = fim do expediente; no "+" e no `Tasks.form` a Prioridade fica antes do horário e refaz as
+  (mesmo sobre a rotina), alta = os livres mais cedo, média = espalhados, baixa = fim do expediente; no `Tasks.form` a Prioridade fica antes do horário e refaz as
   sugestões (`Tasks.livresDica`). (3) **Rápidas** (`Tasks.rapida`: pendente, até 15 min, média/baixa, de hoje ou sem data) ficam juntas no grupo `g-rapidas`
   ("Rápidas · até 15 min", depois de Hoje) e **tarefa grande** (`Tasks.grande`: 1 h ou mais e alta/urgente) ganha a marca `.tk-grande` na lista e no Foco.
   Testes no fim de `tests/melhorias.test.js`.
-- **"Outra data" no "+"**: botão (`data-outra-data`) que chama `showPicker()` no `#cap-date` escondido (`.cap-date-in`); sem suporte, o campo aparece ao lado (`.vis`).
-  Antes era um campo invisível por cima do botão, que não abria o calendário em alguns Android.
-- **Marcar reunião/compromisso/feedback sem gravar**: pelo "+" (`Capture.OUTROS` → `Events.form(null, dia, { reuniao, title, time })` / `FB.form(null, pessoa, { date, notas })`).
+- **Marcar reunião/compromisso/feedback sem gravar**: pelo "+" → "Outro tipo" (`Capture.OUTROS` → `Events.form(null, dia, { reuniao, title, time })` / `FB.form(null, pessoa, { date, notas })`).
 - **Gravação com tela bloqueada (Android)**: `GravacaoService.java` (serviço em primeiro plano tipo microfone + wake lock parcial, aviso fixo "FlowFire está gravando"),
   ligado por `Sistema.gravando({ ligada })` a partir de `Recorder.keepScreen` (vale para o `Gravador` e o `Recorder`). Só liga com a permissão do microfone já dada.
 - **Tarefa com horário x rotina**: tarefa aberta com `dueTime` + `dur` ocupa o horário (`Cal.ocupados`, `Cal.batem`): a Agenda mostra "Conflito" e o aviso `.ag-bate`,
-  o "+" avisa com "Reorganizar", e `Replan.plan` trata essas tarefas como horário fixo (a rotina desvia). Testes: `tests/melhorias.test.js`.
+  o aviso do "+" oferece "Reorganizar", e `Replan.plan` trata essas tarefas como horário fixo (a rotina desvia). Testes: `tests/melhorias.test.js`.
 - **Testes antes do APK**: o `android-apk.yml` tem o job `testes` (Playwright 1.63 + `tests/run.sh`); o job `apk` só roda se ele passar.
 - **Lembretes** (`js/lembretes.js`, `Reminders`): calculados de novo a cada gravação (`Store.save`). Android: `@capacitor/local-notifications`
   (botões Feito/Ciente; até 60 agendados); navegador: só com o site aberto. Plugin próprio `SistemaPlugin.java` abre bateria/inicialização automática (Xiaomi).
