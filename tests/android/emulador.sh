@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 PKG=app.gestaorotina.lideranca
 APK=android-app/android/app/build/outputs/apk
 adb root >/dev/null; adb wait-for-device; sleep 3
-adb shell setprop persist.sys.timezone America/Sao_Paulo
+adb shell setprop persist.sys.timezone America/Sao_Paulo; adb shell cmd alarm set-timezone America/Sao_Paulo || true
 adb shell settings put global auto_time 0
 adb shell date 111110372026.00 >/dev/null   # quarta, 11/11/2026, 10h37
 adb shell date

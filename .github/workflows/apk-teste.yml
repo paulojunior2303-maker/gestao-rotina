@@ -61,7 +61,7 @@ jobs:
 
       - name: Compilar para o emulador
         working-directory: android-app/android
-        run: ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
 
       - name: Conferir o widget no emulador
         run: |
@@ -86,7 +86,7 @@ jobs:
 
       - name: Compilar o APK de teste
         working-directory: android-app/android
-        run: ./gradlew assembleCanalTeste --no-daemon -PappVersionCode=${{ github.run_number }} -PappVersionName=teste.${{ github.run_number }}
+        run: ./gradlew :app:assembleCanalTeste --no-daemon -PappVersionCode=${{ github.run_number }} -PappVersionName=teste.${{ github.run_number }}
 
       - name: Conferir pacote e assinatura
         run: |
