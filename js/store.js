@@ -1,9 +1,10 @@
 'use strict';
 /* Estado, persistência (LocalStorage) e regras de domínio */
-/* Canal de teste (site …/teste/): dados guardados à parte, para nunca misturar com os reais */
-const CANAL_ENXUTO = typeof window !== 'undefined' && window.APP_CHANNEL === 'enxuto';   // cópia enxuta (calendário + gravar)
-const CANAL_TESTE = typeof window !== 'undefined' && (window.APP_CHANNEL === 'teste' || CANAL_ENXUTO);
-const STORAGE_KEY = 'gestao-rotina-wibicam:v1' + (CANAL_ENXUTO ? ':enxuto' : CANAL_TESTE ? ':teste' : '');
+/* Um app só. O site de teste (…/teste/) é o mesmo código antes de ir para o oficial, com os dados guardados à parte
+   para nunca mexer nos reais. As antigas cópias "enxuto" e "essencial" acabaram: os dados delas entram por Outras (js/copias.js). */
+const CANAL_TESTE = typeof window !== 'undefined' && window.APP_CHANNEL === 'teste';
+const CANAL_SUF = CANAL_TESTE ? ':teste' : '';
+const STORAGE_KEY = 'gestao-rotina-wibicam:v1' + CANAL_SUF;
 
 /* Indicadores lançados por dia. As chaves são fixas (dados guardados); os nomes podem ser trocados em
    Configurações → Metas (settings.metricNames). Os nomes padrão são genéricos, para qualquer equipe. */

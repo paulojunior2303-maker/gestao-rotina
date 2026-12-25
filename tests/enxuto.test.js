@@ -1,4 +1,4 @@
-// Cópia enxuta (dist/gestao-rotina-enxuto.html): calendário do mês + gravar com um toque.
+// Telas enxutas e gravador: gravar com um toque, transcrever, resumir (no build de teste).
 // Microfone falso do Chromium, IA simulada, partes de 3 s (no app são 10 min), queda de internet e app fechado no meio.
 const OUT = require('path').join(__dirname, 'output'); require('fs').mkdirSync(OUT, { recursive: true });
 const { chromium } = require('playwright');
@@ -48,17 +48,17 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // Gravar saiu da barra de baixo (Fase 4): fica em Mais → Gravações
   const gravacoes = async () => { await tap('#bottom-nav a[href="#mais"]'); await tap('.mais-it[href="#gravacoes"]'); };
   const gravar = async () => { await gravacoes(); await tap('.gv-rec-big'); };
-  const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('gestao-rotina-wibicam:v1:enxuto')));
+  const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('gestao-rotina-wibicam:v1:teste')));
   const rapido = () => p.evaluate(() => { Gravador.SEG_MS = 3000; Gravador.SLICE_MS = 500; });
   const espera = async (fn, ms = 20000, msg = '', arg) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn, arg).catch(() => false)) return true; await W(300); } throw new Error('FALHOU (tempo esgotado): ' + msg); };
   const fits = async n => { const w = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('.modal-wrap.open .modal')].map(m => m.scrollWidth))); check(w <= 393, `${n}: cabe em 393 px (${w}px)`); };
-  const URL = 'http://localhost:8765/dist/gestao-rotina-enxuto.html';
+  const URL = 'http://localhost:8765/dist/gestao-rotina-teste.html';
   await p.goto(URL); await W(600);
   await rapido();
   await p.evaluate(() => { S.settings.ia.key = 'chave-de-teste'; S.settings.technicians = [{ id: 't1', name: 'Carlos Souza' }]; commit(); });
 
   console.log('\n[1] Telas enxutas');
-  check(await p.locator('.teste-tag', { hasText: 'ENXUTO' }).count() === 1, 'marca ENXUTO no topo (dados separados)');
+  check(await p.locator('.teste-tag', { hasText: 'TESTE' }).count() === 1, 'marca TESTE no topo (dados separados)');
   check(await p.locator('.in-tab.active[data-v=hoje]').count() === 1 && await p.locator('.cal-home, .gv-rec-big, .gv-rel-btn, .gv-att').count() === 0, 'abre na aba Hoje, sem calendário nem gravações');
   await tap('.in-tab[data-v=mes]');
   check(await p.locator('.cal-home .calx-month').count() === 1 || await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'aba Mês é o calendário do mês inteiro');

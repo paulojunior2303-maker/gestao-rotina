@@ -40,6 +40,7 @@ Views.config = {
     ${Reminders.section(sec)}
 
     ${sec('dados', 'Dados e backup', `Seus dados ficam salvos ${Guide.whereData()} (~${lsSize} KB).${Fire.wanted() ? '' : Fire.supported() ? ' Para ter os mesmos dados em outro aparelho, entre na Conta FlowFire, logo acima.' : Cloud.available() ? ' <strong>Este link é uma cópia à parte</strong>: não conversa com o app nem com o site. Para levar os dados daqui, use o backup abaixo.' : ''}`, `
+      ${Outras.html()}
       <h4>Cópias de segurança automáticas</h4>
       <p class="muted small">O app guarda uma cópia por dia e outra antes de receber, juntar, restaurar ou apagar dados.</p>
       <div class="row-actions wrap">

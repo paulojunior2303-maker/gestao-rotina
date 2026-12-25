@@ -18,7 +18,7 @@ const Drive = {
   error: '',
   token: null, tokenExp: 0, busy: false, again: false, timer: null, lastAuto: 0,
 
-  supported() { return !CANAL_ENXUTO && !Cloud.available() && (Native.available() || /^https?:/.test(location.protocol)); },
+  supported() { return !Cloud.available() && (Native.available() || /^https?:/.test(location.protocol)); },
   info() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
   setInfo(o) { try { localStorage.setItem(this.KEY, JSON.stringify({ ...this.info(), ...o })); } catch (e) { /* sem armazenamento */ } },
   /* Este aparelho ainda usa a sincronização antiga? (o site de teste divide o navegador com o oficial, mas não a conexão) */

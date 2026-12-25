@@ -5,12 +5,13 @@
    - as que a pessoa pede (ficam as últimas 5).
    Restaurar também guarda antes uma cópia do que está no app, então dá para voltar atrás. A chave da IA não vai na cópia. */
 const Copias = {
-  NAME: 'flowfire-copias' + (CANAL_ENXUTO ? ':enxuto' : CANAL_TESTE ? ':teste' : ''),
-  DIA: 'ff-copia-dia' + (CANAL_ENXUTO ? ':enxuto' : CANAL_TESTE ? ':teste' : ''),
+  NAME: 'flowfire-copias' + CANAL_SUF,
+  DIA: 'ff-copia-dia' + CANAL_SUF,
   LIMITE: { dia: 7, antes: 10, sinc: 5, manual: 5 },
   MOTIVOS: {
     dia: 'Cópia do dia', manual: 'Guardada por você',
     receber: 'Antes de receber dados', restaurar: 'Antes de restaurar', apagar: 'Antes de apagar tudo',
+    outra: 'Antes de juntar outra cópia',
     juntar: 'Antes de juntar com a nuvem', nuvem: 'O que estava na nuvem',
   },
   db: null, fila: Promise.resolve(),
@@ -100,7 +101,61 @@ const Copias = {
   },
 };
 
+/* Dados deixados neste navegador pelas antigas cópias do app (Enxuto e Essencial), que dividem o mesmo endereço do site.
+   Só lê: os dados de lá nunca são alterados nem apagados. Depois de juntar, some da tela (volta se aquela cópia mudar). */
+const Outras = {
+  BASE: 'gestao-rotina-wibicam:v1', FEITAS: 'ff-outras' + CANAL_SUF,
+  CANAIS: [[':enxuto', 'FlowFire Enxuto'], [':essencial', 'FlowFire Essencial'], ...(CANAL_TESTE ? [['', 'App oficial']] : [])],
+  feitas() { try { return JSON.parse(localStorage.getItem(this.FEITAS)) || {}; } catch (e) { return {}; } },
+  ler(suf) {
+    try {
+      const txt = localStorage.getItem(this.BASE + suf); if (!txt) return null;
+      const s = JSON.parse(txt);
+      for (const k of Store.LISTAS) s[k] = (s[k] || []).filter(x => x && !x.demo);
+      return Store.temDados(s) ? { h: Fire.hash(txt), s } : null;
+    } catch (e) { return null; }
+  },
+  lista() {
+    if (Native.available() || Cloud.available()) return [];
+    const f = this.feitas();
+    return this.CANAIS.map(([suf, nome]) => ({ suf, nome, ...this.ler(suf) })).filter(x => x.s && f[x.suf || 'oficial'] !== x.h);
+  },
+  html() {
+    return this.lista().map(x => `<div class="dv-antigo outra"><p><strong>Há dados do ${x.nome} neste navegador</strong> <small class="muted">${U.esc(Copias.resumo(x.s))}</small></p>
+      <p class="small">${x.suf ? 'Aquela cópia acabou: agora o app é um só.' : 'Traz para o teste uma cópia dos seus dados reais. O app oficial não muda.'}</p>
+      <div class="row-actions wrap"><button class="btn sm" data-act="outraJuntar" data-suf="${x.suf}">Juntar com os meus dados</button></div></div>`).join('');
+  },
+  /* Áudios e transcrições ficam em outro banco: copia os das gravações que vão entrar */
+  async audios(suf, ids) {
+    const nome = 'flowfire-audio' + suf;
+    const de = await new Promise((res, rej) => {
+      const r = indexedDB.open(nome); let novo = false;
+      r.onupgradeneeded = () => { novo = true; r.transaction.abort(); };   // não existia: não cria
+      r.onsuccess = () => res(r.result); r.onerror = () => novo ? res(null) : rej(r.error);
+    });
+    if (!de) return;
+    try {
+      for (const st of ['pedacos', 'partes', 'textos']) for (const g of ids) {
+        const itens = await new Promise((res, rej) => { const r = de.transaction(st).objectStore(st).getAll(AudioDB.range([g])); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+        for (const o of itens) await AudioDB.put(st, o);
+      }
+    } finally { de.close(); }
+  },
+  juntar(suf) {
+    const x = this.lista().find(y => y.suf === suf); if (!x) return;
+    UI.confirm(`Juntar os dados do <strong>${x.nome}</strong> com os seus?<br><br>${U.esc(Copias.resumo(x.s))}.<br><br>Nada do que você tem agora sai. Suas configurações continuam as mesmas.${Fire.wanted() ? ' O resultado vai para todos os seus aparelhos.' : ''}`, () => Copias.antes('outra', async () => {
+      const la = Store.migrate(x.s), tem = new Set((S.gravacoes || []).map(g => g.id));
+      try { await this.audios(suf, (la.gravacoes || []).map(g => g.id).filter(id => !tem.has(id))); }
+      catch (e) { console.warn('Áudios', e); return UI.toast('Não consegui copiar os áudios daquela cópia, então não juntei nada. Tente de novo.', 'error'); }
+      Store.replace(Store.juntar(S, la));
+      try { localStorage.setItem(this.FEITAS, JSON.stringify({ ...this.feitas(), [suf || 'oficial']: x.h })); } catch (e) { /* sem armazenamento */ }
+      App.render(); Gravador.processar(); UI.toast('Dados juntados.');
+    }), { title: 'Juntar dados', okLabel: 'Juntar' });
+  },
+};
+
 Object.assign(Actions, {
+  outraJuntar({ suf }) { Outras.juntar(suf || ''); },
   cpVer() { Copias.abrirLista(); },
   async cpGuardar() {
     try { UI.toast(await Copias.guardar('manual') ? 'Cópia guardada neste aparelho.' : 'Ainda não há nada anotado para guardar.'); }
