@@ -50,22 +50,41 @@ const App = {
     const n = this.badge(id);
     return n ? `<span class="nav-badge">${n}<span class="so-leitor"> ${id === 'tarefas' ? (n === 1 ? 'atrasada' : 'atrasadas') : n === 1 ? 'imprevisto aberto' : 'imprevistos abertos'}</span></span>` : '';
   },
-  /* Onde os dados estão sendo salvos (rodapé do menu, no computador; tela "Mais", no celular) */
-  statusHtml() {
-    const dv = typeof Drive !== 'undefined' && Drive.connected() ? Drive.state : '';
-    const fv = typeof Fire !== 'undefined' && Fire.wanted() ? Fire.state : '';
-    return fv === 'on' ? '<span class="dot-ok"></span> Sincronizado com a sua conta'
-      : fv === 'syncing' || fv === 'loading' ? '<span class="dot-wait"></span> Sincronizando com a sua conta…'
-      : fv === 'error' ? '<span class="dot-err"></span> Conta: erro ao sincronizar'
-      : fv === 'needs-auth' ? '<span class="dot-wait"></span> Conta: entre de novo'
-      : dv === 'ok' ? '<span class="dot-ok"></span> Sincronizado com o Google Drive'
-      : dv === 'syncing' ? '<span class="dot-wait"></span> Sincronizando com o Google Drive…'
-      : dv === 'needs-auth' ? '<span class="dot-wait"></span> Google Drive: toque em Sincronizar'
-      : dv === 'error' ? '<span class="dot-err"></span> Google Drive: erro ao sincronizar'
-      : Cloud.state === 'on' ? '<span class="dot-ok"></span> Dados salvos na sua conta (privados)'
-      : Cloud.state === 'connecting' ? '<span class="dot-wait"></span> Conectando…'
-      : Store.persistent ? `<span class="dot-ok"></span> Dados salvos neste ${Native.available() ? 'aparelho' : 'navegador'}`
-      : '<span class="dot-err"></span> Sem onde salvar: você perde os dados ao fechar';
+  /* Situação dos dados, sempre à vista no topo (issue #2, Fase 5). curto/sub = etiqueta do topo; texto = frase inteira
+     (rodapé do menu, no computador; fim da tela "Mais", no celular). cor: ok | wait | err */
+  situacao() {
+    const x = (cor, curto, sub, texto) => ({ cor, curto, sub, texto });
+    const onde = Native.available() ? 'neste aparelho' : 'neste navegador';
+    if (Cloud.available()) {
+      if (Cloud.state === 'connecting') return x('wait', 'Conectando…', '', 'Conectando…');
+      if (Cloud.state === 'on') return Cloud.timer || Cloud.flushing ? x('wait', 'Salvando…', '', 'Salvando na sua conta Claude…') : x('ok', 'Salvo', '', 'Salvo na sua conta Claude. Este link é uma cópia à parte do app');
+    }
+    if (!Store.persistent) return x('err', 'Não está salvando', '', 'Sem onde salvar: você perde os dados ao fechar');
+    if (Store.cheio) return x('err', 'Não salvou', 'memória cheia', 'A memória deste navegador encheu: a última alteração não foi salva');
+    const semRede = navigator.onLine === false, off = t => x('wait', 'Sem conexão', 'salvo no aparelho', t || 'Sem conexão — salvo no aparelho. Sincroniza sozinho quando a internet voltar');
+    if (Fire.wanted()) {
+      if (Fire.state === 'needs-auth') return x('wait', 'Entre de novo', 'salvo no aparelho', 'Salvo no aparelho. Entre de novo na conta para sincronizar');
+      if (semRede || Fire.lento || (Fire.state === 'error' && Fire.semRede)) return off();
+      if (Fire.state === 'error') return x('err', 'Não sincronizou', 'salvo no aparelho', 'Salvo no aparelho, mas não sincronizou: ' + Fire.msg);
+      return Fire.state === 'on' && !Fire.pendente ? x('ok', 'Salvo', '', 'Salvo no aparelho e na sua conta') : x('wait', 'Sincronizando…', '', 'Sincronizando com a sua conta…');
+    }
+    if (Drive.connected()) {   // sincronização antiga
+      if (semRede) return off();
+      if (Drive.state === 'needs-auth' || Drive.state === 'error') return x('err', 'Não sincronizou', 'salvo no aparelho', `Salvo ${onde}, mas o Google Drive parou de sincronizar`);
+      return Drive.state === 'ok' ? x('ok', 'Salvo', '', `Salvo ${onde} e no Google Drive`) : x('wait', 'Sincronizando…', '', 'Sincronizando com o Google Drive…');
+    }
+    return x('ok', 'Salvo', '', `Salvo ${onde}`);
+  },
+  statusHtml() { const s = this.situacao(); return `<span class="dot-${s.cor}"></span> ${U.esc(s.texto)}`; },
+  pintarStatus() {
+    if (!S) return;
+    const s = this.situacao(), html = this.statusHtml(), el = document.getElementById('sync-st');
+    if (el) {
+      const novo = `<span class="dot-${s.cor}"></span><span>${s.curto}${s.sub ? `<small>${s.sub}</small>` : ''}</span>`;
+      if (el.dataset.h !== novo) { el.dataset.h = novo; el.innerHTML = novo; el.className = 'sync-st s-' + s.cor; el.setAttribute('aria-label', s.texto + '. Abrir as configurações de dados'); el.title = s.texto; }
+      el.dataset.id = Fire.supported() ? 'conta' : 'dados';
+    }
+    for (const id of ['storage-status', 'mais-dados']) { const e = document.getElementById(id); if (e) e.innerHTML = html; }
   },
 
   renderNav() {
@@ -74,9 +93,7 @@ const App = {
     document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'ADD' ? '<span class="bn-vao" aria-hidden="true"></span>' : link(id, naBarra(this.route) === id, `<span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('');
     FAB.render(this.route);
     const sub = document.getElementById('brand-sub'); if (sub) sub.textContent = (S.settings.empresa || '').trim() || 'Calma Pae!';
-    const st = this.statusHtml(), mais = document.getElementById('mais-dados');
-    document.getElementById('storage-status').innerHTML = st;
-    if (mais) mais.innerHTML = st;
+    this.pintarStatus();
   },
 
   render(opts = {}) {
@@ -203,7 +220,8 @@ const App = {
     Fire.init();
     Gravador.init();
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { Copias.diaria(); Drive.auto(); Fire.retomar(); } });
-    window.addEventListener('online', () => Fire.retomar());
+    window.addEventListener('online', () => { this.pintarStatus(); Fire.retomar(); });
+    window.addEventListener('offline', () => this.pintarStatus());
     // Tarefas em colunas no computador e em lista no celular: refaz a tela ao cruzar a largura de 901 px
     if (window.matchMedia) matchMedia('(min-width: 901px)').addEventListener('change', () => { if (this.route === 'tarefas' && !document.querySelector('.modal-wrap')) this.render(); });
     if (!CANAL_TESTE && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !Cloud.available() && !Native.available()) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -359,9 +359,9 @@ const Fire = {
   },
 
   /* ---------- Estado e interface ---------- */
-  setState(s) { this.state = s; if (typeof App !== 'undefined' && App.renderNav && S) App.renderNav(); const el = document.getElementById('fire-status'); if (el) el.innerHTML = this.statusText(); },
+  setState(s) { this.state = s; App.pintarStatus(); const el = document.getElementById('fire-status'); if (el) el.innerHTML = this.statusText(); },
   fail(e) {
-    console.warn('Conta FlowFire', e); this.msg = this.erro(e); this.pendente = true; this.setState('error');
+    console.warn('Conta FlowFire', e); this.msg = this.erro(e); this.semRede = /sem conexão/.test(this.msg); this.pendente = true; this.setState('error');
     clearTimeout(this.tentarEm);   // tenta de novo sozinho: 15 s, 30 s, 1 min… até 10 min
     this.tentarEm = setTimeout(() => this.retomar(), Math.min(600000, 15000 * 2 ** Math.min(6, this.tentativas = (this.tentativas || 0) + 1) / 2));
   },
@@ -375,6 +375,7 @@ const Fire = {
     return c.replace(/^Firebase: /, '');
   },
   statusText() {
+    if (this.wanted() && App.situacao().curto === 'Sem conexão') return `<span class="dot-wait"></span> ${App.situacao().texto}.`;
     if (this.state === 'syncing') return `<span class="dot-wait"></span> Sincronizando…`;
     if (this.state === 'loading') return `<span class="dot-wait"></span> Conectando…`;
     if (this.state === 'error') return `<span class="dot-err"></span> Erro: ${U.esc(this.msg)}`;
