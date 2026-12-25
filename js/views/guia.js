@@ -50,10 +50,10 @@ Views.guia = {
     ]))}
     ${sec('calendario', 'calendar', 'Hoje e Mês', li([
       'O app abre na aba <strong>Hoje</strong>: o que está acontecendo agora e o que vem depois, o Foco de hoje, as atrasadas e as tarefas de hoje. Cada tarefa aparece uma vez só. Para concluir, toque no círculo.',
-      'No fim fica a <strong>Caixa de entrada</strong>, com as tarefas sem data. Toque para abrir.',
-      'A aba <strong>Mês</strong> mostra o calendário inteiro: quanto mais pontinhos, mais cheio o dia. Toque num dia para ver o que há nele.',
+      'No fim fica a <strong>Caixa de entrada</strong>, com as tarefas sem data e há quanto tempo cada uma espera. Toque para abrir e escolha <strong>Hoje</strong>, <strong>Amanhã</strong>, <strong>Semana</strong> (segunda que vem) ou <strong>Arquivar</strong>. Arquivar não apaga: fica em <strong>Tarefas → Arquivadas</strong>.',
+      'A aba <strong>Mês</strong> mostra o calendário inteiro: pontinhos para até 3 itens, o número quando há mais. Toque num dia para ver o que há nele.',
       'Os números no topo contam as tarefas abertas de hoje, de hoje até domingo e as atrasadas. Toque num deles para ver a lista.',
-      'O <strong>+</strong> anota uma <strong>tarefa</strong>: escreva e toque em <strong>Salvar</strong>. Dia e horário são opcionais. Se você escrever "amanhã às 10h", "30 min" ou "toda segunda", o app entende; a linha embaixo do campo mostra para onde a tarefa vai.',
+      'O <strong>+</strong> anota uma <strong>tarefa</strong>: escreva e toque em <strong>Salvar</strong>. Dia e horário são opcionais. Se você escrever "amanhã às 10h", "30 min" ou "toda segunda", o app entende; embaixo do campo aparecem o dia por extenso, o horário e o nome que vai ficar. O que ele não entender fica destacado. Para repetir, toque em <strong>Repetir</strong>.',
       'Sem data no texto, ela vai para <strong>Sem data</strong>, na tela Tarefas. Com outro dia escolhido na aba Mês, ela vai para aquele dia.',
       'Depois de salvar, o aviso tem <strong>Desfazer</strong> e os botões <strong>Hoje</strong>, <strong>Amanhã</strong> e <strong>Sem data</strong>. Prioridade, duração, responsável e observação: toque na tarefa para editar.',
       'Para marcar reunião, compromisso ou feedback sem gravar, toque no <strong>+</strong> e em <strong>Outro tipo</strong>. Gravados, ficam em <strong>Gravações</strong>.',
@@ -78,7 +78,7 @@ Views.guia = {
     ${sec('agenda', 'clock', 'Agenda e imprevistos', li([
       'O botão <strong>Agenda</strong>, na barra de baixo, abre o dia por horário: sua rotina e as tarefas, tudo junto. A semana fica em cima.',
       'No calendário, até 3 itens aparecem como pontinhos; com mais, aparece o número. Vermelho é atrasada ou imprevisto.',
-      'Para registrar um imprevisto, toque em <strong>+ → Outro tipo → Imprevisto</strong> (na tela <strong>Mais → Imprevistos</strong>, o <strong>+</strong> já abre nele) e escreva em poucas palavras. Imprevisto não tem prazo.',
+      'Para registrar um imprevisto, toque em <strong>Imprevisto</strong>, no topo de Hoje, escreva o que aconteceu e quanto tempo vai tomar. Ele começa na hora em que você registra, e o app mostra os novos horários do que vinha depois. <strong>Desfazer imprevisto</strong> devolve tudo.',
       'Imprevisto aberto fica num quadro vermelho no topo de Tarefas e da Agenda; o número também aparece em <strong>Mais</strong>, na barra de baixo. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
       'Se o dia atrasou, toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
     ]))}
@@ -96,10 +96,10 @@ Views.guia = {
     ${sec('tarefas', 'tasks', 'Tarefas', li([
       'Em <strong>Tarefas</strong> fica a lista de tudo, agrupada por quando. A linha do tempo do dia abre pelo botão <strong>Agenda</strong>.',
       'Terminou? Toque no <strong>círculo</strong>: a tarefa é concluída, mesmo sem ter sido começada. Errou? <strong>Desfazer</strong>.',
-      'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>. O app não conta o tempo de execução.',
+      'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>. Na lista aparece há quanto tempo cada uma está em execução, sem contar as pausas.',
       'O ⋯ edita, reagenda ou exclui. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você reagendar, ela volta a avisar.',
       'Os botões de cima filtram Abertas, Atrasadas e Concluídas. Em <strong>Filtros</strong> você escolhe categoria, prioridade e prazo.',
-      'Uma tarefa que se repete (todo dia, toda semana, todo mês) cria a próxima quando você conclui.',
+      'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e cria a próxima quando você conclui.',
     ]))}`;
   },
   render() { return this.renderEnxuto(); },

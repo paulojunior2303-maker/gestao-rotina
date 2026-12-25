@@ -47,6 +47,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // Persistência e sincronização
   check(await p.evaluate(() => { Actions.tkTriar({ id: 'e', v: 'arq' }); const s = Store.migrate(JSON.parse(JSON.stringify(S))); const j = Cloud.join(Cloud.split(s)); return j.tasks.find(x => x.id === 'e').status; }).catch(e => String(e)) === 'arquivada', 'sobrevive ao salvar, migrar e à nuvem');
   check(await p.evaluate(() => Reminders && S.tasks.filter(x => OPEN(x.status)).every(x => x.id !== 'e')), 'arquivada não conta como aberta');
+  await p.setViewportSize({ width: 1280, height: 860 }); await p.evaluate(() => { const T = i => S.tasks.push({ id: 'pc' + i, title: 'Conferir o estoque de conectores ' + i, priority: 'media', status: 'pendente', dueDate: '', createdAt: new Date().toISOString() }); T(1); T(2); App.ui.taskF = null; commit(); location.hash = '#tarefas'; App.render(); }); await W();
+  check(await p.evaluate(() => [...document.querySelectorAll('.tk-col .tk-tri')].length >= 2 && [...document.querySelectorAll('.tk-col .tk-tri button')].every(b => b.getBoundingClientRect().right <= b.closest('.task').getBoundingClientRect().right)), 'no computador, os atalhos cabem na coluna Sem data');
   check(!errs.length, 'sem erros ' + errs);
   await b.close();
 })().catch(e => { console.error(e.message.startsWith('FALHOU') ? e.message : 'ERRO ' + e.message); process.exit(1); });
