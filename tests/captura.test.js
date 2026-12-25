@@ -195,25 +195,24 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(!agTxt.includes('Organizar o almoxarifado') && (await p.textContent('.calx-semdata')).includes('tarefa sem data') && agTxt.includes('Relatório atrasado') && agTxt.includes('Era10/11'), 'Agenda de hoje mostra a atrasada; a sem data fica numa linha só');
   check((await p.textContent('.ag-head')).includes('tarefas a fazer'), 'resumo do dia conta as tarefas a fazer');
   await p.screenshot({ path: OUT + '/captura-agenda-tarefas.png', fullPage: true });
-  // Imprevisto em andamento vem antes de tudo: com ele aberto, a tarefa não começa
+  // Fase 3 (issue #2): antes o imprevisto em andamento impedia começar ("Resolva primeiro o imprevisto"); agora só avisa
   const ocRun = await p.evaluate(() => (S.occurrences.find(o => o.status === 'andamento') || {}).title || '');
   check(ocRun && await p.locator('.oc-card.run').count() === 1, 'imprevisto em andamento aparece em destaque no topo da Agenda');
-  await p.tap('.blk-it:has-text("Relatório atrasado") [data-act=tkSet]'); await W();
-  check((await st()).tasks.find(x => x.id === 'atr1').status === 'pendente' && (await p.locator('.toast').last().textContent()).includes('Resolva primeiro o imprevisto'), 'com imprevisto em andamento, a tarefa não começa');
-  await p.tap('.oc-card.run [data-s=concluida]'); await W();
-  await p.tap('.blk-it:has-text("Relatório atrasado") [data-act=tkSet]'); await W();
-  check((await st()).tasks.find(x => x.id === 'atr1').status === 'andamento' && await p.locator('.blk-it.run:has-text("Relatório atrasado")').count() === 1, '▶ na Agenda começa a tarefa e ela fica destacada');
-  await p.tap('.blk-it:has-text("Relatório atrasado") [data-act=tkSet][data-s=concluida]'); await W();
+  await p.tap('.blk-it:has-text("Relatório atrasado") .tk-ini'); await W();
+  check((await st()).tasks.find(x => x.id === 'atr1').status === 'andamento' && await p.locator('.blk-it.run:has-text("Relatório atrasado")').count() === 1, 'com imprevisto em andamento, ▶ na Agenda começa a tarefa e ela fica destacada');
+  check((await p.locator('.toast').last().textContent()).includes(`O imprevisto “${ocRun}” continua aberto`), '…e o aviso curto só lembra do imprevisto');
+  await p.tap('.blk-it:has-text("Relatório atrasado") .tk-ck'); await W();
   s = await st();
-  check(s.tasks.find(x => x.id === 'atr1').status === 'concluida', '✓ na Agenda conclui a tarefa em execução');
+  check(s.tasks.find(x => x.id === 'atr1').status === 'concluida' && s.occurrences.some(o => o.status === 'andamento'), 'círculo na Agenda conclui a tarefa com o imprevisto ainda aberto');
+  await p.tap('.oc-card.run [data-s=concluida]'); await W();
   check(!(await p.textContent('.timeline')).includes('Relatório atrasado'), 'tarefa atrasada concluída sai de hoje');
   await go('dashboard');
   const calTxt = await p.textContent('.calx-day');
   check(calTxt.includes('Ligar para fornecedor') && !calTxt.includes('Organizar o almoxarifado') && calTxt.includes('1 tarefa sem data'), 'Calendário de hoje mostra as mesmas tarefas (sem data só na linha de resumo)');
-  check(await p.locator('.calx-it:has-text("Ligar para fornecedor") [data-act=tkSet][data-s=andamento]').count() === 1, 'Calendário tem o ▶ para começar');
-  await p.tap('.calx-it:has-text("Ligar para fornecedor") [data-act=tkSet]'); await W();
-  await p.tap('.calx-it:has-text("Ligar para fornecedor") [data-act=tkSet][data-s=concluida]'); await W();
-  check((await st()).tasks.find(x => x.title.includes('Ligar para fornecedor')).status === 'concluida' && await p.locator(`${M}`).count() === 0, '✓ no Calendário conclui sem abrir o formulário');
+  const area = await p.locator('.calx-it:has-text("Ligar para fornecedor")').evaluate(e => { const c = e.querySelector('.tk-ck').getBoundingClientRect(), i = e.querySelector('.tk-ini').getBoundingClientRect(); return Math.round((c.left - 10) - (i.right + 4)); });
+  check(area >= 6, `Calendário tem o ▶ para começar, com espaço vazio (${area} px) entre as áreas de toque dele e do círculo`);
+  await p.tap('.calx-it:has-text("Ligar para fornecedor") .tk-ck'); await W();   // Fase 3: antes precisava do ▶ primeiro
+  check((await st()).tasks.find(x => x.title.includes('Ligar para fornecedor')).status === 'concluida' && await p.locator(`${M}`).count() === 0, 'um toque no círculo do Calendário conclui sem começar antes e sem abrir o formulário');
   await go('agenda');
   check(await p.locator('[data-act=agBreak]').count() === 0, 'intervalo fixo: sem botão de intervalo');
   await p.evaluate(() => { S.settings.breakMode = 'flexivel'; S.days = {}; commit(); App.render(); });

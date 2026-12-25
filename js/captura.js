@@ -181,11 +181,11 @@ const Capture = {
       const o = { id: U.uid(), createdAt: new Date().toISOString(), scheduled: null, title, description: (st.obs || '').trim(), priority: st.oprio || 'urgente', status: now ? 'andamento' : 'pendente', date: t, time: U.nowTime(), dueDate: '', dueTime: '', responsible: st.who, notes: '' };
       S.occurrences.push(o);
       if (!now) { commit(); UI.toast('Imprevisto registrado.', 'ok', { label: 'Encaixar na agenda', onClick: () => Agenda.scheduleDialog(o) }); return; }
-      const tk = Tasks.emExecucao(); if (tk) tk.status = 'pendente';   // imprevisto vem antes de tudo: pausa a tarefa em execução
+      const pausa = Tasks.pausarTodas();   // imprevisto vem antes de tudo: pausa as tarefas em execução
       const r = Capture.encaixarAgora(o, st.dur);
       commit();
       const over = D.overflowCount(t);
-      UI.toast(`Encaixado das ${r.start} às ${r.end}.${r.moved ? ` ${U.plural(r.moved, 'atividade empurrada', 'atividades empurradas')}.` : ''}${over ? ` ${U.plural(over, 'atividade passou', 'atividades passaram')} do fim do expediente.` : ''}`, over ? 'warn' : 'ok', { label: 'Desfazer', onClick: () => { r.undo(); commit(); UI.toast('Desfeito.'); } });
+      UI.toast(`Encaixado das ${r.start} às ${r.end}.${r.moved ? ` ${U.plural(r.moved, 'atividade empurrada', 'atividades empurradas')}.` : ''}${over ? ` ${U.plural(over, 'atividade passou', 'atividades passaram')} do fim do expediente.` : ''}${pausa.texto}`, over ? 'warn' : 'ok', { label: 'Desfazer', onClick: () => { r.undo(); pausa.desfazer(); commit(); UI.toast('Desfeito.'); } });
       return;
     }
     const x = { id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title, category: 'administrativo', priority: 'media', status: 'pendente', startDate: t, notes: '', description: '', ...Capture.destino(title, k) };

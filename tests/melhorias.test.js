@@ -68,7 +68,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator('.ag-bate').count() === 0, 'depois de reorganizar, o aviso some');
   // Imprevistos em destaque (vêm antes de tudo)
   await p.evaluate(() => { S.occurrences = []; S.tasks.forEach(t => { if (t.status === 'andamento') t.status = 'pendente'; });
-    S.tasks.push({ id: 'trun', title: 'Tarefa rodando', status: 'andamento', priority: 'media', category: 'administrativo', dueDate: U.today(), dueTime: '08:00', createdAt: '' }); commit(); location.hash = '#agenda'; });
+    S.tasks.push({ id: 'trun', title: 'Tarefa rodando', status: 'andamento', priority: 'media', category: 'administrativo', dueDate: U.today(), dueTime: '08:00', createdAt: '' },
+      { id: 'trun2', title: 'Segunda rodando', status: 'andamento', priority: 'media', category: 'administrativo', dueDate: U.today(), dueTime: '', createdAt: '' }); commit(); location.hash = '#agenda'; });
   await W(400);
   await p.evaluate(() => { location.hash = '#tarefas'; }); await W(300);
   check(await p.locator('.oc-card').count() === 0 && await p.locator('.oc-painel').count() === 0 && await p.locator('.tk-oc').count() === 0, 'sem imprevisto: nada de quadro nem botão repetido em Tarefas');
@@ -81,13 +82,28 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, '…e no topo da agenda do dia');
   await p.evaluate(() => { location.hash = '#dashboard'; }); await W(300);
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1 && await p.locator('.calx-d.today.has-occ').count() === 1, '…e no Início, com o dia de hoje marcado no calendário');
+  const antesOc = await p.evaluate(() => JSON.stringify(D.dayBlocks(U.today())));
+  await p.tap('.oc-card [data-act=occComecar]'); await W(400);
+  const avOc = await p.locator('.toast').last().textContent();
+  check(avOc.includes('2 tarefas pausadas: “Tarefa rodando” e “Segunda rodando”'), 'o aviso diz quantas e quais tarefas o imprevisto pausou');
+  await p.locator('.toast').last().locator('.link').tap(); await W(400);
+  const volta = await p.evaluate(() => ({ t: S.tasks.filter(t => t.status === 'andamento').map(t => t.id).join(), p: S.tasks.some(t => t.pausada), o: S.occurrences.find(o => o.title === 'Câmera do portão caiu'), d: JSON.stringify(D.dayBlocks(U.today())) }));
+  check(volta.t === 'trun,trun2' && !volta.p && volta.o && volta.o.status === 'pendente' && !volta.o.scheduled && volta.d === antesOc, '"Desfazer" devolve as duas tarefas em execução, a agenda e o imprevisto como estavam');
   await p.tap('.oc-card [data-act=occComecar]'); await W(400);
   let s9 = await p.evaluate(() => ({ o: S.occurrences.find(o => o.title === 'Câmera do portão caiu'), t: S.tasks.find(t => t.id === 'trun'), d: D.dayBlocks(U.today()) }));
-  check(s9.o.status === 'andamento' && s9.o.scheduled && s9.d.some(b => b.occurrenceId === s9.o.id) && s9.t.status === 'pendente', '"Começar": entra na agenda agora e pausa a tarefa que estava em execução');
+  check(s9.o.status === 'andamento' && s9.o.scheduled && s9.d.some(b => b.occurrenceId === s9.o.id) && s9.t.status === 'pendente' && s9.t.pausada, '"Começar": entra na agenda agora e pausa as tarefas que estavam em execução');
   await p.evaluate(() => Actions.tkSet({ id: 'trun', s: 'andamento' })); await W(200);
-  check((await p.evaluate(() => S.tasks.find(t => t.id === 'trun').status)) === 'pendente', 'enquanto o imprevisto está em andamento, nenhuma tarefa começa');
+  check((await p.evaluate(() => S.tasks.find(t => t.id === 'trun').status)) === 'andamento', 'com o imprevisto em andamento, a tarefa começa do mesmo jeito (Fase 3: antes era bloqueada)');
+  await p.evaluate(() => Actions.tkSet({ id: 'trun2', s: 'concluida' })); await W(200);
+  check((await p.evaluate(() => { const o = S.tasks.find(t => t.id === 'trun2'); return o.status + '|' + !!o.pausada; })) === 'concluida|false', '…e a pausada conclui direto, sem retomar antes');
   await p.tap('.oc-card.run [data-s=concluida]'); await W(400);
   check(await p.locator('.oc-card').count() === 0 && (await p.evaluate(() => S.occurrences[0].status)) === 'concluida', '"Resolvido" tira o imprevisto do destaque');
+  // O outro caminho: imprevisto registrado já com tempo ("+ Imprevisto" → 30 min) também pausa todas, diz quais e desfaz
+  await p.evaluate(() => { S.tasks = ['Ronda A', 'Ronda B', 'Ronda C'].map((title, i) => ({ id: 'rd' + i, title, status: 'andamento', priority: 'media', category: 'administrativo', dueDate: '', dueTime: '', createdAt: '' })); commit(); Capture.open({ type: 'imprevisto' }); }); await W(300);
+  await p.locator(`${M} #cap-t`).fill('Switch queimou'); await p.tap(`${M} [data-dur="30"]`); await p.tap(`${M} [data-save]`); await W(400);
+  check((await p.locator('.toast').last().textContent()).includes('3 tarefas pausadas: “Ronda A”, “Ronda B” e “Ronda C”') && await p.evaluate(() => S.tasks.every(t => t.status === 'pendente' && t.pausada)), 'imprevisto registrado com tempo pausa todas e diz quais');
+  await p.locator('.toast').last().locator('.link').tap(); await W(400);
+  check(await p.evaluate(() => S.tasks.every(t => t.status === 'andamento' && !t.pausada) && !S.occurrences.some(o => o.title === 'Switch queimou')), '"Desfazer" devolve as três em execução e tira o imprevisto');
   // Prioridade (pedido do usuário: as importantes não se perdem no meio das simples)
   await p.evaluate(() => {
     const t = U.today(), tm = U.addDays(t, 1);

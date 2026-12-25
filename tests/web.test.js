@@ -113,10 +113,13 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await p.fill('[data-input=tkSearch]', 'planilha'); await p.waitForTimeout(500);
   assert(await p.locator('.task').count() === 1 && await p.evaluate(() => document.activeElement.dataset.input) === 'tkSearch', 'busca filtra e mantém o foco');
   await p.fill('[data-input=tkSearch]', ''); await p.waitForTimeout(500);
-  assert(await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').count() === 0, 'tarefa parada não tem botão de concluir: primeiro começa');
-  await p.evaluate(() => Actions.tkSet({ id: S.tasks.find(t => t.title === 'Cobrar relatório do técnico').id, s: 'concluida' })); await p.waitForTimeout(200);
-  assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status !== 'concluida' && (await p.locator('.toast').last().textContent()).includes('Comece a tarefa'), 'não conclui uma tarefa que não foi começada');
+  // Fase 3 (issue #2): antes daqui verificava que a tarefa parada não tinha botão de concluir ("Comece a tarefa")
+  await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200);
+  assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'concluida', 'um clique no círculo conclui uma tarefa que nunca foi começada');
+  await p.locator('.toast', { hasText: 'Tarefa concluída' }).last().locator('.link').click(); await p.waitForTimeout(200);
+  assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'pendente', '"Desfazer" volta como estava: sem começar');
   await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=andamento]').click(); await p.waitForTimeout(200);
+  assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'andamento', '▶ continua existindo para quem quer começar');
   await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200);
   s = await state();
   assert(s.tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'concluida' && s.tasks.find(t => t.title === 'Cobrar relatório do técnico').completedAt, 'concluir tarefa registra data de conclusão');

@@ -147,6 +147,7 @@ const UI = (() => {
     const txt = String(msg ?? '').replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
     el.innerHTML = `<span></span>${action ? '<button class="link"></button>' : ''}`;
     el.firstChild.textContent = txt;
+    if (action && txt.length > 90) el.classList.add('longo');   // aviso comprido usa a largura da tela e fica mais tempo
     if (action) el.querySelector('button').textContent = action.label;
     if (action) el.querySelector('button').onclick = () => { el.remove(); action.onClick(); };
     if (chips.length) {
@@ -161,7 +162,7 @@ const UI = (() => {
     while (rootEl.children.length >= 2) rootEl.firstChild.remove();   // no máximo 2 avisos na tela
     rootEl.appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));
-    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, chips.length ? 9000 : action ? 6000 : 3200);
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, chips.length || (action && txt.length > 90) ? 9000 : action ? 6000 : 3200);
   }
 
   /* --- Pequenos componentes HTML --- */

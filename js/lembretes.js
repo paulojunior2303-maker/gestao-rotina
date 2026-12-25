@@ -88,7 +88,7 @@ const Reminders = {
     try {
       await LN.createChannel({ id: 'lembretes', name: 'Lembretes', description: 'Prazos, compromissos e resumo do dia', importance: 5, visibility: 1, vibration: true });
       await LN.registerActionTypes({ types: [
-        { id: 'TAREFA', actions: [{ id: 'comecar', title: 'Começar' }, { id: 'ciente', title: 'Parar de avisar' }] },
+        { id: 'TAREFA', actions: [{ id: 'feito', title: 'Concluir' }, { id: 'comecar', title: 'Começar' }, { id: 'ciente', title: 'Parar de avisar' }] },
         { id: 'TAREFA_RUN', actions: [{ id: 'feito', title: 'Concluir' }, { id: 'ciente', title: 'Parar de avisar' }] },
         { id: 'AVISO', actions: [{ id: 'ciente', title: 'Ciente' }] },
       ] });
@@ -113,18 +113,17 @@ const Reminders = {
   },
 
   onAction(actionId, x) {
-    // Mesma regra do app: o aviso de tarefa parada tem "Começar"; o da tarefa em execução tem "Concluir"
-    if (actionId === 'comecar' && x.kind === 'tarefa') {
-      const t = S.tasks.find(t => t.id === x.id);
-      if (t && t.status === 'pendente' && Tasks.pode(t, 'andamento')) { Tasks.setStatus(t, 'andamento'); commit(); UI.toast('Tarefa em execução.'); }
+    // Mesma regra do app (sem travas): "Concluir" vale também para a tarefa que nunca foi começada; "Começar" é opcional
+    if ((actionId === 'comecar' || actionId === 'feito') && x.kind === 'tarefa') {
+      const t = S.tasks.find(t => t.id === x.id); if (!t) return;
+      if (actionId === 'comecar') { if (t.status === 'pendente') { Tasks.setStatus(t, 'andamento'); commit(); Tasks.avisoComecar(); } return; }
+      if (!OPEN(t.status)) return;
+      const { prox, desfazer } = Tasks.mudar(t, 'concluida'); commit();   // tarefa que se repete: conclui só esta e cria a próxima
+      UI.toast(prox ? `Tarefa concluída pelo aviso. A próxima fica para ${U.fmtShort(prox.dueDate)}.` : 'Tarefa concluída pelo aviso.', 'ok', { label: 'Desfazer', onClick: desfazer });
       return;
     }
-    if (actionId === 'feito' && x.kind === 'tarefa') {
-      const t = S.tasks.find(t => t.id === x.id);
-      if (t && t.status === 'pendente') { if (Tasks.pode(t, 'andamento')) { Tasks.setStatus(t, 'andamento'); commit(); UI.toast('Tarefa em execução.'); } return; }   // aviso antigo ("Feito") numa tarefa parada: começa
-      if (t && OPEN(t.status)) { const nx = Tasks.setStatus(t, 'concluida'); commit(); UI.toast(nx ? `Tarefa concluída pelo aviso. A próxima fica para ${U.fmtShort(nx.dueDate)}.` : 'Tarefa concluída pelo aviso.'); }   // setStatus: tarefa que se repete cria a próxima
-      return;
-    }
+    // "Parar de avisar"/"Ciente": silêncio definitivo para esta tarefa neste dia e horário (a chave tem os dois). Não é soneca.
+    // A tarefa continua aberta; se for reagendada, a chave muda e ela volta a avisar.
     if (actionId === 'ciente' || actionId === 'feito') {
       S.meta.ciente = S.meta.ciente || {};
       S.meta.ciente[x.k] = true;

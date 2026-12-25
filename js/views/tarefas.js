@@ -49,10 +49,10 @@ Views.tarefas = {
       const quando = !x.dueDate ? (porPrio ? 'sem data' : '') : x.dueDate === t ? (porPrio ? 'hoje' : '') : x.dueDate === tm ? (porPrio ? 'amanhã' : '') : x.dueDate === U.addDays(t, -1) ? 'ontem' : `${U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase()} ${U.fmtShort(x.dueDate)}`;
       const hora = x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '';
       const late = OPEN(x.status) && D.taskLate(x);
-      const meta = [Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hora].filter(Boolean).join(', '),
-        x.status === 'andamento' ? '<span class="run-tag"><i class="run-dot"></i>em execução</span>' : '', x.status === 'cancelada' ? 'cancelada' : '',
-        x.responsible ? U.esc(x.responsible) : '', x.repeat ? `<span class="tk-rep">${U.icon('undo', 12)} ${Tasks.repeatLabel(x.repeat)}</span>` : ''].filter(Boolean).join(' · ');
       const prio = !porPrio && OPEN(x.status) && (x.priority === 'alta' || x.priority === 'urgente') ? `<span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>` : '';
+      const meta = [prio, Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hora].filter(Boolean).join(', '),
+        x.status === 'andamento' ? '<span class="run-tag"><i class="run-dot"></i>em execução</span>' : Tasks.pausada(x) ? '<span class="tk-pausada">pausada</span>' : '', x.status === 'cancelada' ? 'cancelada' : '',
+        x.responsible ? U.esc(x.responsible) : '', x.repeat ? `<span class="tk-rep">${U.icon('undo', 12)} ${Tasks.repeatLabel(x.repeat)}</span>` : ''].filter(Boolean).join(' · ');
       return `<div class="task ${x.status} p-${x.priority || 'media'} ${dl ? 'dl-row-' + dl.level : ''}">
         ${Tasks.botao(x, late)}
         <div class="tk-body" data-act="tkEdit" data-id="${x.id}">
@@ -60,7 +60,7 @@ Views.tarefas = {
           ${meta ? `<div class="tk-meta">${meta}</div>` : ''}
           ${x.description ? `<div class="tk-desc">${U.esc(x.description)}</div>` : ''}
         </div>
-        ${x.status === 'andamento' ? Tasks.pausaBtn(x) : prio}
+        ${Tasks.iniciar(x)}
         <button class="icon-btn tk-mais" data-act="tkMore" data-id="${x.id}" title="Mais opções" aria-label="Mais opções">${U.icon('more', 16)}</button>
       </div>`;
     };
@@ -73,7 +73,8 @@ Views.tarefas = {
     const grupos = (ks, l) => ks.map(k => {
       const it = l.filter(x => (porPrio ? grupoP : grupoDe)(x) === k); if (!it.length) return '';
       const head = `<div class="tk-grp g-${k}">${NOMES[k]}<span>${it.length}</span></div>`;
-      const imp = it.filter(x => x.priority !== 'baixa'), baixas = it.filter(x => x.priority === 'baixa');
+      const simples = x => x.priority === 'baixa' && !Tasks.pausada(x);   // a pausada nunca fica escondida: precisa do Retomar à vista
+      const imp = it.filter(x => !simples(x)), baixas = it.filter(simples);
       if (porPrio || !RECOLHE.includes(k) || !imp.length || !baixas.length) return head + it.map(row).join('');
       const aberto = (App.ui.tkSimples || {})[k];
       return head + imp.map(row).join('') + `<button class="tk-simples" data-act="tkSimples" data-g="${k}" aria-expanded="${!!aberto}">${aberto ? 'Esconder as de prioridade baixa' : `+ ${U.plural(baixas.length, 'tarefa', 'tarefas')} de prioridade baixa`}</button>` + (aberto ? baixas.map(row).join('') : '');
@@ -171,8 +172,6 @@ const Tasks = {
     });
     caixa.addEventListener('click', e => { const b = e.target.closest('[data-livre]'); if (b) { fm.elements.dueTime.value = b.dataset.livre; pinta(); } });
   },
-  /* Botão único (pedido do usuário): ▶ começa; na tarefa em execução vira ✓ e conclui; concluída/cancelada reabre.
-     Assim nada é concluído sem antes ser começado. */
   /* Rápidas (até 15 min, prioridade média/baixa, de hoje ou sem data): ficam juntas para fazer nos intervalos.
      Tarefa grande (1 h ou mais, prioridade alta/urgente): marca para não se perder entre as simples. */
   rapida(x) { const d = Number(x.dur) || 0, t = U.today(); return x.status === 'pendente' && d > 0 && d <= 15 && !['alta', 'urgente'].includes(x.priority) && (!x.dueDate || x.dueDate === t) && !D.taskLate(x); },
@@ -191,34 +190,51 @@ const Tasks = {
       const late = D.taskLate(x);
       const q = late ? `<span class="dl-late">atrasada${x.dueDate !== t ? ' desde ' + U.fmtShort(x.dueDate) : ''}</span>` : x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? '–' + Cal.fimTarefa(x) : '') : 'sem horário';
       return `<div class="fc-it p-${x.priority}">${this.botao(x, late)}<div class="fc-body" data-act="tkEdit" data-id="${x.id}"><strong>${U.esc(x.title)}${H.demo(x)}</strong>
-        <small><span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>${this.grande(x) ? ' · <span class="tk-grande">tarefa grande</span>' : ''} · ${q}${x.responsible ? ' · ' + U.esc(x.responsible) : ''}</small></div></div>`;
+        <small><span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>${this.grande(x) ? ' · <span class="tk-grande">tarefa grande</span>' : ''} · ${q}${this.pausada(x) ? ' · <span class="tk-pausada">pausada</span>' : ''}${x.responsible ? ' · ' + U.esc(x.responsible) : ''}</small></div>${this.iniciar(x)}</div>`;
     };
     return `<section class="tk-foco" aria-label="Foco de hoje"><div class="fc-h"><span>${U.icon('target', 15)} Foco de hoje</span><small>${itens.length === 1 ? 'a mais importante' : `as ${itens.length} mais importantes`}</small></div>
       ${itens.map(it).join('')}${mais ? `<button class="fc-mais" data-act="tkVerPrio">+ ${U.plural(mais, 'outra importante', 'outras importantes')} · ver por prioridade</button>` : ''}</section>`;
   },
   /* Explica por que os horários sugeridos mudam com a prioridade (Agenda.livres) */
   livresDica(p) { return p === 'urgente' ? ' <em class="cap-obr">o quanto antes</em>' : p === 'alta' ? ' <em class="cap-obr">mais cedo</em>' : p === 'baixa' ? ' <em class="cap-obr">fim do dia</em>' : ''; },
-  emExecucao(exceto) { return S.tasks.find(y => y.status === 'andamento' && y.id !== exceto); },
-  botao(x, late, extra = '') {
+  /* Sem travas (issue #2, Fase 3, pedido do usuário): registrar que terminou não pode exigir passo antes.
+     O círculo conclui com um toque, tenha a tarefa sido começada ou não; numa concluída (ou cancelada antiga), reabre.
+     Pode haver várias em execução ao mesmo tempo, e imprevisto aberto não impede nada. */
+  botao(x, late) {
     const nome = U.esc(x.title);
     if (x.status === 'concluida') return `<button class="tk-ck feito" data-act="tkSet" data-id="${x.id}" data-s="pendente" title="Reabrir" aria-label="Reabrir: ${nome}">${U.icon('check', 13)}</button>`;
     if (x.status === 'cancelada') return `<button class="tk-ck canc" data-act="tkSet" data-id="${x.id}" data-s="pendente" title="Reabrir" aria-label="Reabrir: ${nome}">${U.icon('x', 12)}</button>`;
-    if (x.status === 'andamento') return `<button class="tk-ck and" data-act="tkSet" data-id="${x.id}" data-s="concluida" title="Concluir" aria-label="Concluir: ${nome}">${U.icon('check', 14)}</button>`;
-    const outra = this.emExecucao(x.id);
-    return `<button class="tk-ck play ${late ? 'late' : ''} ${outra ? 'bloq' : ''}" data-act="tkSet" data-id="${x.id}" data-s="andamento" title="${outra ? 'Termine ou reagende a tarefa em execução primeiro' : 'Começar'}" aria-label="Começar: ${nome}">${U.icon('play', 11)}</button>`;
+    const run = x.status === 'andamento';
+    return `<button class="tk-ck ${run ? 'and' : late ? 'late' : ''}" data-act="tkSet" data-id="${x.id}" data-s="concluida" title="Concluir" aria-label="Concluir: ${nome}">${run ? U.icon('check', 14) : ''}</button>`;
   },
-  /* Pausar com um toque (pedido do usuário: fácil de achar). Fica à vista só na tarefa em execução */
-  pausaBtn(x) { return `<button class="tk-pausa" data-act="tkPausar" data-id="${x.id}" title="Pausar" aria-label="Pausar: ${U.esc(x.title)}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg><span>Pausar</span></button>`; },
-  /* Regras: uma tarefa em execução por vez; só conclui o que foi começado */
-  pode(x, s) {
-    if (s === 'andamento') {
-      const oc = Occ.emAndamento();   // imprevisto vem antes de tudo
-      if (oc) { UI.toast(`Resolva primeiro o imprevisto “${oc.title}”.`, 'warn', { label: 'Ver', onClick: () => App.go('agenda') }); return false; }
-      const outra = this.emExecucao(x.id);
-      if (outra) { UI.toast(`Uma tarefa por vez: conclua ou reagende “${outra.title}” antes de começar outra.`, 'warn', { label: 'Ver', onClick: () => Actions.goTasks({ status: 'andamento' }) }); return false; }
-    }
-    if (s === 'concluida' && x.status !== 'andamento') { UI.toast('Comece a tarefa antes de concluir: toque no ▶.', 'warn'); return false; }
-    return true;
+  /* Começar é opcional e fica longe do círculo de concluir: ▶ pequeno; "Pausar" na que está em execução; "Retomar" na pausada */
+  pausada(x) { return x.status === 'pendente' && !!x.pausada; },
+  iniciar(x) {
+    const nome = U.esc(x.title);
+    if (x.status === 'andamento') return `<button class="tk-pausa" data-act="tkPausar" data-id="${x.id}" title="Pausar" aria-label="Pausar: ${nome}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg><span>Pausar</span></button>`;
+    if (this.pausada(x)) return `<button class="tk-retoma" data-act="tkSet" data-id="${x.id}" data-s="andamento" title="Retomar" aria-label="Retomar: ${nome}">${U.icon('play', 12)}<span>Retomar</span></button>`;
+    return x.status === 'pendente' ? `<button class="tk-ini" data-act="tkSet" data-id="${x.id}" data-s="andamento" title="Começar" aria-label="Começar: ${nome}">${U.icon('play', 13)}</button>` : '';
+  },
+  /* Muda a situação e devolve a próxima (se a tarefa se repete) e como desfazer */
+  mudar(x, s) {
+    const id = x.id, antes = { status: x.status, completedAt: x.completedAt, pausada: !!x.pausada };
+    const prox = this.setStatus(x, s);
+    return { prox, desfazer: () => { const y = S.tasks.find(t => t.id === id); if (!y) return; this.setStatus(y, antes.status); Object.assign(y, antes); commit(); } };
+  },
+  /* Imprevisto começou: pausa todas as que estavam em execução. texto diz quantas e quais; desfazer devolve só as que continuam pausadas */
+  pausarTodas() {
+    const l = S.tasks.filter(x => x.status === 'andamento'), ids = l.map(x => x.id);
+    l.forEach(x => this.setStatus(x, 'pendente'));
+    const nomes = l.map(x => `“${x.title.length > 40 ? x.title.slice(0, 39).trim() + '…' : x.title}”`);
+    return {
+      texto: l.length ? ` ${U.plural(l.length, 'tarefa pausada', 'tarefas pausadas')}: ${nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0]}.` : '',
+      desfazer() { S.tasks.filter(x => ids.includes(x.id) && Tasks.pausada(x)).forEach(x => Tasks.setStatus(x, 'andamento')); },
+    };
+  },
+  /* Aviso curto ao começar com imprevisto aberto. Só avisa: não impede */
+  avisoComecar() {
+    const oc = Occ.emAndamento() || S.occurrences.find(o => OPEN(o.status));
+    UI.toast(oc ? `Tarefa em execução. O imprevisto “${oc.title}” continua aberto.` : 'Tarefa em execução.');
   },
   /* "Pausar ou reagendar" (pedido do usuário: no lugar de Cancelar, para a tarefa nunca sumir).
      Um toque resolve: pausar (continua no mesmo dia), mais tarde hoje (+1 h, +2 h ou outro horário) ou outro dia. Sempre com "Desfazer". */
@@ -249,8 +265,8 @@ const Tasks = {
     });
     const err = msg => { const e = m.el.querySelector('.form-error'); e.textContent = msg; e.hidden = !msg; };
     const aplicar = (d, h, pausa) => {
-      const antes = { dueDate: x.dueDate, dueTime: x.dueTime, dur: x.dur, status: x.status };
-      if (x.status === 'andamento') x.status = 'pendente';
+      const antes = { dueDate: x.dueDate, dueTime: x.dueTime, dur: x.dur, status: x.status, pausada: !!x.pausada };
+      if (x.status === 'andamento') Tasks.setStatus(x, 'pendente');
       if (!pausa) { x.dueDate = d; x.dueTime = h || ''; if (!x.dueTime) x.dur = 0; }
       commit(); m.close();
       const quando = pausa ? '' : `${d === t ? 'hoje' : d === amanha ? 'amanhã' : U.fmtShort(d)}${h ? ' às ' + h : ''}`;
@@ -269,6 +285,8 @@ const Tasks = {
     const was = x.status;
     if (s === 'concluida' && x.status !== 'concluida') x.completedAt = new Date().toISOString();
     if (s !== 'concluida') x.completedAt = null;
+    // Marca da pausa: só existe entre o "Pausar" e o "Retomar" (ou concluir). É o que faz a lista mostrar "Retomar"
+    if (s !== 'pendente') delete x.pausada; else if (was === 'andamento') x.pausada = true;
     x.status = s;
     // Tarefa que se repete: ao concluir, nasce a próxima; ao reabrir, a próxima (ainda intocada) some
     if (x.repeat && s === 'concluida' && was !== 'concluida' && !(x.nextId && S.tasks.some(y => y.id === x.nextId))) {
@@ -309,16 +327,15 @@ Object.assign(Actions, {
   /* Botões da lista (como na Agenda): ✓ conclui, ↶ reabre, ⋯ mais opções */
   tkSet({ id, s }) {
     const x = S.tasks.find(y => y.id === id); if (!x) return;
-    if (!Tasks.pode(x, s)) return;
-    const prev = x.status, prevAt = x.completedAt;
-    const nx = Tasks.setStatus(x, s); commit();
-    const undo = { label: 'Desfazer', onClick: () => { Tasks.setStatus(x, prev); x.completedAt = prevAt; commit(); } };
-    if (s === 'concluida') UI.toast(nx ? `Tarefa concluída. A próxima fica para ${U.fmtShort(nx.dueDate)}.` : 'Tarefa concluída.', 'ok', undo);
+    const { prox, desfazer } = Tasks.mudar(x, s); commit();
+    const undo = { label: 'Desfazer', onClick: desfazer };
+    if (s === 'concluida') UI.toast(prox ? `Tarefa concluída. A próxima fica para ${U.fmtShort(prox.dueDate)}.` : 'Tarefa concluída.', 'ok', undo);
     else if (s === 'cancelada') UI.toast('Tarefa cancelada.', 'ok', undo);
+    else if (s === 'andamento' && S.occurrences.some(o => OPEN(o.status))) Tasks.avisoComecar();
   },
   tkPausar({ id }) {
     const x = S.tasks.find(y => y.id === id); if (!x || x.status !== 'andamento') return;
-    x.status = 'pendente'; commit();
+    Tasks.setStatus(x, 'pendente'); commit();
     UI.toast('Tarefa pausada. Continua na sua lista.', 'ok', { label: 'Reagendar', onClick: () => Tasks.reagendar(x) });
   },
   tkMore({ id }) {

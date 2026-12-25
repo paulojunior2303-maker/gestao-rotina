@@ -201,9 +201,10 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   check((await p.inputValue(`${M} [name=dueTime]`)).length === 5, 'tocar num horário livre preenche o horário');
   await save();
   await overflow('05-tarefas');
-  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet]').tap(); await W(300);   // ▶ começa
-  check((await st()).tasks.find(t => t.title === 'Cobrar relatório').status === 'andamento', 'botão único: o primeiro toque começa a tarefa');
-  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').tap(); await W(300);   // ✓ conclui
+  // Fase 3 (issue #2): antes o primeiro toque no botão único só começava a tarefa; agora o círculo conclui direto e o ▶ é outro botão, afastado
+  const dist = await p.locator('.task', { hasText: 'Cobrar relatório' }).evaluate(e => { const c = e.querySelector('.tk-ck').getBoundingClientRect(), i = e.querySelector('.tk-ini').getBoundingClientRect(); return { vao: Math.round(i.left - c.right), ini: Math.round(i.width) + 8 }; });
+  check(dist.vao > 100 && dist.ini >= 44, `▶ na outra ponta da linha (${dist.vao} px do círculo), com área de toque de ${dist.ini} px`);
+  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('.tk-ck').tap(); await W(300);   // conclui sem começar
   s = await st(); check(s.tasks.find(t => t.title === 'Cobrar relatório').status === 'concluida', 'botão ✓ conclui a tarefa');
   check((await p.locator('.stat-chip', { hasText: 'Concluídas' }).textContent()).includes('1'), 'contador "Concluídas" atualiza na hora');
   check(await p.locator('.task', { hasText: 'Cobrar relatório' }).count() === 0, 'tarefa concluída sai da lista de abertas');
@@ -214,9 +215,10 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkSet][data-s=andamento]').tap(); await W(300);
   s = await st(); check(s.tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', 'botão ▶ marca em execução');
   await p.evaluate(() => { S.tasks.push({ id: 'outra', title: 'Outra tarefa', status: 'pendente', priority: 'media', category: 'administrativo', createdAt: '' }); commit(); }); await W(300);
-  check(await p.locator('.task', { hasText: 'Outra tarefa' }).locator('.tk-ck.bloq').count() === 1, 'com uma tarefa em execução, o ▶ das outras fica apagado');
-  await p.locator('.task', { hasText: 'Outra tarefa' }).locator('[data-act=tkSet]').tap(); await W(300);
-  check((await st()).tasks.find(t => t.id === 'outra').status === 'pendente' && (await p.locator('.toast').last().textContent()).includes('Uma tarefa por vez'), 'não deixa começar duas tarefas ao mesmo tempo');
+  // Fase 3: antes o ▶ das outras ficava apagado e "Uma tarefa por vez" barrava a segunda
+  await p.locator('.task', { hasText: 'Outra tarefa' }).locator('.tk-ini').tap(); await W(300);
+  check((await st()).tasks.filter(t => t.status === 'andamento').length === 2 && await p.locator('.task.andamento').count() === 2, 'duas tarefas em execução ao mesmo tempo, as duas destacadas');
+  await overflow('15-duas-em-execucao');
   await p.evaluate(() => { S.tasks = S.tasks.filter(t => t.id !== 'outra'); commit(); }); await W(300);
   const run = p.locator('.task.andamento', { hasText: 'Conferir estoque' });
   check(await run.count() === 1 && (await run.textContent()).includes('em execução') && (await p.locator('.tk-grp').first().textContent()).includes('Em execução') && await run.evaluate(e => getComputedStyle(e).boxShadow.includes('inset')), 'tarefa em execução fica destacada, no topo da lista');
@@ -224,7 +226,11 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   check(await run.locator('.tk-pausa').isVisible(), 'botão "Pausar" à vista na tarefa em execução');
   await run.locator('.tk-pausa').tap(); await W(300);
   check((await st()).tasks.find(t => t.title === 'Conferir estoque').status === 'pendente' && (await p.locator('.toast').last().textContent()).includes('Reagendar'), 'um toque em Pausar para a tarefa (e o aviso oferece Reagendar)');
-  await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkSet][data-s=andamento]').tap(); await W(300);
+  const pau = p.locator('.task', { hasText: 'Conferir estoque' });
+  check((await pau.locator('.tk-retoma').textContent()).trim() === 'Retomar' && (await pau.locator('.tk-meta').textContent()).includes('pausada'), 'tarefa pausada mostra "pausada" e o botão "Retomar" em palavra');
+  await overflow('16-pausada');
+  await pau.locator('.tk-retoma').tap(); await W(300);
+  check((await st()).tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', '"Retomar" volta a executar');
   await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
   check(await p.locator('.sheet-item:has-text("Cancelar")').count() === 0 && await p.locator('.sheet-item:has-text("Pausar ou reagendar")').count() === 1, '⋯ não tem mais Cancelar: tem "Pausar ou reagendar"');
   await tap('.sheet-item:has-text("Pausar ou reagendar")'); await W(300);
@@ -233,7 +239,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await tap(`${M} .rg-op:has-text("Amanhã")`); await W(300);
   s = await st(); const re = s.tasks.find(t => t.title === 'Conferir estoque');
   check(re.status === 'pendente' && re.dueDate === (await p.evaluate(() => U.addDays(U.today(), 1))), '"Amanhã" pausa e passa a tarefa para amanhã (ela continua na lista)');
-  await tap('.toast .link'); await W(300);
+  await tap('.toast:has-text("Reagendada") .link'); await W(300);
   check((await st()).tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', '"Desfazer" volta como estava');
   await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
   await p.keyboard.press('Escape'); await W(300);
@@ -291,15 +297,27 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await W(1600);
   let sch = calls.filter(c => c[0] === 'schedule').pop();
   const tAviso = sch && sch[1].find(n => n.body.includes('Entregar relatório'));
-  check(!!tAviso && tAviso.action === 'TAREFA' && (await p.evaluate(t => new Date(t).toTimeString().slice(0, 5), tAviso.at)) === '09:45', 'tarefa com horário → aviso 15 min antes (09:45) com botão Começar');
+  check(!!tAviso && tAviso.action === 'TAREFA' && (await p.evaluate(t => new Date(t).toTimeString().slice(0, 5), tAviso.at)) === '09:45', 'tarefa com horário → aviso 15 min antes (09:45), do tipo TAREFA');
   check(sch[1].filter(n => n.body.includes('Entregar relatório')).length === 5, 'repetição a cada 30 min depois do prazo (até 2 h)');
   const tid = (await st()).tasks.find(t => t.title === 'Entregar relatório').id;
+  check(await p.evaluate(async () => { let t; const LN = Reminders.LN(), de = LN.registerActionTypes; LN.registerActionTypes = o => { t = o.types; return Promise.resolve(); }; await Reminders.initNative(); LN.registerActionTypes = de; return t.find(y => y.id === 'TAREFA').actions.map(a => a.title).join(); }) === 'Concluir,Começar,Parar de avisar', 'botões do aviso: Concluir, Começar e Parar de avisar');
   await p.evaluate(x => __fire('localNotificationActionPerformed', { actionId: 'comecar', notification: { extra: x } }), tAviso.extra); await W(800);
   check((await st()).tasks.find(t => t.id === tid).status === 'andamento', '"Começar" na notificação começa a tarefa');
   await p.evaluate(x => __fire('localNotificationActionPerformed', { actionId: 'feito', notification: { extra: x } }), tAviso.extra); await W(1600);
   check((await st()).tasks.find(t => t.id === tid).status === 'concluida', '"Concluir" na notificação conclui a tarefa em execução');
   sch = calls.filter(c => c[0] === 'schedule').pop();
   check(!sch || !sch[1].some(n => n.body.includes('Entregar relatório')), 'tarefa concluída sai dos avisos');
+  // Fase 3: Concluir pelo aviso sem ter começado, e só a ocorrência atual da que se repete
+  const rep = await p.evaluate(() => { S.tasks.push({ id: 'rp1', title: 'Backup semanal', status: 'pendente', priority: 'media', category: 'administrativo', dueDate: U.addDays(U.today(), 1), dueTime: '11:00', dur: 30, repeat: 'semanal', createdAt: '' }); commit(); return Reminders.list().find(a => a.id === 'rp1'); });
+  await p.evaluate(a => __fire('localNotificationActionPerformed', { actionId: 'feito', notification: { extra: { k: a.k, kind: a.kind, id: a.id } } }), rep); await W(400);
+  let bk = (await st()).tasks.filter(t => t.title === 'Backup semanal');
+  const sem = await p.evaluate(() => U.addDays(U.today(), 8));
+  check(bk.length === 2 && bk.find(t => t.id === 'rp1').status === 'concluida' && bk.some(t => t.status === 'pendente' && t.repeat === 'semanal' && t.dueDate === sem), '"Concluir" no aviso, em tarefa que se repete e nunca começada: conclui só a de agora e a próxima semana continua');
+  // "Parar de avisar": silêncio definitivo naquele dia e horário; reagendou, volta a avisar
+  const cal = await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Backup semanal' && t.status === 'pendente'); x.dueDate = U.addDays(U.today(), 1); commit(); const q = () => Reminders.list().filter(a => a.id === x.id).length, a = Reminders.list().find(a => a.id === x.id), r = [q()];
+    __fire('localNotificationActionPerformed', { actionId: 'ciente', notification: { extra: { k: a.k, kind: a.kind, id: a.id } } }); r.push(q(), x.status); x.dueTime = '15:00'; commit(); r.push(q()); return r; });
+  check(cal.join() === '5,0,pendente,5', '"Parar de avisar" cala todos os avisos daquele dia e horário, a tarefa continua aberta e, se for reagendada, volta a avisar');
+  await p.evaluate(() => { S.tasks = S.tasks.filter(t => t.title !== 'Backup semanal'); commit(); }); await W(300);
   console.log('\n[8c] Feedbacks');
   await p.evaluate(() => { S.settings.ia.key = 'CHAVE-DE-TESTE-1234'; S.settings.ia.agente = 'MEU AGENTE DE TESTE: escreva atas no padrão Wi-Bicam.'; S.settings.ia.nivel = 'detalhada'; commit(); });
   await go('feedbacks');

@@ -74,20 +74,26 @@ const Occ = {
     };
     return `<section class="oc-painel"><div class="oc-h"><span>${U.icon('alert', 15)} ${U.plural(abertos.length, 'imprevisto aberto', 'imprevistos abertos')}</span>${novo()}</div>${abertos.map(card).join('')}</section>`;
   },
-  /* Começar um imprevisto: vai para a agenda AGORA (30 min, empurrando o resto) e pausa o que estava em execução */
+  /* Começar um imprevisto: vai para a agenda AGORA (30 min, empurrando o resto) e pausa todas as tarefas em execução.
+     O aviso diz quantas e quais pausaram; "Desfazer" devolve tarefas, agenda e imprevistos como estavam. */
   comecar(o, dur = 30) {
-    const t = U.today(), avisos = [];
-    const tk = typeof Tasks !== 'undefined' && Tasks.emExecucao();
-    if (tk) { tk.status = 'pendente'; avisos.push(`“${tk.title}” foi pausada`); }
+    const t = U.today(), dia = JSON.stringify(D.ensureDay(t));
     const outro = this.emAndamento(o.id);
+    const antes = [o, outro].filter(Boolean).map(y => ({ id: y.id, status: y.status, scheduled: y.scheduled }));
+    const pausa = Tasks.pausarTodas();
+    let onde = '';
     if (outro) { outro.status = 'pendente'; Occ.syncBlock(outro); }
     if (!(o.scheduled && o.scheduled.date === t)) {
       const r = Capture.encaixarAgora(o, dur);
       o.status = 'andamento';
-      avisos.push(`entrou na agenda agora (${r.start}–${r.end})`);
+      onde = `: entrou na agenda agora (${r.start}–${r.end})`;
     } else { o.status = 'andamento'; const b = D.findBlock(t, o.scheduled.blockId); if (b) b.status = 'andamento'; }
     commit();
-    UI.toast(`Imprevisto em andamento: ${avisos.join(' e ')}.`, 'ok');
+    UI.toast(`Imprevisto em andamento${onde}.${pausa.texto}${outro ? ` O imprevisto “${outro.title}” também pausou.` : ''}`, 'ok', { label: 'Desfazer', onClick: () => {
+      S.days[t] = JSON.parse(dia);
+      antes.forEach(a => { const y = S.occurrences.find(z => z.id === a.id); if (y) Object.assign(y, a); });
+      pausa.desfazer(); commit(); UI.toast('Desfeito.');
+    } });
   },
   form(o, { scheduleAfter = false, defaults = {} } = {}) {
     const isNew = !o;
