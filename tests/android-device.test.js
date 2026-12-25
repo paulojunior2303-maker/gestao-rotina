@@ -262,8 +262,8 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await tap('.in-tab[data-v=mes]'); await p.locator('.calx-d.today').first().tap(); await W(300);
   check(await p.locator('.calx-day h2').count() === 1, 'tocar no dia mostra a lista do dia');
   await p.evaluate(() => window.scrollTo(0, 0)); await W(300);   // o + sai da frente ao rolar para baixo
-  await fab(); await p.locator(`${M} #cap-t`).fill('Reunião com fornecedor às 10h'); await tap(`${M} [data-save]`);
-  check((await st()).tasks.some(x => x.title === 'Reunião com fornecedor às 10h' && x.dueTime === '10:00') && await p.locator('.calx-day .calx-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'o + do Início cria tarefa com horário e ela aparece na lista do dia');
+  await fab(); await p.locator(`${M} #cap-t`).fill('Reunião com fornecedor hoje às 10h'); await tap(`${M} [data-save]`);
+  check((await st()).tasks.some(x => x.title === 'Reunião com fornecedor' && x.dueTime === '10:00') && await p.locator('.calx-day .calx-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'o + do Início cria tarefa com horário e ela aparece na lista do dia');
   await overflow('07-inicio-calendario');
   await go('agenda');
   check(await p.locator('.timeline .blk-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'Agenda: o compromisso entra na lista do dia, junto com a rotina');

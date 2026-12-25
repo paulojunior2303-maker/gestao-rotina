@@ -112,7 +112,7 @@ const Tasks = {
     const prio = !porPrio && OPEN(x.status) && (x.priority === 'alta' || x.priority === 'urgente') ? `<span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>` : '';
     const meta = [prio, Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hora].filter(Boolean).join(', '),
       x.status === 'andamento' ? '<span class="run-tag"><i class="run-dot"></i>em execução</span>' : Tasks.pausada(x) ? '<span class="tk-pausada">pausada</span>' : '', x.status === 'cancelada' ? 'cancelada' : '',
-      x.responsible ? U.esc(x.responsible) : '', x.repeat ? `<span class="tk-rep">${U.icon('undo', 12)} ${Tasks.repeatLabel(x.repeat)}</span>` : ''].filter(Boolean).join(' · ');
+      x.responsible ? U.esc(x.responsible) : '', x.repeat ? `<span class="tk-rep">${U.icon('undo', 12)} ${Tasks.repeatLabel(x.repeat, x.repeatDias)}</span>` : ''].filter(Boolean).join(' · ');
     return `<div class="task ${x.status} p-${x.priority || 'media'} ${dl ? 'dl-row-' + dl.level : ''}">
       ${Tasks.botao(x, late)}
       <div class="tk-body" data-act="tkEdit" data-id="${x.id}">
@@ -305,11 +305,21 @@ const Tasks = {
     return null;
   },
   DURS: [['', 'Não sei'], ['15', '15 min'], ['30', '30 min'], ['45', '45 min'], ['60', '1 hora'], ['90', '1h30'], ['120', '2 horas'], ['180', '3 horas'], ['240', '4 horas']],
-  REPEAT: [['', 'Não repete'], ['diaria', 'Todo dia útil'], ['semanal', 'Toda semana'], ['quinzenal', 'A cada 2 semanas'], ['mensal', 'Todo mês']],
-  repeatLabel: r => (Tasks.REPEAT.find(x => x[0] === r) || [, ''])[1],
+  /* 'diaria' sempre quis dizer dia útil: continua assim para não mudar as tarefas de quem já usava. Todo dia mesmo é 'todo';
+     'dias' usa os dias da semana de x.repeatDias (0 = domingo) */
+  REPEAT: [['', 'Não repete'], ['todo', 'Todo dia, inclusive fim de semana'], ['diaria', 'Todo dia útil'], ['dias', 'Dias da semana escolhidos'], ['semanal', 'Toda semana'], ['quinzenal', 'A cada 2 semanas'], ['mensal', 'Todo mês']],
+  repeatLabel(r, dias) {
+    if (r === 'dias' && dias && dias.length) { const l = [1, 2, 3, 4, 5, 6, 0].filter(d => dias.includes(d)).map(d => U.WD_SHORT[d].toLowerCase()); return 'Toda ' + (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' : '') + l[l.length - 1]; }
+    return (Tasks.REPEAT.find(x => x[0] === r) || [, ''])[1];
+  },
   /* Próximo prazo de uma tarefa que se repete (nunca no passado) */
   nextDue(x) {
     const t = U.today();
+    if (x.repeat === 'todo' || (x.repeat === 'dias' && (x.repeatDias || []).length)) {   // o próximo dia que serve, depois de hoje (ou do prazo, se foi feita antes)
+      let k = U.addDays((x.dueDate || t) > t ? x.dueDate : t, 1);
+      while (x.repeat === 'dias' && !x.repeatDias.includes(U.weekday(k))) k = U.addDays(k, 1);
+      return k;
+    }
     const dia = x.repeatDay || +(x.dueDate || t).slice(8, 10);   // mensal: mantém o dia (31 → 28/fev → 31/mar)
     const step = k => {
       if (x.repeat === 'diaria') return D.nextWorkday(k);

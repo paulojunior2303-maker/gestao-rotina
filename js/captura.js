@@ -10,10 +10,12 @@ const Capture = {
      e com o texto digitado. */
   TYPES: [['imprevisto', 'Imprevisto', 'alert'], ['reuniao', 'Reunião', 'users'], ['compromisso', 'Compromisso', 'calendar'], ['feedback', 'Feedback', 'chat']],
   OUTROS: {
-    reuniao: (k, txt, p) => Events.form(null, p.date || k, { reuniao: true, title: txt, time: p.time }),
-    compromisso: (k, txt, p) => Events.form(null, p.date || k, { title: txt, time: p.time }),
+    reuniao: (k, txt, p) => Events.form(null, p.date || k, { reuniao: true, title: Capture.nomeEvento(txt, p), time: p.time }),
+    compromisso: (k, txt, p) => Events.form(null, p.date || k, { title: Capture.nomeEvento(txt, p), time: p.time }),
     feedback: (k, txt, p) => FB.form(null, p.who || '', { date: k, notas: txt }),
   },
+  /* Reunião e compromisso têm só dia e hora: repetição ou duração escritas continuam no nome, para não sumirem */
+  nomeEvento: (txt, p) => p.repeat || p.dur ? txt : p.titulo,
   DURS: [[15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']],
   WD: ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'],
 
@@ -21,78 +23,216 @@ const Capture = {
      o que também cabe num dia (EVENTO: "sexta visita técnica", "sexta sala 3") só conta como ordem depois de artigo ou "minha", "outra"… */
   ORDEM: /^(?:vias?|vez|cameras?|lentes?|telas?|fontes?|placas?|caixas?|portas?|antenas?|baterias?|gravadora|partes?|etapas?|fases?|tarefas?|opcao|opcoes|versao|copia|remessa|parcelas?|linha|pagina|fileira|prateleira|semana|quinzena|tentativa|chamada|proposta|nota|pessoa|chance|mao)$/,
   EVENTO: /^(?:unidade|loja|torre|sala|rua|visitas?|reuniao|entrega|vistoria|instalacao|manutencao|ligacao|conversa|turma|equipe|revisao|cobranca|consulta|aula|prova)$/,
-  /* O primeiro dia da semana citado no texto (já normalizado), ou undefined */
-  diaSemana(t) {
-    for (const m of t.matchAll(/(?:(\w+) )?\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)\b(?: (\w+))?/g)) {
-      const [, antes = '', dia, depois = ''] = m;
-      if (/^(?:sabado|domingo)$/.test(dia)) return dia;
-      if (Capture.ORDEM.test(depois) || (Capture.EVENTO.test(depois) && /^(?:a|as|da|pela|uma|minha|sua|nossa|essa|esta|outra)$/.test(antes))) continue;
-      return dia;
-    }
-  },
-
   norm: s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(),
 
-  /* Lê o texto e devolve o que conseguiu entender: { date, time, dur, who } (cada um pode faltar) */
+  /* Leitor de datas (regra: nunca interpretar em silêncio). Devolve o que entendeu e, à parte, o que não entendeu:
+     { date, time, dur, who, repeat, repeatDias, titulo, nao, … }. O que foi entendido sai do nome da tarefa ("titulo");
+     o que parece data ou hora e não foi usado vai em "nao", para a prévia destacar. Marcas para a prévia: hoje (a pessoa escreveu
+     "hoje"), diaHoje (escreveu o dia da semana de hoje), proxima, anoQueVem (dd/mm que já passou), madrugada ("às 3h"). */
+  NUM: { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30 },
+  MES: ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
   parse(text, base = U.today()) {
-    const t = ' ' + Capture.norm(text).replace(/\s+/g, ' ') + ' ';
-    const out = {};
-    // Data
-    let m;
-    if (/\bdepois de amanha\b/.test(t)) out.date = U.addDays(base, 2);
-    else if (/\bamanha\b/.test(t)) out.date = U.addDays(base, 1);
-    else if (/\bhoje\b/.test(t)) out.date = base;
-    else if ((m = t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/))) {
-      const d = +m[1], mo = +m[2]; let y = m[3] ? +m[3] : +base.slice(0, 4);
-      if (y < 100) y += 2000;
-      if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) {
-        let k = `${y}-${U.pad(mo)}-${U.pad(d)}`;
-        if (!m[3] && k < base) k = `${y + 1}-${U.pad(mo)}-${U.pad(d)}`;
-        out.date = k;
+    const orig = String(text || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    let t = orig.split('').map(c => Capture.norm(c)[0] || ' ').join('');   // mesma posição letra a letra: dá para achar o trecho no original
+    const out = {}, usados = [];
+    const N = '(\\d{1,3}|' + Object.keys(Capture.NUM).join('|') + ')', num = s => Capture.NUM[s] || +s;
+    const DIA = '(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)', FEIRA = '(?:[ -]feira)?', MESES = Capture.MES.join('|');
+    const PRE = '(?:\\b(?:a partir d[eoa]|antes d[eoa]|ainda|ate(?: [oa])?|para(?: [oa])?|pr[ao]|n[oa]|em|d[eoa]|nest[ea]|ness[ea]|est[ea]|ess[ea]|pel[oa]) )?';
+    /* Usa o primeiro trecho que a função aceitar e o risca do texto, para nenhuma outra regra ler de novo */
+    const usar = (re, fn) => {
+      for (const m of t.matchAll(new RegExp(re, 'g'))) {
+        if (fn(m) === false) continue;
+        usados.push([m.index, m.index + m[0].length]);
+        t = t.slice(0, m.index) + '|'.repeat(m[0].length) + t.slice(m.index + m[0].length);
+        return true;
       }
-    } else if ((m = Capture.diaSemana(t))) {
-      const wd = Capture.WD.indexOf(m);
-      let k = base; for (let i = 0; i < 7 && U.weekday(k) !== wd; i++) k = U.addDays(k, 1);
+      return false;
+    };
+    const ordem = (antes, depois) => Capture.ORDEM.test(depois) || (Capture.EVENTO.test(depois) && /^(?:a|as|da|pela|uma|minha|sua|nossa|essa|esta|outra)$/.test(antes));
+    const vizinhos = m => [(t.slice(0, m.index).match(/(\w+) $/) || [])[1] || '', (t.slice(m.index + m[0].length).match(/^ (\w+)/) || [])[1] || ''];
+    const wd = s => Capture.WD.indexOf(s.replace(/s$/, ''));
+    const proximoDia = (d, k = base) => { while (U.weekday(k) !== d) k = U.addDays(k, 1); return k; };
+    const valida = (y, mo, d) => mo >= 1 && mo <= 12 && d >= 1 && d <= +U.monthEnd(`${y}-${U.pad(mo)}`).slice(8, 10) ? `${y}-${U.pad(mo)}-${U.pad(d)}` : null;
+    const hm = (h, mi, parte) => {
+      h = +h; mi = +(mi || 0);
+      if ((parte === 'tarde' || parte === 'noite') && h < 12) h += 12;
+      return h <= 23 && mi <= 59 ? `${U.pad(h)}:${U.pad(mi)}` : null;
+    };
+
+    // "daqui a 2 horas", "daqui a 30 min"
+    usar(`\\b(?:daqui a|daqui|dentro de) (?:un?s |umas )?(?:${N} ?(h|hs|horas?|min|mins|minutos?)|(meia hora))\\b`, m => {
+      const n = U.nowMin() + (m[3] ? 30 : num(m[1]) * (m[2][0] === 'h' ? 60 : 1));
+      out.date = U.addDays(base, Math.floor(n / 1440)); out.time = U.fromMin(n % 1440);
+    });
+
+    // Repetição ("todo dia", "toda segunda e quarta", "todo mês", "todo dia 5")
+    let repDias = null;
+    const rep = r => () => { out.repeat = r; };
+    usar(`\\b(?:tod[oa]s?(?: [oa]s)?|cada|aos|nos|nas|as) ${DIA}s?${FEIRA}(?:(?:, | e |, e )${DIA}s?${FEIRA})*(?! ?\\w*via)`, m => {
+      const l = m[0].match(new RegExp(DIA + 's?', 'g')), todo = /^(?:tod|cada)/.test(m[0]);
+      if (!todo && !/s$/.test(l[0])) return false;   // "as segunda" não é repetição; "às segundas" é
+      if (l.length === 1 && !/s$/.test(l[0]) && ordem('', vizinhos(m)[1])) return false;
+      repDias = [...new Set(l.map(wd))].sort();
+    }) || usar('\\b(?:de |d[ao] )?(?:segunda|seg)(?:-feira)? (?:a|ate) (?:a )?(?:sexta|sex)(?:-feira)?\\b', () => { repDias = [1, 2, 3, 4, 5]; })
+      || usar('\\btodos?(?: os)? (?:fim|fins|final|finais) de semana\\b', () => { repDias = [0, 6]; })
+      || usar('\\b(?:(?:em )?todos?(?: os)? dias? (?:util|uteis)|(?:nos|em) dias uteis|cada dia util)\\b', rep('diaria'))
+      || usar('\\btodo dia (?=\\d{1,2}\\b(?! ?(?:h|:|/)))|\\b(?:todo mes|mensalmente|todos os meses)\\b', rep('mensal'))
+      || usar('\\b(?:todos os dias|todo (?:santo )?dia|diariamente|cada dia)\\b(?! \\d{1,2}\\b(?! ?[h:]))', rep('todo'))
+      || usar('\\b(?:a cada (?:2|duas) semanas|a cada (?:15|quinze) dias|quinzenalmente|quinzenal)\\b', rep('quinzenal'))
+      || usar('\\b(?:toda semana|todas as semanas|semanalmente)\\b', rep('semanal'));
+    if (repDias) { out.repeat = repDias.length === 1 ? 'semanal' : repDias.length === 7 ? 'todo' : 'dias'; if (out.repeat === 'dias') out.repeatDias = repDias; }
+
+    // Data: vale a primeira regra que servir
+    const outroMes = (d, mk) => { for (let i = 0; i < 4; i++, mk = U.addMonths(mk, 1)) { const [y, mo] = mk.split('-').map(Number), k = valida(y, mo, d); if (k && k >= base) return k; } return null; };
+    const diaMes = (d, mo, ano) => {
+      let y = ano ? +ano : +base.slice(0, 4); if (y < 100) y += 2000;
+      let k = valida(y, mo, d) || (!ano && valida(y + 1, mo, d));
+      if (!k) return false;
+      if (!ano && k < base) { const prox = valida(y + 1, mo, d); if (prox) { if (U.diffDays(k, base) <= 120) out.anoQueVem = k; k = prox; } }
       out.date = k;
-    } else if ((m = t.match(/\bdia (\d{1,2})\b/))) {
-      const d = +m[1];
-      if (d >= 1 && d <= 31) {
-        let mk = base.slice(0, 7); if (d < +base.slice(8, 10)) mk = U.addMonths(mk, 1);
-        if (d <= +U.monthEnd(mk).slice(8, 10)) out.date = `${mk}-${U.pad(d)}`;
-      }
+    };
+    if (!out.date) {
+      usar('\\b(?:para |pra )?depois de amanha\\b', () => { out.date = U.addDays(base, 2); })
+      || usar(PRE + '\\bamanha\\b', () => { out.date = U.addDays(base, 1); })
+      || usar(PRE + '\\bhoje\\b', () => { out.date = base; out.hoje = true; })
+      || usar(`\\b(?:daqui a|daqui|dentro de|em) (?:uns |umas )?${N} (dias? uteis|dia util|dias?|semanas?|mes(?:es)?)\\b`, m => {
+        const n = num(m[1]); let k = base;
+        if (/ute|util/.test(m[2])) for (let i = 0; i < Math.min(n, 400); i++) k = D.nextWorkday(k);
+        else if (m[2][0] === 'd') k = U.addDays(base, n);
+        else if (m[2][0] === 's') k = U.addDays(base, n * 7);
+        else { const mk = U.addMonths(base.slice(0, 7), n); k = `${mk}-${U.pad(Math.min(+base.slice(8, 10), +U.monthEnd(mk).slice(8, 10)))}`; }
+        out.date = k;
+      })
+      || usar(`${PRE}(?:\\bdia )?\\b(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?\\b(?!/)`, m => diaMes(+m[1], +m[2], m[3]))
+      || usar(`${PRE}(?:\\bdia )?\\b(\\d{1,2}|primeiro) de (${MESES})(?: de (\\d{4}))?\\b`, m => diaMes(m[1] === 'primeiro' ? 1 : +m[1], Capture.MES.indexOf(m[2]) + 1, m[3]))
+      || usar(PRE + `(?:\\bproxim[oa] )?\\b(${DIA})${FEIRA}(?: (que vem|proxim[oa]|passad[oa]|da semana que vem|da proxima semana|da outra semana|agora))?\\b`, m => {
+        const d = wd(m[1]), [antes, depois] = vizinhos(m), fds = d === 0 || d === 6;
+        const pre = m[0].slice(0, m[0].indexOf(m[1])).trim().split(' ').pop();
+        if (!fds && !/-feira| feira/.test(m[0]) && !m[2] && ordem(pre || antes, depois)) return false;
+        const qual = (m[2] || '') + (/proxim[oa] /.test(m[0].slice(0, m[0].indexOf(m[1]))) ? ' proxima' : '');
+        if (/passad/.test(qual)) { let k = U.addDays(base, -1); while (U.weekday(k) !== d) k = U.addDays(k, -1); out.date = k; return; }
+        if (/semana/.test(qual)) { out.date = proximoDia(d, U.addDays(U.weekStart(base), 7)); return; }
+        const outra = /que vem|proxim/.test(qual);
+        out.date = proximoDia(d, outra ? U.addDays(base, 1) : base);
+        if (outra) out.proxima = U.weekday(base) !== d; else if (out.date === base) out.diaHoje = true;
+      })
+      || usar(PRE + '\\b(?:semana que vem|proxima semana)\\b', () => { out.date = U.addDays(U.weekStart(base), 7); })
+      || usar(`\\b(?:(?:ate|para|pra|no|em) (?:o )?)?dia (\\d{1,2})(?: (?:do mes que vem|do proximo mes|(deste mes)))?\\b(?! ?(?:h|:|/))`, m => {
+        const mk = base.slice(0, 7), k = outroMes(+m[1], /que vem|proximo/.test(m[0]) ? U.addMonths(mk, 1) : mk);
+        if (!k) return false; out.date = k;
+      })
+      || (out.repeat === 'mensal' && usar('(?<=\\|)\\d{1,2}\\b', m => { const k = outroMes(+m[0], base.slice(0, 7)); if (!k) return false; out.date = k; }))
+      || usar('(?<!\\b(?:d[eoa]|fim) )\\b(?:anteontem|ontem)\\b', m => { out.date = U.addDays(base, m[0] === 'ontem' ? -1 : -2); });   // "relatório de ontem" é o nome da tarefa
+      if (!out.date) usar('\\b(?:neste |nesse |no |este )?(?:fim|final) de semana\\b', () => { out.date = proximoDia(6); });
     }
-    // Repetição ("toda segunda", "todo dia", "todo mês", "todo dia 5")
-    if (/\btodo dia \d{1,2}\b|\btodo mes\b|\bmensalmente\b|\btodos os meses\b/.test(t)) out.repeat = 'mensal';
-    else if (/\btodo dia\b|\btodos os dias\b|\bdiariamente\b/.test(t)) out.repeat = 'diaria';
-    else if (/\ba cada (?:2|duas) semanas\b|\bquinzenal/.test(t)) out.repeat = 'quinzenal';
-    else if (/\btoda (?:segunda|terca|quarta|quinta|sexta|sabado)\b|\btodo (?:sabado|domingo)\b|\btoda semana\b|\btodas as semanas\b|\bsemanalmente\b/.test(t)) out.repeat = 'semanal';
-    if (out.repeat === 'diaria' && !out.date) out.date = D.isWorkday(base) ? base : D.nextWorkday(base);
-    // Duração ("30 min", "meia hora", "levar 2h", "1 hora")
-    if (/\bmeia hora\b/.test(t)) out.dur = 30;
-    else if ((m = t.match(/\b(\d{1,3}) ?(?:min|mins|minutos?)\b/))) out.dur = +m[1];
-    else if ((m = t.match(/\b(?:por|leva|levar|vai levar|durante|uns|umas|cerca de) (\d{1,2}) ?(?:h|hs|horas?)\b/)) || (m = t.match(/\b(\d{1,2}) horas?\b/))) out.dur = +m[1] * 60;
-    // Horário ("às 15h", "as 9h30", "15:30", "14h")
-    const hm = (h, mi) => (h >= 0 && h <= 23 && mi >= 0 && mi <= 59) ? `${U.pad(h)}:${U.pad(mi)}` : null;
-    if ((m = t.match(/\b(?:as|a partir das|ate as|ate|para as|pras) (\d{1,2})(?:(?::|h) ?(\d{2}))? ?h?\b/))) out.time = hm(+m[1], +(m[2] || 0)) || undefined;
-    else if ((m = t.match(/\b(\d{1,2}):(\d{2})\b/))) out.time = hm(+m[1], +m[2]) || undefined;
-    else if (!out.dur && (m = t.match(/\b(\d{1,2})h(\d{2})?\b/)) && +m[1] >= 6) out.time = hm(+m[1], +(m[2] || 0)) || undefined;
-    if (!out.time) delete out.time;
-    // Pessoa da equipe citada no texto (nome completo primeiro, depois o primeiro nome)
+    if (out.repeat && !out.date) {
+      out.date = repDias ? [0, 1, 2, 3, 4, 5, 6].map(i => U.addDays(base, i)).find(k => repDias.includes(U.weekday(k)))
+        : out.repeat === 'diaria' && !D.isWorkday(base) ? D.nextWorkday(base) : base;
+      out.inicioLivre = true;   // a pessoa não escreveu quando começa
+    }
+
+    // Horário: "das 14h às 15h30", "às 15h", "às 3 da tarde", "15:30", "meio-dia"
+    const H1 = '(\\d{1,2})(?:(?:h|:) ?(\\d{2})(?!\\d))?', PARTE = '(?: da (manha|tarde|noite|madrugada))?';
+    const SEGUE = `(?=$| ?[,.;:!?)|-]| (?:da (?:manha|tarde|noite|madrugada)|de|do|da|com|no|na|em|para|pra|pro|e|ou|por|uns|umas|leva|vai|sobre|${DIA}|\\||\\())`;
+    if (!out.time) {
+      const faixa = (a, b) => { if (!a || !b || U.toMin(b) <= U.toMin(a)) return false; out.time = a; out.dur = U.toMin(b) - U.toMin(a); };
+      const poe = (h, mi, parte, escrito) => { const v = hm(h, mi, parte); if (!v) return false; out.time = v; if (!parte && +h >= 1 && +h <= 5 && !/^0/.test(escrito)) out.madrugada = true; };
+      usar(`\\b(?:das|de) ${H1} ?(?:h|hs|horas)? (?:as|ate as|ate|a) ${H1} ?(?:h|hs|horas)?\\b(?= ?(?:$|[^\\w ])| \\D)`, m => (/^de /.test(m[0]) && !/[h:]|horas/.test(m[0])) ? false : faixa(hm(m[1], m[2]), hm(m[3], m[4])))
+      || usar(`\\b(\\d{1,2})(?:h|:)(\\d{2})? ?(?:as|ate|a|-) ?(\\d{1,2})(?:h|:)(\\d{2})?\\b`, m => faixa(hm(m[1], m[2]), hm(m[3], m[4])))
+      || usar('\\b(?:ao |ate (?:o )?|pro |para o )?meio[ -]dia(?: e (meia))?\\b', m => { out.time = m[1] ? '12:30' : '12:00'; })
+      || usar('\\b(?:a )?meia[ -]noite\\b', () => { out.time = '00:00'; if (out.date) out.meiaNoite = true; })
+      || usar(`\\b(?:a partir das|ate as|ate|para as|pras|la pelas|pelas|umas|por volta das|as|a) ${H1}(?: ?(h|hs|horas?)\\b)?(?: e (meia)\\b)?${PARTE}`, m => {
+        const claro = m[2] || m[3] || m[4] || m[5];
+        if (/^(?:a|umas|ate) /.test(m[0]) && !claro) return false;
+        if (/^umas/.test(m[0]) && !m[2] && !m[5]) return false;   // "umas 2 horas" é duração
+        // "trocar as 3 câmeras" não é horário: sem "h" nem acento, só vale no fim da frase ou antes de ligação
+        if (!claro && !/^às/i.test(orig.slice(m.index)) && !new RegExp('^' + SEGUE).test(t.slice(m.index + m[0].length))) return false;
+        return poe(m[1], m[2] || (m[4] ? 30 : 0), m[5], m[1]);
+      })
+      || usar(`\\b(\\d{1,2})(?:h|:)?(\\d{2})? ?(?:h|horas)? da (manha|tarde|noite|madrugada)\\b`, m => poe(m[1], m[2], m[3], m[1]))
+      || usar('\\b(\\d{1,2}):(\\d{2})\\b(?!:)', m => poe(m[1], m[2], '', '0'));
+    }
+    // Duração: "30 min", "meia hora", "levar 2h", "1 hora e meia"
+    if (!out.dur) {
+      const DP = '(?:, )?(?:\\b(?:vai levar|vai durar|deve levar|leva|levar|dura|durante|por|cerca de|mais ou menos|coisa de|com|de) )?(?:un?s |umas )?';
+      const poeDur = n => { if (!(n > 0 && n <= 720)) return false; out.dur = n; };
+      const cada = m => /\ba cada $/.test(t.slice(0, m.index)) ? false : null;
+      usar(DP + '\\bmeia hora\\b', m => cada(m) ?? poeDur(30))
+      || usar(DP + '\\b(\\d{1,3}) ?(?:min|mins|minutos?)\\b', m => cada(m) ?? poeDur(+m[1]))
+      || usar(DP + '\\b(\\d{1,2}|uma|duas|tres) horas?(?: e (meia)| e (\\d{1,2})(?: ?min(?:utos)?)?)?\\b', m => cada(m) ?? poeDur(num(m[1]) * 60 + (m[2] ? 30 : +(m[3] || 0))))
+      || usar('(?:, )?\\b(?:vai levar|vai durar|deve levar|leva|levar|dura|durante|por|cerca de|mais ou menos|coisa de|uns|umas) (?:uns |umas )?(\\d{1,2}) ?hs?(\\d{2})?\\b', m => poeDur(+m[1] * 60 + +(m[2] || 0)));
+    }
+    if (!out.time) usar('\\b(\\d{1,2})h(\\d{2})?\\b', m => { const v = +m[1] >= 6 && hm(m[1], m[2]); if (!v) return false; out.time = v; });
+
+    // Pessoa da equipe citada no texto (nome completo primeiro, depois o primeiro nome). O nome continua no texto
+    const limpo = Capture.norm(orig), has = n => n && new RegExp(`\\b${Capture.norm(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(limpo);
     const names = D.techNames();
-    const has = n => n && new RegExp(`\\b${Capture.norm(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(t);
     out.who = names.find(has) || names.find(n => has(n.split(' ')[0]));
     if (!out.who) delete out.who;
+
+    // O que parece data ou hora e não foi usado
+    const nao = [];
+    const DUV = new RegExp(['(?:de )?\\b(?:anteontem|ontem|hoje|amanha)\\b', '\\b(?:toda |a |de |da |na |pela )(?:manha|tarde|noite|madrugada)\\b', '\\b(?:mais tarde|logo mais|cedinho|cedo)\\b',
+      '\\b(?:n?o )?(?:fim|final|comeco|inicio|meio) d[eoa] (?:dia|mes|semana|ano|expediente|tarde|manha)\\b', '\\b(?:semana|mes|ano|quinzena) (?:que vem|passad[oa]|seguinte|retrasad[oa])\\b', '\\bproxim[oa]s? (?:\\w+ )?(?:dias?|semanas?|mes(?:es)?|ano|quinzena)\\b',
+      '\\bdaqui(?: a)?(?: \\w+){1,2}', `\\ba cada ${N}? ?(?:dias?|semanas?|mes(?:es)?|horas?|h|min(?:utos)?)\\b`, `\\b${N} vezes (?:por|ao|na) (?:dia|semana|mes)\\b`, '\\btod[oa]s?(?: [oa]s)? (?:dias?|semanas?|mes(?:es)?|anos?)\\b',
+      '\\bdia \\d{1,2}\\b', '\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b', '\\b(?:as )?\\d{1,2}(?:h(?:\\d{2})?|:\\d{2})\\b', `\\b\\d{1,2} de (?:${MESES})\\b`].join('|'), 'g');
+    for (const m of t.matchAll(DUV)) nao.push([m.index, m.index + m[0].length]);
+    for (const m of t.matchAll(new RegExp(`\\b${DIA}${FEIRA}`, 'g'))) if (!nao.some(([a, z]) => m.index < z && m.index >= a) && !ordem(...vizinhos(m))) nao.push([m.index, m.index + m[0].length]);
+    out.nao = nao.sort((a, b) => a[0] - b[0]).map(([a, z]) => orig.slice(a, z).trim());
+
+    // Nome limpo: sem os trechos entendidos (eles já aparecem na data, no horário e na repetição)
+    let nome = '', pos = 0;
+    for (const [a, z] of usados.sort((x, y) => x[0] - y[0])) { nome += orig.slice(pos, a) + '\u0001'; pos = z; }
+    nome += orig.slice(pos);
+    if (usados.length) {
+      nome = nome.replace(/[(\[]\s*\u0001[\s\u0001]*[)\]]/g, '\u0001').replace(/(?:\s*[,;–-])?\s*\u0001[\s\u0001]*(?=[,.;:!?]|$)/g, '').replace(/^\s*\u0001[\s\u0001]*/, '').replace(/[\s\u0001]*\u0001[\s\u0001]*/g, ' ')
+        .replace(/\s+/g, ' ').replace(/^[\s,.;:–-]+|[\s,;:–-]+$/g, '').replace(/\s(?:e|ou|de|do|da|para|pra|pro|no|na|em|até|ate|às|as|a partir)$/i, '').trim();
+      if (nome && /^\p{Lu}/u.test(orig)) nome = nome[0].toUpperCase() + nome.slice(1);
+    }
+    out.titulo = /[\p{L}\p{N}]{2}/u.test(nome) ? nome : orig;
     return out;
   },
 
-  /* Para onde a tarefa vai, só com o que foi escrito. k: dia escolhido no Calendário/Agenda.
-     Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > "Sem data". */
-  destino(text, k) {
-    const t = U.today(), p = Capture.parse(text, t);
-    const dueDate = p.date || (k && k !== t ? k : p.time || p.repeat ? t : '');
-    return { dueDate, dueTime: p.time || '', dur: p.dur || (p.time ? 30 : 0), responsible: p.who || '', repeat: p.repeat || '' };
+  /* O que a tarefa vai ser, com avisos para a prévia. k: dia escolhido no Calendário/Agenda; esc: o que a pessoa tocou na prévia ({ date, time }).
+     Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > "Sem data".
+     Horário que já passou nunca é salvo calado: vai para amanhã (ou para a próxima vez) e a prévia diz; com "hoje" escrito, fica e avisa. */
+  ler(text, k, esc) {
+    const t = U.today(), am = U.addDays(t, 1), p = Capture.parse(text, t), avisos = [];
+    const x = { dueDate: p.date || (k && k !== t ? k : p.time || p.repeat ? t : ''), dueTime: p.time || '', dur: p.dur || (p.time ? 30 : 0), responsible: p.who || '', repeat: p.repeat || '' };
+    if (p.repeatDias) x.repeatDias = p.repeatDias;
+    const dia = d => Capture.dia(d), as = x.dueTime ? ` às ${x.dueTime}` : '';
+    if (esc) {
+      if (esc.date) x.dueDate = esc.date; if (esc.time) x.dueTime = esc.time;
+      avisos.push({ msg: 'Trocado por você.', ops: [{ rot: 'Voltar ao que escrevi', volta: true }] });
+    } else {
+      const wdN = U.WD[U.weekday(t)].toLowerCase(), curto = wdN.replace('-feira', '');
+      const passou = x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin();
+      if (passou && x.repeat) {
+        x.dueDate = Tasks.nextDue({ ...x, dueDate: t });
+        avisos.push({ msg: `${x.dueTime} de hoje já passou: começa ${dia(x.dueDate)}.`, ops: [{ rot: 'Começar hoje', date: t }] });
+      } else if (passou && p.diaHoje) {
+        x.dueDate = U.addDays(t, 7);
+        avisos.push({ msg: `Hoje é ${wdN}, mas ${x.dueTime} já passou: vai para a próxima ${curto}.`, ops: [{ rot: 'Amanhã' + as, date: am }, { rot: 'Hoje mesmo', date: t }] });
+      } else if (passou && p.hoje) avisos.push({ msg: `${x.dueTime} de hoje já passou: entra como atrasada.`, alerta: true, ops: [{ rot: 'Amanhã' + as, date: am }] });
+      else if (passou) { x.dueDate = am; avisos.push({ msg: `${x.dueTime} de hoje já passou, então vai para amanhã.`, ops: [{ rot: 'Hoje mesmo', date: t }] }); }
+      else if (x.dueDate && x.dueDate < t) avisos.push({ msg: 'Esse dia já passou: entra como atrasada.', alerta: true, ops: [{ rot: 'Hoje', date: t }, { rot: 'Amanhã', date: am }] });
+      else if (p.diaHoje && !x.repeat) avisos.push({ msg: `Hoje é ${wdN}.`, ops: [{ rot: `${/^[ds]/.test(curto) && U.weekday(t) % 6 === 0 ? 'Próximo' : 'Próxima'} ${curto}, ${U.fmtShort(U.addDays(t, 7))}`, date: U.addDays(t, 7) }] });
+      else if (p.proxima) avisos.push({ msg: 'É a mais perto.', ops: [{ rot: `A seguinte, ${U.fmtShort(U.addDays(x.dueDate, 7))}`, date: U.addDays(x.dueDate, 7) }] });
+      if (p.anoQueVem) avisos.push({ msg: `${U.fmtShort(p.anoQueVem)} já passou neste ano: vai para ${x.dueDate.slice(0, 4)}.`, ops: [{ rot: `${U.fmtDate(p.anoQueVem)} (atrasada)`, date: p.anoQueVem }] });
+      if (p.madrugada && x.dueTime) avisos.push({ msg: `${x.dueTime} é de madrugada.`, ops: [{ rot: U.fromMin(U.toMin(x.dueTime) + 720), time: U.fromMin(U.toMin(x.dueTime) + 720) }] });
+    }
+    return { x, titulo: p.titulo, nao: p.nao, avisos, durPadrao: !!x.dueTime && !p.dur };
   },
-  /* O dia (e a hora) da tarefa por extenso: "Sem data" ou "amanhã, 12/11, às 10:00" */
+  destino(text, k, esc) { return Capture.ler(text, k, esc).x; },
+  /* "hoje", "amanhã", "ontem" ou "sexta, 13/11" */
+  dia(k) { const n = U.diffDays(U.today(), k); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : `${U.WD[U.weekday(k)].replace('-feira', '').toLowerCase()}, ${U.fmtShort(k)}`; },
+  /* Data por extenso, com começo e fim: "amanhã, quinta-feira, 12 de novembro, das 10:00 às 10:30" */
+  extenso(x) {
+    if (!x.dueDate) return 'Sem data';
+    const d = U.parse(x.dueDate), n = U.diffDays(U.today(), x.dueDate), fim = Cal.fimTarefa(x);
+    return `${n === 0 ? 'hoje, ' : n === 1 ? 'amanhã, ' : n === -1 ? 'ontem, ' : ''}${U.WD[d.getDay()].toLowerCase()}, ${d.getDate()} de ${U.MONTHS[d.getMonth()].toLowerCase()}${x.dueDate.slice(0, 4) !== U.today().slice(0, 4) ? ` de ${d.getFullYear()}` : ''}${x.dueTime ? (fim ? `, das ${x.dueTime} às ${fim}` : `, às ${x.dueTime}`) : ''}`;
+  },
+  /* O dia (e a hora) da tarefa em poucas letras (avisos e título da janela): "Sem data" ou "amanhã, 12/11, às 10:00" */
   onde(x) {
     if (!x.dueDate) return 'Sem data';
     const n = U.diffDays(U.today(), x.dueDate);
@@ -107,11 +247,13 @@ const Capture = {
     const nowStart = () => U.fromMin(Math.round(U.nowMin() / 5) * 5);
     const btn = (attr, v, label, on) => `<button type="button" class="cap-chip ${on ? 'on' : ''}" data-${attr}="${v}" aria-pressed="${on}">${label}</button>`;
 
-    // Tarefa: uma linha com o que o app entendeu e para onde ela vai
+    // Tarefa: o que o app entendeu, antes de salvar: dia por extenso, começo e fim, repetição, nome que vai ficar, avisos e o que não foi entendido
     const lidoHtml = () => {
-      const x = Capture.destino(ta.value, k);
-      const extra = [x.dur ? U.fmtDur(x.dur) : '', x.repeat ? Tasks.repeatLabel(x.repeat).toLowerCase() : '', x.responsible ? `quem faz: ${U.esc(x.responsible)}` : ''].filter(Boolean);
-      return `${U.icon('calendar', 14)} <span>Vai para: <strong>${Capture.onde(x)}</strong>${extra.length ? ' · ' + extra.join(' · ') : ''}</span>`;
+      const r = Capture.ler(ta.value, k, st.esc), x = r.x;
+      const extra = [x.dur ? U.fmtDur(x.dur) + (r.durPadrao ? ', duração padrão' : '') : '', x.repeat ? `repete ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : '', x.responsible ? `quem faz: ${U.esc(x.responsible)}` : ''].filter(Boolean);
+      return `<div class="cap-vai">${U.icon('calendar', 14)} <span>Vai para: <strong>${Capture.extenso(x)}</strong>${extra.length ? ' · ' + extra.join(' · ') : ''}${r.titulo !== ta.value.replace(/\s+/g, ' ').trim() ? `<small>Nome: ${U.esc(r.titulo)}</small>` : ''}</span></div>
+        ${r.avisos.map(a => `<div class="cap-av ${a.alerta ? 'alerta' : ''}"><span>${a.msg}</span>${a.ops.map(o => `<button type="button" class="cap-chip" data-esc="${o.volta ? '' : `${o.date || ''}|${o.time || ''}`}">${o.rot}</button>`).join('')}</div>`).join('')}
+        ${r.nao.length ? `<div class="cap-nao">${U.icon('info', 14)} <span>Não entendi ${r.nao.map(n => `<mark>${U.esc(n)}</mark>`).join(', ')} como dia ou hora. Fica no nome da tarefa.</span></div>` : ''}`;
     };
     // Imprevisto: tudo numa tela só (pedido do usuário), sem "Mais detalhes"
     const impHtml = () => {
@@ -136,7 +278,7 @@ const Capture = {
       title: titulo(),
       body: `<div class="cap">
         <textarea id="cap-t" class="cap-text" rows="2" enterkeyhint="done" placeholder="${ph()}" aria-label="O que precisa fazer?" aria-describedby="cap-lido"></textarea>
-        <p class="cap-lido" id="cap-lido" aria-live="polite"></p>
+        <div class="cap-lido" id="cap-lido" aria-live="polite"></div>
         <div class="cap-opts"></div>
         <div class="form-error" hidden></div>
         <div class="cap-outro"></div>
@@ -160,9 +302,9 @@ const Capture = {
 
     // O texto preenche sozinho; no imprevisto, não troca o que foi mexido à mão
     ta.addEventListener('input', () => {
-      err('');
+      err(''); st.esc = null;   // mudou o texto: vale o que está escrito
       const p = Capture.parse(ta.value, t), T = st.touched; let ch = false;
-      if (st.type === 'imprevisto' && !T.type && (p.repeat || (p.date && p.date !== t))) { st.type = 'tarefa'; ch = true; }
+      if (st.type === 'imprevisto' && !T.type && (p.repeat || (p.date && p.date > t))) { st.type = 'tarefa'; ch = true; }
       if (!T.dur && p.dur && st.dur !== p.dur) { st.dur = p.dur; ch = true; }
       if (!T.who && p.who && st.who !== p.who) { st.who = p.who; ch = true; }
       if (ch) { const f = document.activeElement; paint(); if (f === ta) ta.focus(); } else lido();
@@ -171,6 +313,7 @@ const Capture = {
       const b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-outro')) { st.outro = !st.outro; paint(); $('[data-outro]').focus({ preventScroll: true }); return; }
       if (b.dataset.type && Capture.OUTROS[b.dataset.type]) { const txt = ta.value.trim(), p = Capture.parse(txt, t); m.close(); Capture.OUTROS[b.dataset.type](k, txt, p); return; }
+      if (b.dataset.esc !== undefined) { const [date, time] = b.dataset.esc.split('|'); st.esc = date || time ? { date, time } : null; lido(); ta.focus({ preventScroll: true }); return; }
       if (b.dataset.type) { st.type = b.dataset.type; st.outro = false; st.touched.type = true; err(''); paint(); ta.focus(); return; }
       if (b.dataset.dur !== undefined) { st.dur = +b.dataset.dur; st.touched.dur = true; paint(); return; }
       if (b.hasAttribute('data-save')) { const msg = Capture.save(st, ta, k); if (msg) { err(msg); ta.focus(); } else m.close(); return; }
@@ -202,7 +345,8 @@ const Capture = {
       UI.toast(`Encaixado das ${r.start} às ${r.end}.${r.moved ? ` ${U.plural(r.moved, 'atividade empurrada', 'atividades empurradas')}.` : ''}${over ? ` ${U.plural(over, 'atividade passou', 'atividades passaram')} do fim do expediente.` : ''}${pausa.texto}`, over ? 'warn' : 'ok', { label: 'Desfazer', onClick: () => { r.undo(); pausa.desfazer(); commit(); UI.toast('Desfeito.'); } });
       return;
     }
-    const x = { id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title, category: 'administrativo', priority: 'media', status: 'pendente', startDate: t, notes: '', description: '', ...Capture.destino(title, k) };
+    const r = Capture.ler(title, k, st.esc);
+    const x = { id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title: r.titulo, category: 'administrativo', priority: 'media', status: 'pendente', startDate: t, notes: '', description: '', ...r.x };
     S.tasks.push(x);
     commit();
     Capture.aviso(x.id, { dueDate: x.dueDate, dueTime: x.dueTime });
@@ -221,7 +365,7 @@ const Capture = {
     const chips = x.repeat ? [] : [['Hoje', t], ['Amanhã', U.addDays(t, 1)], ['Sem data', '']].map(([label, d]) => ({ label, on: x.dueDate === d, onClick: () => mover(d, d ? orig.dueTime : '', true) }));
     // Tarefa com horário que bate com a rotina: continua avisando e oferecendo reorganizar
     if (nb) chips.push({ label: 'Reorganizar', onClick: () => { App.ui.agendaDate = x.dueDate; if (App.route !== 'agenda') App.go('agenda'); setTimeout(() => Replan.open(x.dueDate), 200); } });
-    const msg = `${mudou ? 'Mudou para' : 'Tarefa salva:'} ${Capture.onde(x)}${mudou && !x.dueDate && orig.dueTime ? ` (saiu o horário ${orig.dueTime})` : ''}${x.repeat ? ` · ${Tasks.repeatLabel(x.repeat).toLowerCase()}` : ''}.${nb ? ` Bate com ${U.plural(nb, 'atividade', 'atividades')} da rotina.` : ''}`;
+    const msg = `${mudou ? 'Mudou para' : 'Tarefa salva:'} ${Capture.onde(x)}${mudou && !x.dueDate && orig.dueTime ? ` (saiu o horário ${orig.dueTime})` : ''}${x.repeat ? ` · ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : ''}.${OPEN(x.status) && x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin() ? ' Esse horário já passou.' : ''}${nb ? ` Bate com ${U.plural(nb, 'atividade', 'atividades')} da rotina.` : ''}`;
     UI.toast(msg, nb ? 'warn' : 'ok', { label: 'Desfazer', onClick: () => {
       if (mudou) { mover(orig.dueDate, orig.dueTime); return; }
       const i = S.tasks.findIndex(y => y.id === id); if (i < 0) return;

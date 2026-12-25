@@ -97,7 +97,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.tap('#fab'); await W();
   check((await p.textContent(`${M} .modal-head h2`)) === 'Registrar imprevisto', 'na tela de Imprevistos o + já abre no imprevisto');
   await p.locator(`${M} #cap-t`).fill('Mandar relatório amanhã'); await W(150);
-  check((await p.textContent(`${M} [data-save]`)) === 'Salvar' && (await p.textContent(`${M} .cap-lido`)).includes('amanhã, 12/11'), 'data futura no texto troca para Tarefa');
+  check((await p.textContent(`${M} [data-save]`)) === 'Salvar' && (await p.textContent(`${M} .cap-lido`)).includes('amanhã, quinta-feira, 12 de novembro'), 'data futura no texto troca para Tarefa');
   await p.keyboard.press('Escape'); await W();
   await p.tap('#fab'); await W();
   await p.locator(`${M} #cap-t`).fill('DVR travado na portaria');
@@ -121,7 +121,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.tap('#fab'); await W();
   await p.locator(`${M} #cap-t`).fill('Enviar orçamento pro João amanhã às 15h');
   await W(150);
-  check((await p.textContent(`${M} .cap-lido`)).includes('Vai para: amanhã, 12/11, às 15:00') && (await p.textContent(`${M} .cap-lido`)).includes('quem faz: João'), 'a linha mostra o que o app entendeu: amanhã, 12/11, às 15:00, João');
+  check((await p.textContent(`${M} .cap-lido`)).includes('Vai para: amanhã, quinta-feira, 12 de novembro, das 15:00 às 15:30') && (await p.textContent(`${M} .cap-lido`)).includes('quem faz: João'), 'a linha mostra o que o app entendeu, por extenso: amanhã, das 15:00 às 15:30, João');
   await p.screenshot({ path: OUT + '/captura-tarefa.png' });
   await p.tap(`${M} [data-save]`); await W();
   s = await st();
@@ -193,7 +193,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.tap('#fab'); await W();
   await p.locator(`${M} #cap-t`).fill('Ligar para fornecedor às 16:15, 15 min');
   await W(150);
-  check((await p.textContent(`${M} .cap-lido`)).includes('hoje, 11/11, às 16:15 · 15 min'), 'só o horário no texto: hoje, com a duração');
+  check((await p.textContent(`${M} .cap-lido`)).includes('hoje, quarta-feira, 11 de novembro, das 16:15 às 16:30 · 15 min'), 'só o horário no texto: hoje, com a duração');
   await p.keyboard.press('Enter'); await W();
   s = await st();
   const ab = s.tasks.find(x => x.title.startsWith('Ligar para fornecedor'));
@@ -277,11 +277,11 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await go('agenda');
   await p.evaluate(() => { App.ui.agendaDate = '2026-11-16'; App.render(); });
   await p.tap('#fab'); await W();
-  check((await p.textContent(`${M} .modal-head h2`)) === 'Adicionar em segunda, 16/11' && (await p.textContent(`${M} .cap-lido`)).includes('segunda, 16/11'), 'dia futuro: a data aparece no título e na linha');
+  check((await p.textContent(`${M} .modal-head h2`)) === 'Adicionar em segunda, 16/11' && (await p.textContent(`${M} .cap-lido`)).includes('segunda-feira, 16 de novembro'), 'dia futuro: a data aparece no título e na linha');
   await p.locator(`${M} #cap-t`).fill('Conferir NVR amanhã'); await W(100);
-  check((await p.textContent(`${M} .cap-lido`)).includes('amanhã, 12/11'), 'a data escrita vale mais que o dia escolhido');
+  check((await p.textContent(`${M} .cap-lido`)).includes('amanhã, quinta-feira, 12 de novembro'), 'a data escrita vale mais que o dia escolhido');
   await p.locator(`${M} #cap-t`).fill('Conferir NVR às 9h'); await p.tap(`${M} [data-save]`); await W();
-  const nvr = (await st()).tasks.find(x => x.title === 'Conferir NVR às 9h');
+  const nvr = (await st()).tasks.find(x => x.title === 'Conferir NVR');
   check(nvr.dueDate === '2026-11-16' && nvr.dueTime === '09:00' && (await aviso().textContent()).includes('segunda, 16/11, às 09:00') && await aviso().locator('.toast-chip.on').count() === 0, 'salva naquele dia, com o horário do texto');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
 

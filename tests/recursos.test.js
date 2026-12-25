@@ -63,11 +63,11 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const R = await p.evaluate(() => [Capture.parse('conferir backup dos gravadores toda segunda'), Capture.parse('relatório todo dia 5'), Capture.parse('checar e-mails todo dia'), Capture.parse('reunião a cada 2 semanas')]);
   check(R[0].repeat === 'semanal' && R[0].date === '2026-11-16', '"toda segunda" → toda semana, começando segunda');
   check(R[1].repeat === 'mensal' && R[1].date === '2026-12-05', '"todo dia 5" → todo mês, dia 5');
-  check(R[2].repeat === 'diaria', '"todo dia" → todo dia útil');
+  check(R[2].repeat === 'todo', '"todo dia" → todo dia, inclusive fim de semana (antes virava dia útil sem avisar)');
   check(R[3].repeat === 'quinzenal', '"a cada 2 semanas"');
   await go('dashboard'); await tap('#fab');
   await p.locator(`${M} #cap-t`).fill('Conferir backup dos gravadores toda segunda'); await W(150);
-  check((await p.textContent(`${M} .cap-lido`)).includes('segunda, 16/11') && (await p.textContent(`${M} .cap-lido`)).includes('toda semana'), 'anotação rápida entende a repetição');   // o campo "Repetir" saiu do "+" (issue #2, Fase 1): a linha mostra o que foi entendido
+  check((await p.textContent(`${M} .cap-lido`)).includes('segunda-feira, 16 de novembro') && (await p.textContent(`${M} .cap-lido`)).includes('toda semana'), 'anotação rápida entende a repetição');   // o campo "Repetir" saiu do "+" (issue #2, Fase 1): a linha mostra o que foi entendido
   await tap(`${M} [data-save]`);
   s = await st(); const rt = s.tasks.find(x => x.title.startsWith('Conferir backup'));
   check(rt && rt.repeat === 'semanal' && rt.dueDate === '2026-11-16', 'tarefa salva com repetição semanal');
@@ -84,6 +84,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(reps.length === 1 && reps[0].status === 'pendente', '"Desfazer" volta (sem começar, como estava) e apaga a próxima');
   const nd = await p.evaluate(() => [Tasks.nextDue({ repeat: 'mensal', dueDate: '2026-01-31' }), Tasks.nextDue({ repeat: 'semanal', dueDate: '2026-10-01' }), Tasks.nextDue({ repeat: 'diaria', dueDate: '2026-11-11' })]);
   check(nd[0] === '2026-11-30' && nd[1] === '2026-11-12' && nd[2] === '2026-11-12', `próximos prazos certos (fim de mês, atrasada, dia útil): ${nd.join(', ')}`);
+  const nr = await p.evaluate(() => [Tasks.nextDue({ repeat: 'todo', dueDate: '2026-11-13' }), Tasks.nextDue({ repeat: 'todo', dueDate: '2026-11-01' }), Tasks.nextDue({ repeat: 'dias', repeatDias: [1, 3], dueDate: '2026-11-11' }), Tasks.nextDue({ repeat: 'dias', repeatDias: [0, 6], dueDate: '2026-11-14' })]);
+  check(nr.join() === '2026-11-14,2026-11-12,2026-11-16,2026-11-15', `todo dia inclui sábado, e dias escolhidos pulam para o próximo: ${nr.join(', ')}`);
   await p.evaluate(() => Tasks.form(S.tasks.find(x => x.title.startsWith('Conferir backup')))); await W();   // "Repetir" agora só no formulário de editar
   check(await p.locator(`${M} [name=repeat]`).count() === 1, 'campo "Repetir" no formulário da tarefa');
   await p.keyboard.press('Escape'); await W();

@@ -34,7 +34,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.evaluate(() => { return [...document.querySelectorAll('.modal-wrap.open [data-type]')].every(s => s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().right <= innerWidth && s.getBoundingClientRect().height >= 44); }), 'os tipos cabem em 393 px, sem cortar o nome, com toque de 44 px');
   await p.locator(`${M} #cap-t`).fill('Reunião de metas às 10h');
   await p.tap(`${M} [data-type=reuniao]`); await W(400);
-  check(await p.textContent(`${M} .modal-title, ${M} h2`).then(t => t.includes('Nova reunião')) && await p.inputValue(`${M} [name=title]`) === 'Reunião de metas às 10h' && await p.inputValue(`${M} [name=date]`) === '2026-11-13' && await p.inputValue(`${M} [name=time]`) === '10:00', 'Reunião abre o formulário já no dia escolhido, com o texto e o horário');
+  check(await p.textContent(`${M} .modal-title, ${M} h2`).then(t => t.includes('Nova reunião')) && await p.inputValue(`${M} [name=title]`) === 'Reunião de metas' && await p.inputValue(`${M} [name=date]`) === '2026-11-13' && await p.inputValue(`${M} [name=time]`) === '10:00', 'Reunião abre o formulário já no dia escolhido, com o texto e o horário');
   await p.tap(`${M} [data-submit]`); await W(400);
   check(await p.evaluate(() => S.events.some(e => e.date === '2026-11-13' && e.time === '10:00' && e.reuniao)), 'reunião futura marcada (aparece no calendário)');
   await p.evaluate(() => Actions.quickAdd({ k: '2026-11-13' })); await W(300);
