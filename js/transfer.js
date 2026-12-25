@@ -67,12 +67,17 @@ const Transfer = {
     return `${U.plural(n(d.tasks), 'tarefa')}, ${U.plural(n(d.projects), 'projeto')}, ${U.plural(n(d.occurrences), 'imprevisto')}, ${U.plural(n(d.indicators), 'lançamento')} de indicadores e ${U.plural(Object.keys(d.days || {}).length, 'dia')} de agenda`;
   },
 
+  /* Troca os dados do app pelos recebidos. A chave da IA não vem neles: fica a deste aparelho */
+  aplicar(data) {
+    if (data.settings && !(data.settings.ia && data.settings.ia.key)) data.settings.ia = { ...(data.settings.ia || {}), key: IA.key() };
+    Store.replace(data);
+    App.render();
+  },
+  baixar(state, dia = U.today()) { U.download(`backup-gestao-rotina_${dia}.json`, new Blob([JSON.stringify(this.semChave(state), null, 2)], { type: 'application/json' })); },
+
   confirmImport(data) {
-    UI.confirm(`Importar estes dados?<br><br><strong>${U.esc(this.summary(data))}</strong>.<br><br>Os dados atuais <strong>desta versão</strong> serão substituídos. Se quiser, exporte um backup antes.`, () => {
-      if (data.settings && !(data.settings.ia && data.settings.ia.key)) data.settings.ia = { ...(data.settings.ia || {}), key: IA.key() };   // mantém a chave deste aparelho
-      Store.replace(data);
-      App.render();
-      UI.toast('Dados importados.');
+    UI.confirm(`Importar estes dados?<br><br><strong>${U.esc(this.summary(data))}</strong>.<br><br>Eles entram no lugar dos dados atuais. Antes, o app guarda uma cópia do que você tem agora.${Fire.wanted() ? ' Como você usa a conta FlowFire, vale para <strong>todos os seus aparelhos</strong>.' : ''}`, () => {
+      Copias.antes('receber', () => { this.aplicar(data); UI.toast('Dados importados.'); });
     }, { okLabel: 'Importar' });
   },
 

@@ -117,6 +117,7 @@ const App = {
     }
     if (Native.available()) { await Native.restore(); Native.init(); document.body.classList.add('native'); }
     Store.load();
+    if (!Cloud.available()) Copias.diaria();   // antes de sincronizar: retrato de como o aparelho estava
     Theme.init();
     if (Cloud.available()) {
       document.getElementById('view').innerHTML = '<div class="loading"><span class="spinner"></span> Carregando seus dados…</div>';
@@ -191,7 +192,7 @@ const App = {
       const busy = document.querySelector('.modal-wrap') || (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
       if (!busy && Fire.pendingRender) { Fire.pendingRender = false; this.render(); }
       if (!busy && ['dashboard', 'agenda'].includes(this.route)) this.render();
-      if (U.today() !== lastDay) { lastDay = U.today(); if (!busy) this.render(); }
+      if (U.today() !== lastDay) { lastDay = U.today(); Copias.diaria(); if (!busy) this.render(); }
     }, 5000);
 
     document.body.classList.add('intro');
@@ -201,7 +202,7 @@ const App = {
     Drive.auto();
     Fire.init();
     Gravador.init();
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { Drive.auto(); Fire.retomar(); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { Copias.diaria(); Drive.auto(); Fire.retomar(); } });
     window.addEventListener('online', () => Fire.retomar());
     // Tarefas em colunas no computador e em lista no celular: refaz a tela ao cruzar a largura de 901 px
     if (window.matchMedia) matchMedia('(min-width: 901px)').addEventListener('change', () => { if (this.route === 'tarefas' && !document.querySelector('.modal-wrap')) this.render(); });

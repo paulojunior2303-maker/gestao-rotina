@@ -208,13 +208,14 @@ const Fire = {
     this.conferir(rawV);
     const remote = this.parse(rawV);
     const local = this.split(S);
-    const temNuvem = !!remote.core, temLocal = Drive.hasData(S) || (S.missoes || []).length > 0;
+    const temNuvem = !!remote.core, temLocal = Store.temDados(S);
     const base = this.loadBase();
     if (temNuvem && base) {
       // Este aparelho já sincronizou antes com esta conta: junta sozinho, sem perguntar
       const remotoAt = Math.max(0, ...Object.values(raw).map(d => Number(d.at) || 0)), localAt = (S.meta && S.meta.updatedAt) || 0;
       const { next, conflitos } = this.tresVias(local, rawV, base, localAt > remotoAt ? 'l' : 'r');
       if (!next.core) next.core = local.core;
+      if (conflitos) Copias.guardar('juntar').catch(() => {});
       this.last = { ...rawV };
       if (Object.keys(next).some(id => next[id] !== local[id]) || Object.keys(local).some(id => !(id in next))) { Store.replace(this.join(this.parse(next)), { fromCloud: true }); App.render(); }
       await this.push();
@@ -225,6 +226,7 @@ const Fire = {
       return;
     }
     let escolha = 'nuvem';
+    if (temNuvem) { try { await Copias.guardar('juntar'); await Copias.guardar('nuvem', this.join(this.parse(rawV))); } catch (e) { console.warn('Cópia de segurança', e); } if (ger !== this.ger) return; }
     if (!temNuvem) escolha = 'local';
     else if (temLocal && JSON.stringify(this.join(remote)) !== JSON.stringify(this.join(this.parse(local)))) escolha = await this.ask(remote.core && remote.core.meta && remote.core.meta.updatedAt);
     if (escolha === 'nuvem') {
@@ -248,7 +250,7 @@ const Fire = {
         title: 'Juntar os dados',
         body: `<p>Sua conta já tem dados salvos na nuvem, e este aparelho também tem dados diferentes. Qual versão você quer manter?</p>
           <ul class="ms-prev"><li><strong>Nuvem</strong>: alterada em ${fmt(remoteAt)}${remoteAt >= localAt ? ' (mais recente)' : ''}</li><li><strong>Este aparelho</strong>: alterado em ${fmt(localAt)}${localAt > remoteAt ? ' (mais recente)' : ''}</li></ul>
-          <p class="muted small">A versão escolhida passa a valer em todos os aparelhos. Se estiver em dúvida, faça antes um backup em Configurações → Dados.</p>`,
+          <p class="muted small">A versão escolhida passa a valer em todos os aparelhos. A outra fica guardada em Configurações → Dados → Ver cópias.</p>`,
         footer: `<button class="btn ghost" data-local>Usar a deste aparelho</button><span class="grow"></span><button class="btn primary" data-nuvem>Usar a da nuvem</button>`,
         canClose: () => false,
       });

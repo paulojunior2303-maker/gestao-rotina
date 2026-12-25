@@ -1090,6 +1090,14 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .mais-it .nav-badge { margin: 0; }
 .mais-it:active { opacity: .72; }
 .mais-dados { margin: 0; }
+/* Cópias de segurança (Configurações → Dados) */
+.cp-lista { list-style: none; margin: 0; padding: 0; }
+.cp-lista li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.cp-lista li:last-child { border-bottom: 0; }
+.cp-lista li > div { flex: 1; min-width: 0; }
+.cp-lista strong { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cp-lista small { color: var(--muted); font-size: 13px; }
+.cp-lista li > span { display: flex; align-items: center; gap: 4px; flex: none; }
 
 /* Relatório do dia */
 .gv-rel-btn { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 13px 15px; margin-bottom: 10px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: linear-gradient(120deg, color-mix(in srgb, var(--primary) 22%, var(--surface)), var(--surface)); color: var(--text); font: inherit; cursor: pointer; }

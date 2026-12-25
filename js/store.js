@@ -246,6 +246,13 @@ const Store = {
   /* Há onde guardar os dados de forma duradoura? */
   isPersistent() { return Cloud.state === 'on' || (this.persistent && !Cloud.available()); },
 
+  /* Há algo anotado? (instalação nova e rotina de exemplo não contam) */
+  temDados(st) {
+    return !!st && (['tasks', 'projects', 'occurrences', 'events', 'indicators', 'feedbacks', 'gravacoes', 'missoes', 'checks'].some(k => (st[k] || []).length)
+      || Object.keys(st.days || {}).length > 0 || !!(st.weekly && st.weekly.focus && st.weekly.focus.length)
+      || (st.routine || []).some(r => !/\(exemplo\)$/.test(r.title || '')) || !!(st.settings && (st.settings.technicians || []).length));
+  },
+
   replace(newState, { fromCloud = false, fromDrive = false } = {}) {
     this.state = this.migrate(newState);
     S = this.state;

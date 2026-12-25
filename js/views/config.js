@@ -40,6 +40,12 @@ Views.config = {
     ${Reminders.section(sec)}
 
     ${sec('dados', 'Dados e armazenamento', `Os dados ficam salvos ${Guide.whereData()} (~${lsSize} KB)${Drive.connected() ? ' e sincronizados com o seu Google Drive.' : `. Cada versão (app Android, site) guarda os seus próprios dados${Fire.supported() ? '; entre na Conta FlowFire (acima) para deixá-los iguais' : ''}.`}`, `
+      <h4>Cópias de segurança automáticas</h4>
+      <p class="muted small">O app guarda uma cópia por dia e outra antes de receber, juntar, restaurar ou apagar dados.</p>
+      <div class="row-actions wrap">
+        <button class="btn" data-act="cpVer">${U.icon('undo', 15)} Ver cópias</button>
+        <button class="btn" data-act="cpGuardar">${U.icon('check', 15)} Guardar cópia agora</button>
+      </div>
       <h4>Levar dados para outra versão ou aparelho</h4>
       <p class="muted small">Gera um <strong>código de texto</strong> com todos os seus dados. Mande para você mesmo (WhatsApp, e-mail, Keep) e cole na outra versão.</p>
       <div class="row-actions wrap">
@@ -221,7 +227,7 @@ Object.assign(Actions, {
   tecAdd(_, form) { const name = form.elements.name.value.trim(); if (D.techNames().includes(name)) return UI.toast('Essa pessoa já está cadastrada.', 'warn'); S.settings.technicians.push({ id: U.uid(), name }); commit(); },
   tecName({ id }, el) { const t = S.settings.technicians.find(x => x.id === id); if (el.value.trim()) { t.name = el.value.trim(); commit(); } },
   tecDel({ id }) { const t = S.settings.technicians.find(x => x.id === id); UI.confirm(`Remover <strong>${U.esc(t.name)}</strong>? Os lançamentos já feitos são mantidos.`, () => { S.settings.technicians = S.settings.technicians.filter(x => x.id !== id); commit(); }, { danger: true, okLabel: 'Remover' }); },
-  dataExport() { U.download(`backup-gestao-rotina_${U.today()}.json`, new Blob([JSON.stringify(Transfer.semChave(S), null, 2)], { type: 'application/json' })); UI.toast('Backup exportado.'); },
+  dataExport() { Transfer.baixar(S); UI.toast('Backup exportado.'); },
   dataImport(_, el) {
     const file = el.files[0]; if (!file) return;
     file.text().then(txt => Transfer.decode(txt)).then(data => Transfer.confirmImport(data)).catch(e => UI.toast(U.esc(e.message), 'error'));
@@ -235,5 +241,5 @@ Object.assign(Actions, {
   xferIn() { Transfer.openImport(); },
   demoLoad() { Store.loadDemo(); commit(); UI.toast('Dados de demonstração carregados (marcados como EXEMPLO).'); },
   demoRemove() { UI.confirm('Remover todos os dados de demonstração? Seus dados reais não serão afetados.', () => { Store.removeDemo(); commit(); UI.toast('Dados de demonstração removidos.'); }, { okLabel: 'Remover' }); },
-  dataReset() { UI.confirm('Apagar <strong>todos</strong> os dados e voltar às configurações iniciais? Essa ação não pode ser desfeita. Considere exportar um backup antes.', () => { Store.replace(Store.defaults()); App.render(); UI.toast('Dados apagados.'); }, { danger: true, okLabel: 'Apagar tudo' }); },
+  dataReset() { UI.confirm('Apagar <strong>todos</strong> os dados e voltar às configurações iniciais?' + (Fire.wanted() ? ' Como você usa a conta FlowFire, eles somem de <strong>todos os seus aparelhos</strong>.' : '') + '<br><br>Antes, o app guarda uma cópia neste aparelho. Para apagar também as cópias, abra <strong>Ver cópias</strong> depois.', () => Copias.antes('apagar', () => { Store.replace(Store.defaults()); App.render(); UI.toast('Dados apagados.'); }), { danger: true, okLabel: 'Apagar tudo' }); },
 });
