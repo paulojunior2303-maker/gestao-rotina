@@ -47,7 +47,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(ag.join('|') === 'Reunião de operação|Ligar para a portaria' && tags.join() === 'Agora,Próxima', 'Agora: a reunião das 10:00; Próxima: a tarefa das 11:00');
   check((await p.textContent('.hj-ag')).includes('começou há 10 min') && (await p.textContent('.hj-ag.prox')).includes('11:00 – 11:30 · daqui a 50 min'), '…com o horário e quanto falta');
   check((await titulos('.fc-body strong')).join('|') === 'Trocar câmera do portão|Enviar proposta', 'Foco de hoje: as importantes');
-  check((await titulos('.hj-lista .tk-grp')).join('|') === 'Atrasadas2|Hoje3', 'grupos Atrasadas (2) e Hoje (3)');
+  check((await titulos('.hj-lista .tk-grp')).join('|') === 'Atrasadas2|Resto de hoje2 tarefas · 1 compromisso', 'grupos Atrasadas (2) e Resto de hoje (o que não está em Agora, Próxima ou Foco)');
   check((await titulos('.hj-lista .tk-title')).join('|') === 'Relatório de ontem|Conferir o NVR cedo|Café com fornecedor|Buscar cabos|Organizar a van', 'atrasadas primeiro; em Hoje, por horário e depois as sem horário');
   check((await p.textContent('.hj-ev')).includes('já passou'), 'compromisso que já passou é avisado');
   const ordem = await p.evaluate(() => ['.in-tabs', '.in-carga', '.hj-agora', '.tk-foco', '.hj-lista', '[data-k=hjCaixa]'].map(s => document.querySelector(s).getBoundingClientRect().top));
@@ -64,8 +64,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[3] Resumo de carga bate com a lista de Tarefas');
   const n = await p.locator('.in-carga b').allTextContents();
-  check(n.join() === '5,7,2', `5 tarefas hoje · 7 na semana (dom a sáb) · 2 atrasadas → ${n.join()}`);
-  for (const [i, q] of [[0, 5], [1, 7], [2, 2]]) {
+  check(n.join() === '5,6,2', `5 tarefas hoje · 6 até domingo (sem a de ontem) · 2 atrasadas → ${n.join()}`);
+  for (const [i, q] of [[0, 5], [1, 6], [2, 2]]) {
     await p.locator('.in-carga button').nth(i).tap(); await W();
     const lista = await p.evaluate(() => new Set([...document.querySelectorAll('.task .tk-ck, .fc-it .tk-ck')].map(e => e.dataset.id)).size);
     check(await p.evaluate(() => location.hash) === '#tarefas' && lista === q, `tocar no número ${i + 1} abre Tarefas com as mesmas ${q}`);

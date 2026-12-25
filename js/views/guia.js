@@ -52,7 +52,7 @@ Views.guia = {
       'O app abre na aba <strong>Hoje</strong>: o que está acontecendo agora e o que vem depois, o Foco de hoje, as atrasadas e as tarefas de hoje. Cada tarefa aparece uma vez só. Para concluir, toque no círculo.',
       'No fim fica a <strong>Caixa de entrada</strong>, com as tarefas sem data. Toque para abrir.',
       'A aba <strong>Mês</strong> mostra o calendário inteiro: quanto mais pontinhos, mais cheio o dia. Toque num dia para ver o que há nele.',
-      'Os números no topo contam as tarefas abertas de hoje, da semana (domingo a sábado) e as atrasadas. Toque num deles para ver a lista.',
+      'Os números no topo contam as tarefas abertas de hoje, de hoje até domingo e as atrasadas. Toque num deles para ver a lista.',
       'O <strong>+</strong> anota uma <strong>tarefa</strong>: escreva e toque em <strong>Salvar</strong>. Dia e horário são opcionais. Se você escrever "amanhã às 10h", "30 min" ou "toda segunda", o app entende; a linha embaixo do campo mostra para onde a tarefa vai.',
       'Sem data no texto, ela vai para <strong>Sem data</strong>, na tela Tarefas. Com outro dia escolhido na aba Mês, ela vai para aquele dia.',
       'Depois de salvar, o aviso tem <strong>Desfazer</strong> e os botões <strong>Hoje</strong>, <strong>Amanhã</strong> e <strong>Sem data</strong>. Prioridade, duração, responsável e observação: toque na tarefa para editar.',

@@ -19,8 +19,8 @@ Views.dashboard = {
   },
   /* Carga em números. Cada um abre Tarefas com o mesmo filtro, então o número bate com a lista */
   carga() {
-    const t = U.today(), ws = Cal.inicioSemana(t), we = U.addDays(ws, 6), ab = S.tasks.filter(x => OPEN(x.status));
-    return { hoje: ab.filter(x => x.dueDate === t).length, semana: ab.filter(x => x.dueDate >= ws && x.dueDate <= we).length, atrasadas: ab.filter(D.taskLate).length };
+    const t = U.today(), we = Cal.ateDomingo(t), ab = S.tasks.filter(x => OPEN(x.status));
+    return { hoje: ab.filter(x => x.dueDate === t).length, semana: ab.filter(x => x.dueDate >= t && x.dueDate <= we).length, atrasadas: ab.filter(D.taskLate).length };
   },
   topo() {
     const t = U.today(), d = U.parse(t), c = this.carga(), aba = this.aba();
@@ -30,7 +30,7 @@ Views.dashboard = {
       <div class="in-data"><span class="in-n">${d.getDate()}</span><span class="in-dia"><b>${U.WD[U.weekday(t)].toLowerCase()}</b><small>${U.MONTHS[d.getMonth()].toLowerCase()} de ${d.getFullYear()}</small></span>${aba === 'hoje' ? `<button class="in-imp" data-act="capture" data-type="imprevisto">${U.icon('alert', 16)} Imprevisto</button>` : ''}</div>
       <div class="in-carga">
         <button data-act="goTasks" data-status="abertas" data-period="hoje"><b>${c.hoje}</b> ${c.hoje === 1 ? 'tarefa hoje' : 'tarefas hoje'}</button>
-        <button data-act="goTasks" data-status="abertas" data-period="semana"><b>${c.semana}</b> na semana</button>
+        <button data-act="goTasks" data-status="abertas" data-period="semana"><b>${c.semana}</b> até domingo</button>
         <button class="${c.atrasadas ? 'r' : ''}" data-act="goTasks" data-status="atrasadas"><b>${c.atrasadas}</b> ${c.atrasadas === 1 ? 'atrasada' : 'atrasadas'}</button>
       </div></section>`;
   },
@@ -41,7 +41,7 @@ Views.dashboard = {
     const oc = D.dayBlocks(t).filter(b => b.occurrenceId && !D.blockDone(b)).map(b => ({ b, o: S.occurrences.find(o => o.id === b.occurrenceId) })).filter(({ b, o }) => o && o.status === 'andamento' && U.toMin(b.start) <= n)
       .map(({ b, o }) => ({ id: o.id, title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: true, correndo: true }));
     const com = [
-      ...D.dayBlocks(t).filter(b => !D.isBreak(b) && !D.blockDone(b) && !oc.some(i => i.id === b.occurrenceId)).map(b => ({ title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: !!b.occurrenceId })),
+      ...D.dayBlocks(t).filter(b => !D.isBreak(b) && !D.exemplo(b) && !D.blockDone(b) && !oc.some(i => i.id === b.occurrenceId)).map(b => ({ title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: !!b.occurrenceId })),
       ...Relogio.itens(t).filter(i => !i.done && !run.some(x => x.id === i.id)).filter(i => { const e = i.tipo === 'agenda' && S.events.find(y => y.id === i.id); return !e || (!e.registro && !e.gravacaoId); }),
     ].sort((a, b) => a.s - b.s || a.e - b.e);
     return { run, agora: [...oc, ...com.filter(i => i.s <= n && n < i.e)], prox: com.find(i => i.s > n) || null };
@@ -81,13 +81,15 @@ Views.dashboard = {
     const ab = S.tasks.filter(x => OPEN(x.status) && !usados.has(x.id));
     const atr = ab.filter(D.taskLate).sort((a, b) => P(a) - P(b) || a.dueDate.localeCompare(b.dueDate) || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
     // De hoje: primeiro o que tem horário, em ordem; depois as sem horário, as importantes antes
-    const hoje = [...ab.filter(x => x.dueDate === t && !D.taskLate(x)).map(x => ({ h: x.dueTime || '99', p: P(x), html: Tasks.linha(x) })), ...eventos.map(e => ({ h: e.time || '00', p: 0, html: this.evento(e) })), ...GCal.noDia(t).filter(e => !usados.has(e.id)).map(e => ({ h: e.time || '00', p: 0, html: this.eventoGoogle(e) }))]
+    const hoje = [...ab.filter(x => x.dueDate === t && !D.taskLate(x)).map(x => ({ h: x.dueTime || '99', p: P(x), tarefa: true, html: Tasks.linha(x) })), ...eventos.map(e => ({ h: e.time || '00', p: 0, html: this.evento(e) })), ...GCal.noDia(t).filter(e => !usados.has(e.id)).map(e => ({ h: e.time || '00', p: 0, html: this.eventoGoogle(e) }))]
       .sort((a, b) => a.h.localeCompare(b.h) || a.p - b.p);
     const caixa = ab.filter(x => !x.dueDate).sort((a, b) => P(a) - P(b) || (b.createdAt || '').localeCompare(a.createdAt || ''));
     const feitas = S.tasks.filter(x => x.status === 'concluida' && x.completedAt && U.key(new Date(x.completedAt)) === t).sort((a, b) => b.completedAt.localeCompare(a.completedAt));
-    const grupo = (k, nome, l) => l.length ? `<div class="tk-grp g-${k}">${nome}<span>${l.length}</span></div>${l.join('')}` : '';
+    const grupo = (k, nome, l, n = l.length) => l.length ? `<div class="tk-grp g-${k}">${nome}<span>${n}</span></div>${l.join('')}` : '';
     const dobra = (k, ic, nome, dica, l) => { const on = !!App.ui[k]; return l.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="${k}" aria-expanded="${on}">${U.icon(ic, 17)}<span><strong>${nome}</strong>${dica ? `<small>${dica}</small>` : ''}</span><b class="hj-n">${l.length}</b>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? `<div class="task-list">${l.map(x => Tasks.linha(x)).join('')}</div>` : ''}</div>` : ''; };
-    const cima = this.agoraHtml(ag) + Tasks.focoHtml(foco), lista = grupo('atrasadas', 'Atrasadas', atr.map(x => Tasks.linha(x))) + grupo('hoje', 'Hoje', hoje.map(i => i.html));
+    // O topo conta todas as tarefas de hoje; aqui ficam as que não estão em Agora, Próxima, Foco ou Atrasadas: por isso "Resto de hoje"
+    const nTar = hoje.filter(i => i.tarefa).length, nHoje = { t: nTar, c: hoje.length - nTar, total: this.carga().hoje };
+    const cima = this.agoraHtml(ag) + Tasks.focoHtml(foco), lista = grupo('atrasadas', 'Atrasadas', atr.map(x => Tasks.linha(x))) + grupo('hoje', nHoje.total === nHoje.t && !cima ? 'Hoje' : 'Resto de hoje', hoje.map(i => i.html), [nHoje.t && U.plural(nHoje.t, 'tarefa'), nHoje.c && U.plural(nHoje.c, 'compromisso')].filter(Boolean).join(' · '));
     const nome = U.esc((S.settings.usuario || '').trim().split(' ')[0]);
     const vazio = !cima && !lista ? `<div class="vazio-menor">${H.vazio('Nada para hoje.', nome ? `Pode respirar, ${nome}.` : 'Dia livre.', caixa.length ? 'Se quiser adiantar algo, abra a caixa de entrada aqui embaixo.' : 'Toque em <strong>+</strong> e escreva o que precisa fazer.')}</div>` : '';
     return `<div class="hj ${cima && lista ? 'duas' : ''}">${cima ? `<div class="hj-col">${cima}</div>` : ''}<div class="hj-col">${vazio}${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}

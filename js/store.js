@@ -364,9 +364,11 @@ const D = {
 
   /* Intervalo: não conta no progresso nem como atraso. "Horário fixo" só impede o deslocamento automático. */
   isBreak(b) { return b.category === 'intervalo'; },
+  /* Atividade de exemplo da instalação nova: aparece na Agenda com o selo, mas não conta em nada (atrasos, totais, conflitos) */
+  exemplo(b) { return /\(exemplo\)$/.test(b.title || ''); },
   blockDone(b) { return b.status === 'concluida' || b.status === 'cancelada'; },
   blockLate(b, k) {
-    if (D.isBreak(b) || D.blockDone(b)) return false;
+    if (D.isBreak(b) || D.blockDone(b) || D.exemplo(b)) return false;
     const t = U.today();
     if (k < t) return true;
     return k === t && U.toMin(b.end) <= U.nowMin();
@@ -376,13 +378,13 @@ const D = {
     const ids = new Set();
     for (let i = 0; i < blocks.length; i++) for (let j = i + 1; j < blocks.length; j++) {
       const a = blocks[i], b = blocks[j];
-      if (a.status === 'cancelada' || b.status === 'cancelada') continue;
+      if (a.status === 'cancelada' || b.status === 'cancelada' || D.exemplo(a) || D.exemplo(b)) continue;
       if (U.toMin(a.start) < U.toMin(b.end) && U.toMin(b.start) < U.toMin(a.end)) { ids.add(a.id); ids.add(b.id); }
     }
     return ids;
   },
   progress(k) {
-    const bl = D.dayBlocks(k).filter(b => !D.isBreak(b) && b.status !== 'cancelada');
+    const bl = D.dayBlocks(k).filter(b => !D.isBreak(b) && !D.exemplo(b) && b.status !== 'cancelada');
     const done = bl.filter(b => b.status === 'concluida').length;
     return { done, total: bl.length, pct: bl.length ? Math.round(done / bl.length * 100) : null };
   },
@@ -411,7 +413,7 @@ const D = {
     }
     return moved;
   },
-  overflowCount(k) { const end = U.toMin(S.settings.workEnd); return D.dayBlocks(k).filter(b => !D.blockDone(b) && U.toMin(b.end) > end).length; },
+  overflowCount(k) { const end = U.toMin(S.settings.workEnd); return D.dayBlocks(k).filter(b => !D.blockDone(b) && !D.exemplo(b) && U.toMin(b.end) > end).length; },
   moveBlock(fromK, id, toK, start) {
     const src = D.ensureDay(fromK);
     const i = src.findIndex(b => b.id === id);

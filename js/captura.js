@@ -382,7 +382,7 @@ const Capture = {
      mudam: [{ tipo, id, title, a, para, ate }]; ficam: compromissos que caem em cima; naoCouberam: não cabem mais no dia. */
   plano(k, s, e, fora) {
     const cinco = (m, i) => i.tipo === 'tarefa' ? Math.ceil(m / 5) * 5 : m;   // tarefa ganha hora redonda; a rotina emenda, para continuar cabendo antes do intervalo
-    const bl = D.dayBlocks(k).filter(b => b.id !== fora && !D.blockDone(b));
+    const bl = D.dayBlocks(k).filter(b => b.id !== fora && !D.blockDone(b) && !D.exemplo(b));
     const comp = [...S.events.filter(x => x.date === k && x.time && !x.gravacaoId).map(x => ({ title: x.title, a: U.toMin(x.time), b: U.toMin(x.time) + 60 })), ...GCal.ocupados(k).map(o => ({ title: o.title, a: U.toMin(o.start), b: U.toMin(o.end) }))];
     const presos = [...comp, ...bl.filter(b => b.fixed || D.isBreak(b)).map(b => ({ a: U.toMin(b.start), b: U.toMin(b.end) }))];
     const fila = [

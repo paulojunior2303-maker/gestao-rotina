@@ -5,7 +5,7 @@ Views.tarefas = {
   fab: { act: 'quickAdd', label: 'Adicionar' },   // o mesmo "+" de todas as telas (Capture)
   render(params) {
     const f = App.ui.taskF = App.ui.taskF || { q: '', status: 'abertas', priority: '', category: '', period: '', from: '', to: '' };
-    const t = U.today(), ws = Cal.inicioSemana(t), we = U.addDays(ws, 6);
+    const t = U.today(), we = Cal.ateDomingo(t);
     const all = S.tasks;
     const counts = {
       abertas: all.filter(x => OPEN(x.status)).length,
@@ -22,7 +22,7 @@ Views.tarefas = {
       if (f.category && x.category !== f.category) return false;
       if (f.q) { const q = f.q.toLowerCase(); if (![x.title, x.description, x.notes, x.responsible].some(s => (s || '').toLowerCase().includes(q))) return false; }
       if (f.period === 'hoje' && x.dueDate !== t) return false;
-      if (f.period === 'semana' && !(x.dueDate >= ws && x.dueDate <= we)) return false;
+      if (f.period === 'semana' && !(x.dueDate >= t && x.dueDate <= we)) return false;
       if (f.period === 'proximos' && !(x.dueDate >= t && x.dueDate <= U.addDays(t, 7))) return false;
       if (f.period === 'semprazo' && x.dueDate) return false;
       if (f.from && !(x.dueDate && x.dueDate >= f.from)) return false;
@@ -87,7 +87,7 @@ Views.tarefas = {
     <div class="filters card tk-filtros ${App.ui.taskFOpen || nFiltros ? 'aberto' : ''}">
       ${sel('category', H.catOptions(), 'Todas as categorias')}
       ${sel('priority', H.prioOptions(), 'Todas as prioridades')}
-      ${sel('period', [['hoje', 'Prazo hoje'], ['semana', 'Prazo nesta semana'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Sem prazo']], 'Qualquer prazo')}
+      ${sel('period', [['hoje', 'Prazo hoje'], ['semana', 'De hoje até domingo'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Sem prazo']], 'Qualquer prazo')}
       <label class="inline">De <input type="date" value="${f.from}" data-change="tkFilter" data-k="from"></label>
       <label class="inline">Até <input type="date" value="${f.to}" data-change="tkFilter" data-k="to"></label>
       ${filtersOn ? '<button class="btn sm ghost" data-act="tkClear">Limpar filtros</button>' : ''}

@@ -17,7 +17,7 @@ const Cal = {
       .map(x => ({ id: x.id, title: x.title, start: x.dueTime, end: this.fimTarefa(x) }));
   },
   /* Atividades da rotina (ainda por fazer) que batem com um horário ocupado */
-  batem(k, o) { return D.dayBlocks(k).filter(b => !D.isBreak(b) && !D.blockDone(b) && b.status !== 'cancelada' && U.toMin(b.start) < U.toMin(o.end) && U.toMin(b.end) > U.toMin(o.start)); },
+  batem(k, o) { return D.dayBlocks(k).filter(b => !D.isBreak(b) && !D.exemplo(b) && !D.blockDone(b) && b.status !== 'cancelada' && U.toMin(b.start) < U.toMin(o.end) && U.toMin(b.end) > U.toMin(o.start)); },
   /* Tudo o que acontece num dia (sem as atividades da rotina, que ficam na Agenda).
      Hoje também mostra as atrasadas, para nada ficar esquecido. As tarefas SEM DATA não entram (pedido do usuário: poluíam o dia);
      elas viram uma linha só no fim da lista do dia de hoje (Cal.semDataLinha), que leva para Tarefas → Sem data. */
@@ -48,6 +48,8 @@ const Cal = {
   },
   /* A semana do calendário começa no domingo (pedido do usuário) */
   inicioSemana(k) { return U.addDays(k, -U.weekday(k)); },
+  /* Fim do período "até domingo" do resumo de Hoje (no domingo, o próximo) */
+  ateDomingo(k) { return U.addDays(k, 7 - U.weekday(k)); },
   range(s) {
     if (s.mode === 'week') { const a = this.inicioSemana(s.anchor); return { from: a, to: U.addDays(a, 6), cells: [0, 1, 2, 3, 4, 5, 6].map(i => U.addDays(a, i)) }; }
     const mk = U.monthKey(s.anchor), first = U.monthStart(mk), last = U.monthEnd(mk);
@@ -117,7 +119,7 @@ const Cal = {
     // Sugestão 3: o que está acontecendo agora (atividade da rotina) entra em destaque no topo; o que já foi feito vai para o fim
     const todos = this.itemsOn(k), items = [...todos.filter(i => i.run), ...todos.filter(i => !i.done && !i.run), ...todos.filter(i => i.done)];
     const ag = D.dayBlocks(k), prog = D.progress(k);
-    const agora = k === t ? ag.find(b => D.blockNow(b, k) && !D.isBreak(b) && !D.blockDone(b)) : null;
+    const agora = k === t ? ag.find(b => D.blockNow(b, k) && !D.isBreak(b) && !D.exemplo(b) && !D.blockDone(b)) : null;
     const d = U.parse(k), wd = U.WD[d.getDay()].replace('-feira', '');
     const when = k === t ? 'Hoje' : k === U.addDays(t, 1) ? 'Amanhã' : k === U.addDays(t, -1) ? 'Ontem' : wd;
     return `<div class="calx-day">
