@@ -81,7 +81,7 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   await a.goto('http://localhost:8765/android-app/www/index.html'); await skipTour(a);
   console.log('\n[1] Conectar no app Android');
   await addTask(a, 'Tarefa criada no celular');
-  await a.evaluate(() => location.hash = '#config'); await W(a);
+  await a.evaluate(() => Actions.cfgJump({ id: 'drive' })); await W(a);
   check(await a.locator('#cfg-drive [data-act=driveConnect]').count() === 1, 'Configurações → Google Drive: botão "Conectar com o Google"');
   await a.screenshot({ path: OUT + '/drive-1-desconectado.png' });
   await a.locator('#cfg-drive [data-act=driveConnect]').tap(); await W(a, 1200);
@@ -104,7 +104,7 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   await w.goto('http://localhost:8765/index.html'); await skipTour(w);
   console.log('\n[2] Site: já tem dados → escolher qual versão vale');
   await addTask(w, 'Tarefa antiga do navegador');
-  await w.evaluate(() => location.hash = '#config'); await W(w);
+  await w.evaluate(() => Actions.cfgJump({ id: 'drive' })); await W(w);
   await w.locator('#cfg-drive [data-act=driveConnect]').click(); await W(w, 1200);
   check(await w.locator('.modal-wrap.open [data-remote]').count() === 1 && (await w.textContent('.modal-wrap.open')).includes('app Android'), 'os dois lados têm dados: pergunta qual versão usar (mostra que veio do app Android)');
   await w.screenshot({ path: OUT + '/drive-3-escolha.png' });
@@ -147,7 +147,7 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   check((await a.evaluate(() => Drive.state)) === 'ok', 'volta a sincronizar sozinho quando o Google aceita de novo');
 
   console.log('\n[7] Desconectar');
-  await a.evaluate(() => location.hash = '#config'); await W(a);
+  await a.evaluate(() => Actions.cfgJump({ id: 'drive' })); await W(a);
   await a.locator('#cfg-drive [data-act=driveOff]').tap(); await W(a); await a.locator('.modal-wrap.open [data-yes]').tap(); await W(a, 500);
   check(await a.locator('#cfg-drive [data-act=driveConnect]').count() === 1 && (await st(a)).tasks.length >= 3, 'desconectar mantém os dados no celular e volta a oferecer "Conectar"');
   check(drive.calls.some(c => c.includes('/revoke')), 'desconectar revoga o acesso no Google');

@@ -115,7 +115,11 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   // Instalação nova: só uma atividade de exemplo na rotina; "Limpar rotina" deixa em branco
   await go('config');
   check((await st()).routine.length === 1, 'instalação nova: rotina com uma atividade de exemplo só');
+  check(await p.locator('.cfg-nav a').count() === 6 && await p.locator('.cfg-dob-c:visible').count() === 0 && await p.locator('.cfg-dob').count() === 7, 'Configurações: 5 seções à vista e 7 recolhidas em "Outros ajustes"');
+  await tap('#cfg-rotina [data-act=cfgAbre]');
+  check(await p.locator('#cfg-rotina table').isVisible() && await p.locator('.cfg-dob-c:visible').count() === 1, 'tocar na linha abre só aquele ajuste');
   await tap('[data-act=rtClear]'); await tap(`${M} [data-yes]`);
+  check(await p.locator('#cfg-rotina .rt-empty').isVisible() && (await p.textContent('#cfg-rotina h3 small')) === 'Em branco', 'o ajuste continua aberto depois de mudar, e a linha mostra o estado novo');
   await go('agenda');
   check(await p.locator('.timeline .blk').count() === 0 && (await p.textContent('.timeline')).includes('Rotina padrão'), 'rotina em branco: a Agenda mostra o caminho para cadastrar');
   await useRoutine12(p); await go('dashboard');
@@ -273,6 +277,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[8] Configurações');
   await go('config');
   await overflow('11-config');
+  await tap('#cfg-tecnicos [data-act=cfgAbre]');
   await p.fill('form[data-submit=tecAdd] input', 'Carlos'); await p.locator('form[data-submit=tecAdd] button').tap(); await W();
   check((await st()).settings.technicians.length === 1, 'cadastrar técnico');
   await tap('[data-act=demoLoad]'); check(await p.locator('.demo-banner').count() === 1, 'carregar demonstração');

@@ -488,6 +488,18 @@ label.check.radio input:checked + span, .cfg-form label.check input:checked + sp
 .cfg-nav a:hover { border-color: var(--accent); color: var(--link); }
 .cfg { scroll-margin-top: 80px; }
 .cfg .card-h h3 { font-size: 17px; }
+.cfg-outros { display: flex; flex-direction: column; }
+.cfg-outros h2 { font-size: 17px; margin-bottom: 4px; }
+.cfg-outros > p { margin-bottom: 8px; }
+.cfg-dob { border-top: 1px solid var(--line); }
+.cfg-dob:last-child { border-bottom: 1px solid var(--line); }
+.cfg-dob h3 button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; background: none; color: var(--text); text-align: left; font-family: var(--font); font-size: 15px; font-weight: 600; letter-spacing: 0; cursor: pointer; }
+.cfg-dob h3 span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cfg-dob h3 small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.cfg-dob h3 .ic { color: var(--muted); transition: transform .2s var(--ease); }
+.cfg-dob h3 [aria-expanded=true] .ic { transform: rotate(180deg); }
+.cfg-dob-c { padding: 4px 0 22px; }
+.cfg-dob-c[hidden] { display: none; }
 .cfg-list { display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
 .cfg-item { display: flex; gap: 8px; align-items: center; }
 .cfg-item input[type=text] { flex: 1; min-width: 0; min-height: 36px; padding: 7px 11px; border: 1px solid var(--input-border); border-radius: 10px; background: var(--surface-2); }

@@ -24,6 +24,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   assert(!(await p.locator('#bottom-nav').isVisible()), 'no computador a barra de baixo fica escondida (menu lateral fixo)');
   await go('config');
   assert(await p.locator('#cfg-rotina tbody tr').count() === 1 && (await p.textContent('#cfg-rotina')).includes('(exemplo)'), 'instalação nova: rotina com uma atividade de exemplo só');
+  await p.click('#cfg-rotina [data-act=cfgAbre]');
   await p.click('[data-act=rtClear]'); await p.waitForTimeout(200); await p.click('.modal-wrap.open [data-yes]'); await p.waitForTimeout(250);
   assert((await state()).routine.length === 0 && await p.locator('#cfg-rotina .rt-empty').count() === 1, '"Limpar rotina" deixa em branco');
   await p.click('.toast .link'); await p.waitForTimeout(250);
@@ -175,6 +176,9 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
 
   // ---- Configurações
   await go('config');
+  await p.click('#cfg-ia [data-act=cfgAbre]'); await p.fill('#ia-agent', 'texto sem salvar');
+  for (const id of ['jornada', 'tecnicos', 'categorias']) await p.click(`#cfg-${id} [data-act=cfgAbre]`);
+  assert(await p.inputValue('#ia-agent') === 'texto sem salvar', 'abrir outro ajuste não apaga o que estava sendo digitado');
   await p.fill('form[data-submit=cfgJornada] [name=workEnd]', '17:30'); await p.click('form[data-submit=cfgJornada] button'); await p.waitForTimeout(150);
   assert((await state()).settings.workEnd === '17:30', 'jornada editável');
   await p.fill('form[data-submit=tecAdd] input', 'Carlos'); await p.click('form[data-submit=tecAdd] button'); await p.waitForTimeout(150);
