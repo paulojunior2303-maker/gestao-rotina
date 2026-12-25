@@ -342,7 +342,7 @@ let S = null;
 const D = {
   cat(id) { return S.settings.categories.find(c => c.id === id) || { id: '', name: 'Sem categoria', color: '#8e87a3' }; },
   prio(p) { return S.settings.priorities[p] || { label: '—', color: '#8e87a3' }; },
-  status(s) { return S.settings.statuses[s] || { label: '—', color: '#8e87a3' }; },
+  status(s) { return S.settings.statuses[s] || (s === 'arquivada' && { label: 'Arquivada', color: '#8e87a3' }) || { label: '—', color: '#8e87a3' }; },
   techNames() { return S.settings.technicians.map(t => t.name); },
 
   isWorkday(k) { return S.settings.workDays.includes(U.weekday(k)); },

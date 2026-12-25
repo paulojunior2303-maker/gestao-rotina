@@ -86,14 +86,14 @@ Views.dashboard = {
     const caixa = ab.filter(x => !x.dueDate).sort((a, b) => P(a) - P(b) || (b.createdAt || '').localeCompare(a.createdAt || ''));
     const feitas = S.tasks.filter(x => x.status === 'concluida' && x.completedAt && U.key(new Date(x.completedAt)) === t).sort((a, b) => b.completedAt.localeCompare(a.completedAt));
     const grupo = (k, nome, l, n = l.length) => l.length ? `<div class="tk-grp g-${k}">${nome}<span>${n}</span></div>${l.join('')}` : '';
-    const dobra = (k, ic, nome, dica, l) => { const on = !!App.ui[k]; return l.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="${k}" aria-expanded="${on}">${U.icon(ic, 17)}<span><strong>${nome}</strong>${dica ? `<small>${dica}</small>` : ''}</span><b class="hj-n">${l.length}</b>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? `<div class="task-list">${l.map(x => Tasks.linha(x)).join('')}</div>` : ''}</div>` : ''; };
+    const dobra = (k, ic, nome, dica, l, op) => { const on = !!App.ui[k]; return l.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="${k}" aria-expanded="${on}">${U.icon(ic, 17)}<span><strong>${nome}</strong>${dica ? `<small>${dica}</small>` : ''}</span><b class="hj-n">${l.length}</b>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? `<div class="task-list">${l.map(x => Tasks.linha(x, op)).join('')}</div>` : ''}</div>` : ''; };
     // O topo conta todas as tarefas de hoje; aqui ficam as que não estão em Agora, Próxima, Foco ou Atrasadas: por isso "Resto de hoje"
     const nTar = hoje.filter(i => i.tarefa).length, nHoje = { t: nTar, c: hoje.length - nTar, total: this.carga().hoje };
     const cima = this.agoraHtml(ag) + Tasks.focoHtml(foco), lista = grupo('atrasadas', 'Atrasadas', atr.map(x => Tasks.linha(x))) + grupo('hoje', nHoje.total === nHoje.t && !cima ? 'Hoje' : 'Resto de hoje', hoje.map(i => i.html), [nHoje.t && U.plural(nHoje.t, 'tarefa'), nHoje.c && U.plural(nHoje.c, 'compromisso')].filter(Boolean).join(' · '));
     const nome = U.esc((S.settings.usuario || '').trim().split(' ')[0]);
     const vazio = !cima && !lista ? `<div class="vazio-menor">${H.vazio('Nada para hoje.', nome ? `Pode respirar, ${nome}.` : 'Dia livre.', caixa.length ? 'Se quiser adiantar algo, abra a caixa de entrada aqui embaixo.' : 'Toque em <strong>+</strong> e escreva o que precisa fazer.')}</div>` : '';
     return `<div class="hj ${cima && lista ? 'duas' : ''}">${cima ? `<div class="hj-col">${cima}</div>` : ''}<div class="hj-col">${vazio}${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}
-      ${dobra('hjCaixa', 'list', 'Caixa de entrada', 'Tarefas sem data', caixa)}${dobra('hjFeitas', 'check', 'Concluídas hoje', '', feitas)}</div></div>`;
+      ${dobra('hjCaixa', 'list', 'Caixa de entrada', 'Sem data: diga quando, ou arquive', caixa, { triagem: true })}${dobra('hjFeitas', 'check', 'Concluídas hoje', '', feitas)}</div></div>`;
   },
   /* Avisos de configuração (somem depois de respondidos): no fim, para não passar na frente do dia */
   avisos() {
