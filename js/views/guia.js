@@ -58,7 +58,7 @@ Views.guia = {
     ${sec('agenda', 'clock', 'Agenda e imprevistos', li([
       'A Agenda mostra a semana em cima e, embaixo, o dia escolhido por horário: sua rotina e as tarefas, tudo junto.',
       'Para registrar um imprevisto, toque no <strong>+</strong> da tela <strong>Imprevistos</strong> (nas outras telas, <strong>+ → Outro tipo → Imprevisto</strong>) e escreva em poucas palavras. Imprevisto não tem prazo.',
-      'Imprevisto aberto fica num quadro vermelho no topo do Início e da Agenda. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa a tarefa que estava em execução. Enquanto ele não for <strong>Resolvido</strong>, nenhuma tarefa começa.',
+      'Imprevisto aberto fica num quadro vermelho no topo do Início e da Agenda. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
       'Se o dia atrasou, toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
     ]))}
     ${sec('iphone', 'info', 'No iPhone', li([
@@ -68,7 +68,9 @@ Views.guia = {
     ]))}
     ${sec('tarefas', 'tasks', 'Tarefas', li([
       'Em <strong>Tarefas</strong> fica a lista de tudo, agrupada por quando. A linha do tempo do dia abre pelo <strong>Calendário</strong>, em <strong>Agenda do dia</strong>.',
-      'Use ▶ para começar, ✓ para concluir e ✕ para cancelar. O ⋯ edita ou exclui.',
+      'Terminou? Toque no <strong>círculo</strong>: a tarefa é concluída, mesmo sem ter sido começada. Errou? <strong>Desfazer</strong>.',
+      'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>. O app não conta o tempo de execução.',
+      'O ⋯ edita, reagenda ou exclui. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você reagendar, ela volta a avisar.',
       'Os botões de cima filtram Abertas, Atrasadas e Concluídas. Em <strong>Filtros</strong> você escolhe categoria, prioridade e prazo.',
       'Uma tarefa que se repete (todo dia, toda semana, todo mês) cria a próxima quando você conclui.',
     ]))}`;

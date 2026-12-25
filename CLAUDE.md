@@ -96,12 +96,12 @@ e diga o que mudou e como testar no celular.
   expediente de Configurações (`workStart`/`workEnd`; início e fim juntos no topo, "18 · 08"; acima de 12 h, números de 2 em 2). Anel por hora (dia 06h–18h `--clk-dia`, noite
   `--clk-noite`), arcos de `S.events` (agenda, `--clk-agenda`) e tarefas com `dueTime` (`--clk-tarefa`; sem fim/duração = 30 min só no desenho), passados apagados.
   Ponteiro da hora só no expediente de dia útil; segundos sempre (`Relogio.tick`, timer limpo quando sai da tela). Toque no arco → cartão (`rlxSel`, `App.ui.rlxSel`;
-  padrão = próximo item); "Marcar como feita" num toque (`rlxFeita`, **sem** a regra "comece antes de concluir", pedido do usuário). Fora do expediente numa linha;
+  padrão = próximo item); "Marcar como feita" num toque (`rlxFeita`, igual ao círculo das listas). Fora do expediente numa linha;
   tarefas de hoje sem horário embaixo. Centro sem texto. Testes: `tests/relogio.test.js`.
 - **Calendário** (`js/calendar.js`, `Cal`) é o recurso principal: no Início e no topo da Agenda. Mês/semana, bolinhas no celular e títulos no computador,
   lista do dia escolhido, arrastar para trocar de mês/semana, "Hoje". Reuniões têm cor própria (`--t-reuniao`).
 - **Intervalo de almoço**: `settings.breakMode` = flexivel (padrão; "+" → "Intervalo agora" na Agenda, empurra o resto) | fixo (bloco da rotina) | nenhum.
-- **Tarefas**: botões na linha (▶ começar, ✓ concluir, ✕ cancelar, ↶ reabrir; ⋯ só Editar e Excluir); não há seletor de status na lista.
+- **Tarefas**: botões na linha (círculo conclui/reabre à esquerda; ▶ Começar, Pausar ou Retomar à direita; ⋯ Editar, Pausar ou reagendar e Excluir); não há seletor de status na lista.
   A tela abre direto na lista: situações numa linha que rola para o lado (`.stat-chips`, `aria-pressed`), busca à vista (`.tk-busca`) e os demais filtros
   atrás do botão **Filtros** (`tkFiltros`, `App.ui.taskFOpen`; no celular ficam escondidos, a não ser que algum esteja ligado; no computador sempre à vista).
 - **Revisão de design (v1.1.22, aprovada pelo usuário)**: semana do calendário começa no **domingo** (`Cal.inicioSemana`; `U.weekStart` continua segunda para dados antigos);
@@ -111,16 +111,21 @@ e diga o que mudou e como testar no celular.
   O usuário **recusou** trocar o Início por um resumo "agora/próximo" (o calendário do mês inteiro fica) e **recusou** os conceitos visuais novos (letreiro, painel de embarque, placa de obra): manter a identidade v2.
   Testes: `tests/visual.test.js`.
 - **Design v3 (6 sugestões, no teste; bloco "Design v3" no fim de `css/styles.css`)**: (1) Tarefas como lista de papel: linha fina, círculo `.tk-ck` para concluir
-  (`tkSet`), grupos por quando (`.tk-grp`: atrasadas, hoje, amanhã, próximos 7 dias, mais adiante, sem data), prioridade só alta/urgente em palavra (`.tk-prio`), abas sublinhadas
-  (`.tk-abas`, ainda `.stat-chip`); **botão único** (`Tasks.botao`, pedido do usuário) no lugar do círculo: ▶ começa → na tarefa em execução vira ✓ e conclui → concluída/cancelada reabre.
-  Regras em `Tasks.pode` (chamado por `tkSet` e pelos avisos): **só conclui o que foi começado** e **só uma tarefa em execução por vez** (para trocar: concluir ou
-  **"Pausar ou reagendar"** no ⋯, `Tasks.reagendar`: só pausar, daqui a 1 h/2 h, fim do expediente, outro horário hoje, amanhã, próximo dia útil, segunda ou outra data;
+  (`tkSet`), grupos por quando (`.tk-grp`: atrasadas, hoje, amanhã, próximos 7 dias, mais adiante, sem data), prioridade só alta/urgente em palavra (`.tk-prio`, na linha de baixo do título), abas sublinhadas
+  (`.tk-abas`, ainda `.stat-chip`); **sem travas** (issue #2, Fase 3, pedido do usuário; **não** pôr de volta):
+  o círculo (`Tasks.botao`) **conclui com um toque, mesmo sem começar**, e reabre a concluída/cancelada; sempre com "Desfazer" (`Tasks.mudar` → `{ prox, desfazer }`).
+  ▶ é opcional (`Tasks.iniciar`: `.tk-ini` ▶, `.tk-pausa` Pausar, `.tk-retoma` **Retomar**), na outra ponta da linha; no Calendário e na Agenda fica ao lado do círculo com espaço vazio
+  entre as áreas de toque (os testes conferem). Pode haver **várias tarefas em execução** e **imprevisto aberto não impede nada**: ao começar, só o aviso curto (`Tasks.avisoComecar`).
+  `task.pausada` (marca posta/tirada só em `Tasks.setStatus`; por isso **nunca** trocar `status` de tarefa direto) faz a lista mostrar "pausada" + "Retomar"; pausada não é recolhida nas de prioridade baixa.
+  **O app não mede tempo de execução** (sem hora de início; só `dur` prevista e `completedAt`): se um dia medir, decidir antes como contar tarefas simultâneas para não dobrar.
+  **"Pausar ou reagendar"** no ⋯ (`Tasks.reagendar`: só pausar, daqui a 1 h/2 h, fim do expediente, outro horário hoje, amanhã, próximo dia útil, segunda ou outra data;
   sempre volta para pendente, com "Desfazer"). **Pausar à vista** (`Tasks.pausaBtn` → `tkPausar`): botão "⏸ Pausar" na tarefa em execução (na lista do Início e na Agenda só o ícone);
-  um toque pausa e o aviso oferece "Reagendar"). **Não há mais "Cancelar"** na interface (pedido do usuário: a tarefa nunca some); as canceladas antigas ficam em "Todas" e reabrem pelo botão. Com uma em execução, o ▶ das outras fica apagado (`.bloq`). Calendário e Agenda usam o mesmo
-  botão (`Cal.check` → `Tasks.botao`). Avisos do Android: `TAREFA` tem "Começar" (`comecar`), `TAREFA_RUN` (em execução) tem "Concluir" (`feito`). O ⋯ (`tkMore`) tem Pausar ou reagendar, Editar e Excluir.
+  um toque pausa e o aviso oferece "Reagendar"). **Não há mais "Cancelar"** na interface (pedido do usuário: a tarefa nunca some); as canceladas antigas ficam em "Todas" e reabrem pelo botão. Calendário e Agenda usam os mesmos
+  botões (`Cal.check` → `Tasks.iniciar` + `Tasks.botao`). Avisos do Android: `TAREFA` tem "Concluir" (`feito`, conclui direto; na que se repete, só a ocorrência atual), "Começar" (`comecar`) e "Parar de avisar"
+  (`ciente`: silêncio definitivo daquele dia e horário, não é soneca; reagendou, volta a avisar); `TAREFA_RUN` (em execução) tem "Concluir" e "Parar de avisar". O ⋯ (`tkMore`) tem Pausar ou reagendar, Editar e Excluir.
   **Tarefa em execução destacada** (`.task.andamento`, `.calx-it.run`, `.blk-it.run`; `run` em `Cal.itemsOn`): fundo roxo, faixa à esquerda, "em execução" com ponto pulsando (`.run-dot`)
   e grupo próprio no topo ("Em execução agora", `g-execucao`), também na lista do dia do Início e na Agenda. **Tarefa esperando começar** (pedido do usuário): cartão discreto no mesmo estilo
-  (`.task.pendente`: superfície, borda, faixa à esquerda na cor da prioridade via `--fx`/classe `p-<prioridade>`, atrasada com fundo avermelhado, ▶ com fundo roxo-claro). (2) Início com a data grande (`Views.dashboard.diaHero`: `.dh-n` + resumo de
+  (`.task.pendente`: superfície, borda, faixa à esquerda na cor da prioridade via `--fx`/classe `p-<prioridade>`, atrasada com fundo avermelhado, ▶ pequeno à direita com fundo roxo-claro). (2) Início com a data grande (`Views.dashboard.diaHero`: `.dh-n` + resumo de
   três números que levam a Tarefas/Agenda); o topo mostra só a saudação. Calendário sem caixinhas. (3) Roxo só onde importa: lista do dia em grafite, `.calx-agora` (atividade da
   rotina em andamento) em destaque, vermelho só no atrasado; `Cal.check` usa o mesmo círculo. (4) Agenda proporcional: `min-height` de 1 px/min (54–220 px), tempo livre
   `.ag-livre`, linha da hora atual `.ag-agora`, itens sem horário no grupo `.ag-semhora`, tarefa com horário tracejada; concluir a rotina também é círculo. (5) Computador:
@@ -151,7 +156,8 @@ e diga o que mudou e como testar no celular.
 - **Imprevistos em destaque (pedido do usuário: vêm antes de tudo)**: `Occ.painel()` = quadro vermelho no topo do Início, da Agenda (Dia) e da Lista de tarefas
   (`.oc-card`; só aparece com imprevisto aberto; registrar é pelo "+" de qualquer tela ou pelo "+ Imprevisto" do quadro). **Sem prazo** no registro (`Capture` e `Occ.form`).
   **Começar** (`Occ.comecar` / `occComecar`, também `occStatus` com `andamento`): encaixa na agenda agora (30 min, `Capture.encaixarAgora`, empurra o resto), põe em andamento e
-  **pausa a tarefa em execução**; só um imprevisto em andamento. Enquanto houver imprevisto em andamento, **nenhuma tarefa começa** (`Tasks.pode`). Bloco do imprevisto na linha do tempo
+  **pausa todas as tarefas em execução** (`Tasks.pausarTodas`; o aviso diz quantas e quais, com "Desfazer" que devolve tarefas, agenda e imprevisto; o mesmo no "+" com tempo);
+  só um imprevisto em andamento. Com imprevisto aberto dá para começar e concluir tarefas normalmente (Fase 3 da issue #2; antes era bloqueado). Bloco do imprevisto na linha do tempo
   em vermelho (`.blk-occ`) e o dia de hoje com anel vermelho no calendário (`.has-occ`). Testes em `tests/melhorias.test.js`.
 - **Prioridade das tarefas (pedido do usuário: as importantes não se perdem no meio das simples)**: (1) **Foco de hoje** (`Tasks.foco`/`focoHtml`, `.tk-foco`):
   até 3 tarefas **pendentes** urgentes/altas de hoje, atrasadas ou sem data, com ▶; no topo de Tarefas (visão por dia, aba Abertas, sem filtro; elas saem dos grupos de baixo)
