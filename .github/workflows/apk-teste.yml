@@ -86,11 +86,11 @@ jobs:
 
       - name: Compilar o APK de teste
         working-directory: android-app/android
-        run: ./gradlew assembleTeste --no-daemon -PappVersionCode=${{ github.run_number }} -PappVersionName=teste.${{ github.run_number }}
+        run: ./gradlew assembleCanalTeste --no-daemon -PappVersionCode=${{ github.run_number }} -PappVersionName=teste.${{ github.run_number }}
 
       - name: Conferir pacote e assinatura
         run: |
-          APK=android-app/android/app/build/outputs/apk/teste/app-teste.apk
+          APK=android-app/android/app/build/outputs/apk/canalTeste/app-canalTeste.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | grep -E "^package|^application-label:"
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | grep -q "package: name='app.gestaorotina.lideranca.teste'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep -E "SHA-(1|256)"

@@ -35,8 +35,8 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
         // APK de teste (.github/workflows/apk-teste.yml): outro pacote, então instala AO LADO do app oficial,
-        // com dados separados. Nome e fundo do ícone próprios em src/teste/res.
-        teste {
+        // com dados separados. Nome e fundo do ícone próprios em src/canalTeste/res.
+        canalTeste {   // o Gradle não aceita nome começando com "test"
             initWith release
             applicationIdSuffix '.teste'
             matchingFallbacks = ['release']
