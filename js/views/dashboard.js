@@ -22,17 +22,19 @@ Views.dashboard = {
     const t = U.today(), we = Cal.ateDomingo(t), ab = S.tasks.filter(x => OPEN(x.status));
     return { hoje: ab.filter(x => x.dueDate === t).length, semana: ab.filter(x => x.dueDate >= t && x.dueDate <= we).length, atrasadas: ab.filter(D.taskLate).length };
   },
+  /* No Mês ficam só as abas: a data e os números são do dia de hoje, e o calendário precisa do espaço */
   topo() {
     const t = U.today(), d = U.parse(t), c = this.carga(), aba = this.aba();
     const tab = (v, l) => `<button class="in-tab ${aba === v ? 'active' : ''}" id="in-tab-${v}" role="tab" aria-selected="${aba === v}" aria-controls="in-painel" data-act="inTab" data-v="${v}">${l}</button>`;
     return `<section class="in-topo">
       <div class="in-tabs" role="tablist" aria-label="Tela inicial">${tab('hoje', 'Hoje')}${tab('mes', 'Mês')}</div>
-      <div class="in-data"><span class="in-n">${d.getDate()}</span><span class="in-dia"><b>${U.WD[U.weekday(t)].toLowerCase()}</b><small>${U.MONTHS[d.getMonth()].toLowerCase()} de ${d.getFullYear()}</small></span>${aba === 'hoje' ? `<button class="in-imp" data-act="capture" data-type="imprevisto">${U.icon('alert', 16)} Imprevisto</button>` : ''}</div>
+      ${aba === 'mes' ? '' : `<div class="in-data"><span class="in-n">${d.getDate()}</span><span class="in-dia"><b>${U.WD[U.weekday(t)].toLowerCase()}</b><small>${U.MONTHS[d.getMonth()].toLowerCase()} de ${d.getFullYear()}</small></span><button class="in-imp" data-act="capture" data-type="imprevisto">${U.icon('alert', 16)} Imprevisto</button></div>
       <div class="in-carga">
         <button data-act="goTasks" data-status="abertas" data-period="hoje"><b>${c.hoje}</b> ${c.hoje === 1 ? 'tarefa hoje' : 'tarefas hoje'}</button>
         <button data-act="goTasks" data-status="abertas" data-period="semana"><b>${c.semana}</b> até domingo</button>
         <button class="${c.atrasadas ? 'r' : ''}" data-act="goTasks" data-status="atrasadas"><b>${c.atrasadas}</b> ${c.atrasadas === 1 ? 'atrasada' : 'atrasadas'}</button>
-      </div></section>`;
+      </div>`}
+    </section>`;
   },
   /* Agora (rotina, compromisso ou tarefa neste horário, e tudo o que está em execução) e a próxima com horário */
   agora() {

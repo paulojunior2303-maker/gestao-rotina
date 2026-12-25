@@ -140,7 +140,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await go('dashboard'); await p.click('.in-tab[data-v=mes]');
   await p.evaluate(() => Events.form(null, U.today())); await p.waitForTimeout(250);   // compromisso: o + agora só cria tarefa/imprevisto
   await fill('title', 'Reunião com fornecedor'); await fill('date', '2026-11-20'); await fill('time', '10:00'); await submit();
-  assert(await p.locator('.cal-home .calx-chip.t-evento', { hasText: 'Reunião com fornecedor' }).count() === 1, 'compromisso aparece no calendário (com título no computador)');
+  assert(await p.locator('.cal-home .calx-d[data-k="2026-11-20"] .calx-dots i.t-evento').count() === 1, 'compromisso aparece no calendário');
   await p.click('.cal-home .calx-d[data-k="2026-11-20"]'); await p.waitForTimeout(200);
   assert(await p.locator('.calx-day .calx-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'tocar no dia mostra a lista do dia ao lado');
   await go('agenda'); await p.evaluate(() => { App.ui.agendaDate = '2026-11-20'; App.render(); });

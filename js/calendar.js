@@ -1,6 +1,6 @@
 'use strict';
 /* Calendário (aba Mês da tela inicial e Agenda).
-   Padrão mobile: mês compacto em cima (bolinhas coloridas por tipo; no computador, títulos dentro dos dias)
+   Padrão mobile: mês compacto em cima (pontinhos até 3 itens, número a partir de 4; vermelho = atrasada ou imprevisto)
    e a lista do dia escolhido embaixo. Arrasta para trocar de mês/semana e tem "Hoje".
    Na aba Mês é sempre o mês inteiro. Na Agenda começa na semana; "Ver mês" abre o mês inteiro. O dia escolhido é o dia da agenda. */
 const Cal = {
@@ -68,14 +68,10 @@ const Cal = {
     const showsToday = t >= r.cells[0] && t <= r.cells[r.cells.length - 1] && (s.mode === 'week' || U.monthKey(t) === r.mk);
     const cell = k => {
       const items = this.itemsOn(k), inMonth = s.mode === 'week' || U.monthKey(k) === r.mk;
-      const ag = S.days[k] || (D.isWorkday(k) && k >= t) ? D.progress(k) : null;
       const cls = ['calx-d', inMonth ? '' : 'out', k === t ? 'today' : '', k === t && S.occurrences.some(o => OPEN(o.status)) ? 'has-occ' : '', k === s.sel ? 'sel' : '', D.isWorkday(k) ? '' : 'off', items.some(i => i.late) ? 'has-late' : ''].join(' ');
-      const max = s.mode === 'week' ? 5 : 3;
       return `<button class="${cls}" data-act="calSel" data-cal="${id}" data-k="${k}" aria-label="${U.fmtLong(k)}${items.length ? `, ${U.plural(items.length, 'item', 'itens')}` : ''}" ${k === s.sel ? 'aria-pressed="true"' : ''}>
         <span class="calx-n">${U.parse(k).getDate()}</span>
-        ${inMonth && items.length ? `<span class="calx-chips">${items.slice(0, max).map(i => `<span class="calx-chip t-${i.type} ${this.feito(i)} ${i.late ? 'late' : ''}">${i.time ? `<b>${i.time}</b> ` : ''}${U.esc(i.label)}</span>`).join('')}${items.length > max ? `<span class="calx-more">+${items.length - max}</span>` : ''}</span>
-        <span class="calx-dots">${items.slice(0, 4).map(i => `<i class="t-${i.type} ${i.late ? 'late' : ''}"></i>`).join('')}${items.length > 4 ? '<i class="more"></i>' : ''}</span>` : ''}
-        ${inMonth && ag && ag.total && s.mode === 'week' ? `<span class="calx-ag" title="Agenda do dia">${ag.pct}%</span>` : ''}
+        <span class="calx-dots">${!inMonth || !items.length ? '' : items.length > 3 ? `<b class="${items.some(i => i.late) ? 'late' : ''}">${items.length}</b>` : items.map(i => `<i class="t-${i.type} ${i.late ? 'late' : ''}"></i>`).join('')}</span>
       </button>`;
     };
     return `<div class="calx calx-${s.mode}" data-cal-root="${id}">
@@ -90,7 +86,6 @@ const Cal = {
       </div>
       <div class="calx-wd">${this.WD.map(d => `<span>${d}</span>`).join('')}</div>
       <div class="calx-grid" data-swipe="${id}">${r.cells.map(cell).join('')}</div>
-      ${id === 'agenda' && s.mode === 'week' ? '' : `<div class="legend calx-legend">${Object.entries({ gravacao: 'Gravação', reuniao: 'Reunião', evento: 'Compromisso', tarefa: 'Tarefa', imprevisto: 'Imprevisto', ...(GCal.ligado() ? { google: 'Google' } : {}) }).map(([k, l]) => `<span><i class="t-${k}"></i>${l}</span>`).join('')}</div>`}
       ${id === 'agenda' ? `<button class="calx-exp" data-act="calMode" data-cal="${id}" data-v="${s.mode === 'week' ? 'month' : 'week'}" aria-expanded="${s.mode === 'month'}">${s.mode === 'week' ? `${U.icon('down', 16)} Ver o mês inteiro` : `${U.icon('up', 16)} Mostrar só a semana`}</button>` : ''}
     </div>`;
   },

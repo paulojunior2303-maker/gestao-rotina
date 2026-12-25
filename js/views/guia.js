@@ -77,7 +77,7 @@ Views.guia = {
     ]))}
     ${sec('agenda', 'clock', 'Agenda e imprevistos', li([
       'O botão <strong>Agenda</strong>, na barra de baixo, abre o dia por horário: sua rotina e as tarefas, tudo junto. A semana fica em cima.',
-      'No dia de hoje a Agenda tem o <strong>relógio</strong>: cada compromisso ou tarefa com horário vira um arco. Toque no arco para ver o que é.',
+      'No calendário, até 3 itens aparecem como pontinhos; com mais, aparece o número. Vermelho é atrasada ou imprevisto.',
       'Para registrar um imprevisto, toque em <strong>+ → Outro tipo → Imprevisto</strong> (na tela <strong>Mais → Imprevistos</strong>, o <strong>+</strong> já abre nele) e escreva em poucas palavras. Imprevisto não tem prazo.',
       'Imprevisto aberto fica num quadro vermelho no topo de Tarefas e da Agenda; o número também aparece em <strong>Mais</strong>, na barra de baixo. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
       'Se o dia atrasou, toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',

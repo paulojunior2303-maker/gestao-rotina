@@ -75,7 +75,7 @@ Views.agenda = {
     const list = [listaSem, ...partes, Cal.semDataLinha(k)].filter(Boolean);
     const breakOk = (S.settings.breakMode || 'fixo') === 'flexivel' && k >= t && !blocks.some(b => D.isBreak(b) && b.status !== 'cancelada');
     const summary = !prog.total ? (D.isWorkday(k) ? 'Nenhuma atividade na rotina deste dia' : 'Dia de folga')
-      : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}${late.length ? ` · <span class="c-red">${late.length} atrasada${late.length > 1 ? 's' : ''}</span>` : ''}`
+      : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`
     const abertas = items.filter(i => i.task && !i.done).length;
     const resumo = `${summary}${abertas ? ` · ${U.plural(abertas, 'tarefa a fazer', 'tarefas a fazer')}` : ''}`;
 
@@ -83,7 +83,6 @@ Views.agenda = {
     ${Occ.painel()}
     ${GCal.aviso()}
     <section class="card cal-card ag-cal">${Cal.render('agenda')}</section>
-    ${k === t ? Relogio.html() : ''}
 
     <section class="ag-day">
       <div class="ag-head">
@@ -98,8 +97,7 @@ Views.agenda = {
           ${blocks.length ? `<button class="btn sm ghost" data-act="agMenu" aria-label="Reorganizar o dia">${U.icon('more', 16)} Reorganizar</button>` : ''}
         </div>
       </div>
-      ${blocks.length ? H.dayRail(k, { link: false }) : ''}
-      ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. Use <strong>Reorganizar</strong> para remanejar.</span></div>` : ''}
+      ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. <button class="link" data-act="replanOpen">Reorganizar</button></span></div>` : ''}
       ${nBate && k >= t ? `<div class="alert a-yellow ag-bate">${U.icon('clock')} <span>${U.plural(nBate, 'tarefa com horário bate', 'tarefas com horário batem')} com a rotina. <button class="link" data-act="replanOpen">Reorganizar</button> abre espaço: a rotina desvia do horário da tarefa.</span></div>` : ''}
       <div class="timeline">
         ${list.length ? list.join('') : H.vazio(D.isWorkday(k) ? 'Dia livre.' : 'Dia de folga.', D.isWorkday(k) ? 'Nada marcado.' : 'Descanse.', `Toque em <strong>+</strong> para adicionar uma tarefa neste dia.${S.routine.length ? '' : ' Para a agenda se montar sozinha todo dia, cadastre sua rotina em <a class="link" href="#config" data-act="cfgJump" data-id="rotina">Configurações → Rotina padrão</a>.'}`)}

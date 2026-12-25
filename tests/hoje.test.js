@@ -91,8 +91,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[5] Aba Mês');
   await limpaAvisos(); await tap('.in-tab[data-v=mes]');
-  check(await p.locator('.cal-home .calx-month .calx-d').count() >= 28 && await p.locator('.hj').count() === 0 && await p.locator('.in-carga').count() === 1, 'calendário do mês inteiro, com o mesmo resumo em cima');
-  check(await p.locator('.calx-d[data-k="2026-11-11"] .calx-dots i').count() >= 4 && await p.locator('.calx-d[data-k="2026-11-13"] .calx-dots i').count() === 1 && await p.locator('.calx-d[data-k="2026-11-17"] .calx-dots i').count() === 0, 'pontinhos conforme a carga: cheio, um e nenhum');
+  check(await p.locator('.cal-home .calx-month .calx-d').count() >= 28 && await p.locator('.hj').count() === 0 && await p.locator('.in-carga').count() === 0, 'calendário do mês inteiro, sem repetir a data e os números de hoje');
+  check(Number(await p.locator('.calx-d[data-k="2026-11-11"] .calx-dots b').textContent()) >= 4 && await p.locator('.calx-d[data-k="2026-11-13"] .calx-dots i').count() === 1 && await p.locator('.calx-d[data-k="2026-11-17"] .calx-dots i').count() === 0, 'carga do dia: número, um pontinho e nada');
   await tap('.calx-d[data-k="2026-11-13"]');
   check((await titulos('.calx-day .calx-it-title')).join() === 'Vistoria de sexta', 'tocar num dia mostra as tarefas dele');
   await p.evaluate(() => window.scrollTo(0, 0)); await W();
@@ -105,9 +105,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await limpaAvisos(); await tap('.in-tab[data-v=mes]'); await go('tarefas'); await tap('#bottom-nav a[href="#dashboard"]');
   check(await p.locator('.in-tab.active').textContent() === 'Hoje', 'o botão Hoje da barra sempre abre a aba Hoje');
 
-  console.log('\n[6] Agenda com o relógio a um toque');
+  console.log('\n[6] Agenda a um toque');
   await tap('#bottom-nav a[href="#agenda"]');
-  check(await p.textContent('#page-title') === 'Agenda' && await p.locator('.rlx-svg').count() === 1, 'o botão Agenda abre a agenda de hoje com o relógio');
+  check(await p.textContent('#page-title') === 'Agenda' && await p.locator('.ag-head').count() === 1, 'o botão Agenda abre a agenda de hoje');
   await go('dashboard');
 
   console.log('\n[7] Imprevisto em andamento e rotina');

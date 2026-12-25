@@ -159,13 +159,13 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   await p.evaluate(() => Actions.gcView({ id: Cal.itemsOn('2026-11-11').find(i => i.label.startsWith('<img')).id })); await W(p);
   check(await p.locator(`${M} a[target=_blank]`).count() === 0, 'link que não é do Google não aparece'); await p.keyboard.press('Escape'); await W(p);
   await p.evaluate(() => App.go('agenda')); await W(p);
-  check(/Dentista/.test(await p.textContent('.timeline')) && await p.locator('.rlx-it.agenda').count() >= 2, 'Agenda: na linha do tempo e no relógio');
+  check(/Dentista/.test(await p.textContent('.timeline')) && await p.evaluate(() => Widget.dados().dias[0].it.some(i => /Dentista/.test(i.t))), 'Agenda: na linha do tempo e no widget');
   await p.screenshot({ path: OUT + '/gcal-3-agenda.png', fullPage: true });
   const lv = await p.evaluate(() => Agenda.livres('2026-11-11', 30, { max: 99 }).map(x => x.h));
   check(!lv.includes('10:00') && !lv.includes('11:15') && lv.includes('11:30') && lv.includes('16:00'), 'horário ocupado no Google não é sugerido como livre; evento marcado como "livre" não atrapalha');
   check(await p.evaluate(() => { S.days[U.today()] = [{ id: 'b1', title: 'Rotina', start: '10:00', end: '10:30', category: 'equipe', priority: 'media', status: 'pendente' }]; return Replan.plan(U.today(), { from: 600 })[0].start; }) === '11:30', 'Reorganizar desvia dos eventos do Google');
   await p.evaluate(() => { App.go('dashboard'); Actions.inTab({ v: 'mes' }); }); await W(p);
-  check(await p.locator('.calx-dots i.t-google').count() > 0 && /Google/.test(await p.textContent('.calx-legend')), 'Mês: cor própria e legenda');
+  check(await p.locator('.calx-d.today .calx-dots').evaluate(e => e.children.length) > 0 && /Google ·/.test(await p.textContent('.calx-day')), 'Mês: conta na carga do dia e diz que é do Google');
   await p.screenshot({ path: OUT + '/gcal-4-mes.png', fullPage: true });
   await cfg(p);
   check(await dia('2026-11-20') === '' && await p.locator('#cfg-gcal [data-change=gcCal]').count() === 2, 'calendários dos outros (feriados) começam desmarcados');
