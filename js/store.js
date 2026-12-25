@@ -287,6 +287,7 @@ const Store = {
   replace(newState, { fromCloud = false, fromDrive = false } = {}) {
     this.state = this.migrate(newState);
     S = this.state;
+    if (typeof Gravador !== 'undefined') Gravador.religar();
     this._ids = this.idsAtuais();   // trocar os dados inteiros (backup, nuvem) não conta como "apagar" os itens que saíram
     this.save({ cloud: !fromCloud, touch: !fromCloud && !fromDrive });
   },

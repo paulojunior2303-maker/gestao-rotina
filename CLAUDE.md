@@ -90,6 +90,9 @@ e diga o que mudou e como testar no celular.
   transcrita assim que fecha (`IA.transcribe`, texto em `textos`); sem internet/chave fica `pendente` e tenta de novo (evento `online`, abrir o app, a cada 10 s/1 min);
   app fechado no meio → `Gravador.recuperar()`; no fim `IA.ata`/`IA.feedback` e `Gravador.vincular` cria a reunião (`S.events`, `gravacaoId`) ou o feedback.
   `S.gravacoes` (nuvem em `gv-AAAA-MM`); áudio e transcrição completa ficam só no aparelho até a pessoa apagar. Testes: `tests/enxuto.test.js` (microfone falso, partes de 3 s).
+  **Só o aparelho que tem o áudio mexe na gravação (não afrouxar)**: a lista sincroniza, o áudio não. `g.dev` (= `Fire.dev`) ou `AudioDB.ids` dizem de quem é; `Gravador.deFora(g)` = está em outro aparelho:
+  aqui não transcreve, não resume, não recupera nem marca `perdida`, e a tela explica. `Gravador.reaver` conserta as que versões antigas deram como perdidas; `Gravador.religar` (em `Store.replace`)
+  mantém a gravação em andamento ligada à lista quando chegam dados de outro aparelho. Testes: `tests/gravacao-aparelhos.test.js`.
 - **Agenda numa tela só** (`js/views/agenda.js`): calendário compacto em cima (`Cal.render('agenda')`, semana; "Ver o mês inteiro" expande) e, embaixo,
   o dia escolhido numa lista única por horário: blocos da rotina + reuniões/compromissos/prazos (`.blk-it`). O dia da agenda é `App.ui.agendaDate`, sincronizado com `Cal.sync`.
   O planejamento semanal/mensal (foco, checklist, metas das 4 semanas) foi retirado da interface a pedido do usuário; `S.weekly`/`S.monthly` continuam guardados.

@@ -8,11 +8,13 @@
      para a reunião (S.events, com gravacaoId) ou para o feedback (S.feedbacks), que aparecem no calendário.
    Estado: S.gravacoes = [{ id, at, date, time, dur, status: gravando|processando|pendente|pronta, motivo,
      partes: [{ n, ini, dur, st: gravando|pend|ok|erro|perdida, chars }], tipo: ''|reuniao|feedback, titulo, pessoa, notas,
-     resumo, combinados: [], ref: { kind: ev|fb, id }, audio: bool, recuperada }] */
+     resumo, combinados: [], ref: { kind: ev|fb, id }, audio: bool, recuperada, dev }]
+   A lista vai para todos os aparelhos da conta, mas o áudio não. Só o aparelho que tem o áudio (dev = Fire.dev, ou achado
+   no IndexedDB) transcreve, resume ou dá uma parte como perdida; nos outros a gravação só aparece (Gravador.deFora). */
 
 const AudioDB = {
   NAME: 'flowfire-audio' + CANAL_SUF,
-  db: null, mem: null,
+  db: null, mem: null, ids: null,   // ids: gravações com áudio ou transcrição neste aparelho
   open() {
     if (this.db) return Promise.resolve(this.db);
     return new Promise(res => {
@@ -40,7 +42,12 @@ const AudioDB = {
   key: (store, o) => JSON.stringify(store === 'pedacos' ? [o.g, o.n, o.i] : [o.g, o.n]),
   match: (o, prefix) => prefix.every((p, i) => [o.g, o.n, o.i][i] === p),
   range: prefix => IDBKeyRange.bound(prefix, [...prefix, []]),
-  put(store, obj) { return this.op(store, 'readwrite', st => st.put(obj), m => { m.set(this.key(store, obj), obj); }); },
+  async carregarIds() {
+    const ids = new Set();
+    for (const st of ['pedacos', 'partes', 'textos']) (await this.op(st, 'readonly', x => x.getAllKeys(), m => [...m.values()].map(o => [o.g])) || []).forEach(k => ids.add(k[0]));
+    return this.ids = ids;
+  },
+  put(store, obj) { if (this.ids) this.ids.add(obj.g); return this.op(store, 'readwrite', st => st.put(obj), m => { m.set(this.key(store, obj), obj); }); },
   get(store, key) { return this.op(store, 'readonly', st => st.get(key), m => m.get(JSON.stringify(key))); },
   /* Tudo de uma gravação ([g]) ou de uma parte ([g, n]) */
   all(store, prefix) { return this.op(store, 'readonly', st => st.getAll(this.range(prefix)), m => [...m.values()].filter(o => this.match(o, prefix))).then(r => r || []); },
@@ -51,11 +58,22 @@ const AudioDB = {
 const Gravador = {
   SEG_MS: 10 * 60 * 1000,   // uma parte a cada 10 minutos
   SLICE_MS: 5000,           // o áudio vai para o celular a cada 5 segundos
-  cur: null, busy: false, again: false, lock: null, live: {},
+  cur: null, fazendo: null, busy: false, again: false, lock: null, live: {},
 
   list() { return S.gravacoes || (S.gravacoes = []); },
   find(id) { return this.list().find(g => g.id === id); },
   recording() { return !!this.cur; },
+  /* O áudio está em outro aparelho: aqui a gravação só é mostrada, nunca alterada pelo gravador */
+  deFora(g) { return g.dev !== Fire.dev && !!AudioDB.ids && !AudioDB.ids.has(g.id); },
+  /* Os dados inteiros foram trocados (chegou algo de outro aparelho): a gravação em uso continua sendo a mesma da lista */
+  religar() {
+    for (const g of new Set([this.cur && this.cur.g, this.fazendo])) {
+      if (!g) continue;
+      const i = this.list().findIndex(x => x.id === g.id), viva = this.cur && this.cur.g === g;
+      if (i >= 0) { Object.assign(g, this.list()[i], { partes: g.partes }, viva ? { status: g.status, dur: g.dur } : {}); this.list()[i] = g; }
+      else if (viva) this.list().push(g);
+    }
+  },
   supported() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) && !(typeof Cloud !== 'undefined' && Cloud.available()); },
   elapsed() { return this.cur ? Math.floor((Date.now() - this.cur.t0) / 1000) : 0; },
   fmt(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}:${U.pad(m)}:${U.pad(s % 60)}` : `${m}:${U.pad(s % 60)}`; },
@@ -76,7 +94,7 @@ const Gravador = {
     catch (e) { return UI.toast('Sem acesso ao microfone. Permita o microfone para o app e tente de novo.', 'error'); }
     await AudioDB.open();
     const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
-    const g = { id: U.uid(), at: new Date().toISOString(), date: U.today(), time: U.nowTime(), dur: 0, status: 'gravando', motivo: '', partes: [], tipo, titulo: '', pessoa: '', notas: '', resumo: '', combinados: [], ref: null, audio: true };
+    const g = { id: U.uid(), at: new Date().toISOString(), date: U.today(), time: U.nowTime(), dur: 0, status: 'gravando', motivo: '', partes: [], tipo, titulo: '', pessoa: '', notas: '', resumo: '', combinados: [], ref: null, audio: true, dev: Fire.dev };
     this.list().push(g);
     this.cur = { g, stream, mime, t0: Date.now(), rec: null, chain: Promise.resolve() };
     this.segmento();
@@ -183,7 +201,7 @@ const Gravador = {
     await AudioDB.open();
     const t = String(texto || '').trim().slice(0, 60000);
     const g = { id: U.uid(), at: new Date().toISOString(), date: U.today(), time: U.nowTime(), dur: 0, status: 'processando', motivo: '', tipo: 'audio',
-      origem: arquivos.length ? (t ? 'misto' : 'audio') : 'texto', de: String(de || '').trim(), notas: '', titulo: '', pessoa: '', resumo: '', combinados: [], ref: null, audio: arquivos.length > 0, partes: [] };
+      origem: arquivos.length ? (t ? 'misto' : 'audio') : 'texto', de: String(de || '').trim(), notas: '', titulo: '', pessoa: '', resumo: '', combinados: [], ref: null, audio: arquivos.length > 0, dev: Fire.dev, partes: [] };
     for (const [i, f] of arquivos.entries()) {
       g.partes.push({ n: i, ini: 0, dur: 0, st: 'pend', chars: 0, bytes: f.size, rotulo: arquivos.length > 1 ? `Áudio ${i + 1}` : 'Áudio', arquivo: f.name });
       await AudioDB.put('partes', { g: g.id, n: i, blob: f, mime: this.mimeDe(f) });
@@ -237,6 +255,7 @@ const Gravador = {
   async fecharParte(g, n) {
     const p = g.partes[n];
     const pieces = (await AudioDB.all('pedacos', [g.id, n])).sort((a, b) => a.i - b.i);
+    if (!pieces.length && await this.temAudio(g, n)) { p.st = 'pend'; this.salvar(); return; }   // já estava junta
     if (!pieces.length) { p.st = 'perdida'; p.vazia = true; this.salvar(); return; }
     const type = pieces[0].type || 'audio/webm';
     const blob = new Blob(pieces.map(x => x.blob), { type });
@@ -271,9 +290,12 @@ const Gravador = {
     } catch (e) { /* sem suporte */ }
   },
 
+  async temAudio(g, n) { const a = await AudioDB.get('partes', [g.id, n]); return !!(a && a.blob); },
   /* O app fechou no meio da gravação: junta o que ficou guardado */
   async recuperar() {
-    const soltas = this.list().filter(g => g.status === 'gravando' && (!this.cur || this.cur.g !== g));
+    await AudioDB.carregarIds();
+    await this.reaver();
+    const soltas = this.list().filter(g => g.status === 'gravando' && (!this.cur || this.cur.g !== g) && !this.deFora(g));
     for (const g of soltas) {
       for (const p of g.partes) if (p.st === 'gravando') await this.fecharParte(g, p.n);
       g.status = 'processando'; g.recuperada = true;
@@ -283,19 +305,40 @@ const Gravador = {
     if (soltas.length) { this.salvar(); UI.toast(`${U.plural(soltas.length, 'gravação interrompida foi recuperada', 'gravações interrompidas foram recuperadas')}. O áudio estava salvo.`, 'warn'); }
   },
 
+  /* Versões antigas davam como perdida a gravação aberta num aparelho sem o áudio. Quem tem o áudio (ou o texto) refaz */
+  async reaver() {
+    let n = 0;
+    for (const g of this.list()) {
+      if (this.deFora(g) || (this.cur && this.cur.g === g) || !(g.vazia || g.partes.some(p => p.st === 'perdida'))) continue;
+      let achou = g.vazia && !!(await this.transcricao(g)).trim();
+      for (const p of g.partes) if (p.st === 'perdida') {
+        if (await this.temAudio(g, p.n)) p.st = 'pend';
+        else if ((await AudioDB.all('pedacos', [g.id, p.n])).length) await this.fecharParte(g, p.n);
+        else continue;
+        delete p.vazia; achou = true;
+      }
+      if (!achou) continue;
+      g.vazia = false; if (g.status !== 'gravando') g.status = 'processando';
+      n++;
+    }
+    if (n) this.salvar();
+  },
+
   /* ---------- Transcrição e resumo (com novas tentativas) ---------- */
   async processar() {
     if (this.busy) { this.again = true; return; }
     this.busy = true;
     try {
-      for (const g of this.list()) {
-        if (!['gravando', 'processando', 'pendente'].includes(g.status)) continue;
+      if (!AudioDB.ids) await AudioDB.carregarIds();
+      for (const { id } of [...this.list()]) {
+        const g = this.fazendo = this.find(id);   // de novo pela lista: os dados podem ter sido trocados no meio
+        if (!g || !['gravando', 'processando', 'pendente'].includes(g.status) || this.deFora(g)) continue;
         const ok = await this.transcrever(g);
         if (!ok) continue;
         if (g.status !== 'gravando' && g.partes.every(p => ['ok', 'perdida'].includes(p.st))) await this.resumir(g);
       }
     } finally {
-      this.busy = false;
+      this.busy = false; this.fazendo = null;
       if (this.again) { this.again = false; setTimeout(() => this.processar(), 50); }
     }
   },
@@ -476,13 +519,14 @@ const Gravador = {
     const n = g.partes.length;
     return `Parte ${n}${n > 1 ? ` · ${salvas} salva${salvas > 1 ? 's' : ''}${feitas ? `, ${feitas} transcrita${feitas > 1 ? 's' : ''}` : ''}` : ''} · próxima parte em ${this.fmt(nextIn)}${g.motivo ? `<br><span class="c-yellow small">${U.esc(g.motivo)}</span>` : ''}`;
   },
+  refazendo(g) { return this.deFora(g) ? 'Salvo. O resumo é refeito no aparelho que tem o áudio, quando o FlowFire abrir nele.' : 'Refazendo o resumo…'; },
   /* Descrever (agora ou depois): tipo, nome, pessoa e anotações */
   descrever(g, fresh) {
     if (!g) return;
     if (g.tipo === 'audio') return UI.form({
       title: 'Áudio recebido', submitLabel: 'Salvar',
       fields: [{ name: 'de', label: 'De quem é o áudio?', value: g.de, list: D.techNames(), placeholder: 'Ex.: meu chefe' }, { name: 'notas', label: 'Anotações', type: 'textarea', rows: 2, value: g.notas }],
-      onSubmit(v) { const mudou = v.de !== (g.de || '') || v.notas !== (g.notas || ''); Object.assign(g, { de: v.de, notas: v.notas }); if (mudou && g.status === 'pronta') { g.status = 'processando'; Gravador.salvar(); Gravador.processar(); UI.toast('Refazendo o resumo…'); } else { Gravador.salvar(); UI.toast('Salvo.'); } },
+      onSubmit(v) { g = Gravador.find(g.id) || g; const mudou = v.de !== (g.de || '') || v.notas !== (g.notas || ''); Object.assign(g, { de: v.de, notas: v.notas }); if (mudou && g.status === 'pronta') { g.status = 'processando'; Gravador.salvar(); Gravador.processar(); UI.toast(Gravador.refazendo(g)); } else { Gravador.salvar(); UI.toast('Salvo.'); } },
     });
     UI.form({
       title: fresh ? (g.tipo === 'feedback' ? 'Gravação salva. Com quem foi?' : g.tipo === 'reuniao' ? 'Gravação salva. Qual foi o assunto?' : 'Gravação salva. O que foi?') : 'Descrever gravação',
@@ -497,9 +541,10 @@ const Gravador = {
       validate: v => v.tipo === 'feedback' && !v.pessoa ? 'Diga com quem foi o feedback.' : null,
       extra: fresh ? [{ label: 'Descrever depois', cls: 'ghost', onClick: (_, m) => { m.close(); UI.toast('Gravação salva. Descreva quando quiser em Gravações.'); } }] : [],
       onSubmit(v) {
+        g = Gravador.find(g.id) || g;   // os dados podem ter sido trocados com o formulário aberto
         const mudou = v.tipo !== g.tipo || (v.tipo === 'feedback' && v.pessoa !== g.pessoa);
         Object.assign(g, { tipo: v.tipo, pessoa: v.tipo === 'feedback' ? v.pessoa : '', titulo: v.tipo === 'reuniao' ? v.titulo : '', notas: v.notas });
-        if (g.status === 'pronta' && mudou) { g.status = 'processando'; Gravador.salvar(); Gravador.processar(); UI.toast('Refazendo o resumo com a nova descrição…'); }
+        if (g.status === 'pronta' && mudou) { g.status = 'processando'; Gravador.salvar(); Gravador.processar(); UI.toast(Gravador.refazendo(g)); }
         else { if (g.status === 'pronta') Gravador.vincular(g, ''); Gravador.salvar(); UI.toast('Descrição salva.'); }
       },
     });
@@ -520,7 +565,7 @@ const Gravador = {
     let n = 0;
     setInterval(() => {
       n++;
-      const falta = this.list().filter(g => ['processando', 'pendente'].includes(g.status) || g.partes.some(p => ['pend', 'erro'].includes(p.st)));
+      const falta = this.list().filter(g => !this.deFora(g) && (['processando', 'pendente'].includes(g.status) || g.partes.some(p => ['pend', 'erro'].includes(p.st))));
       if (!falta.length || !navigator.onLine) return;
       if (n % 6 === 0 || falta.some(g => /internet/i.test(g.motivo || ''))) this.processar();
     }, 10000);
@@ -538,7 +583,7 @@ Views.gravacoes = {
     if (g) return this.detalhe(g);
     App.ui.gvId = null;
     const all = [...Gravador.list()].sort((a, b) => b.at.localeCompare(a.at));
-    const pend = all.filter(x => x.status === 'pendente');
+    const pend = all.filter(x => x.status === 'pendente' && !Gravador.deFora(x)), fora = all.filter(x => ['pendente', 'processando'].includes(x.status) && Gravador.deFora(x));
     const semDesc = all.filter(x => !x.tipo && x.status !== 'gravando');
     const card = x => `<button class="card gv-card" data-act="gvOpen" data-id="${x.id}">
       <span class="gv-ic ${x.status === 'gravando' ? 'rec' : ''}">${U.icon(x.tipo === 'feedback' || x.origem === 'texto' ? 'chat' : x.tipo === 'relatorio' ? 'list' : x.tipo === 'audio' ? 'upload' : 'mic', 17)}</span>
@@ -547,6 +592,7 @@ Views.gravacoes = {
       ${Gravador.supported() ? '' : `<div class="alert a-yellow">${U.icon('info')} <span>Gravar não funciona aqui. Use o app ou o site num navegador comum.</span></div>`}
       ${!IA.ready() && IA.supported() ? `<div class="alert a-yellow">${U.icon('spark')} <span>Para transcrever e resumir, cadastre a chave da IA. As gravações ficam guardadas até lá.</span> <a class="link" href="#config" data-act="cfgJump" data-id="ia">Configurar</a></div>` : ''}
       ${pend.length ? `<div class="alert a-yellow">${U.icon('clock')} <span>${U.plural(pend.length, 'gravação esperando', 'gravações esperando')} para transcrever: ${U.esc(pend[0].motivo || '')}</span> <button class="link" data-act="gvRetry">Tentar agora</button></div>` : ''}
+      ${fora.length ? `<div class="alert a-yellow">${U.icon('clock')} <span>${U.plural(fora.length, 'gravação espera', 'gravações esperam')} em outro aparelho, onde está o áudio. Abra o FlowFire nele para transcrever.</span></div>` : ''}
       <button class="gv-rec-big ${Gravador.recording() ? 'on' : ''}" data-act="${Gravador.recording() ? 'gvTela' : 'gvRec'}">
         <span class="gv-rec-ic">${U.icon(Gravador.recording() ? 'stop' : 'mic', 26)}</span>
         <span><strong>${Gravador.recording() ? 'Gravando… toque para abrir' : 'Gravar reunião ou feedback'}</strong><small>${Gravador.recording() ? 'A gravação continua enquanto você usa o app' : 'Escolha o tipo e fale. Você descreve depois.'}</small></span>
@@ -568,20 +614,20 @@ Views.gravacoes = {
     return `<span class="badge b-blue">${ok < tot ? `Transcrevendo ${ok} de ${tot}` : 'Fazendo o resumo'}</span>`;
   },
   detalhe(g) {
-    const done = g.status === 'pronta';
+    const done = g.status === 'pronta', fora = Gravador.deFora(g);
     const comb = g.combinados || [];
     const ok = g.partes.filter(p => p.st === 'ok').length;
     return `
       <div class="ps-head"><button class="icon-btn" data-act="gvBack" aria-label="Voltar">${U.icon('left', 18)}</button>
         <div class="grow"><h2>${U.esc(Gravador.nome(g))}</h2><small class="muted">${U.fmtDate(g.date)} às ${g.time} · ${g.origem === 'texto' ? 'mensagem escrita' : Gravador.fmt(g.dur)}${g.recuperada ? ' · recuperada' : ''}</small></div></div>
       <div class="gv-acts">
-        ${g.status === 'gravando' ? `<button class="btn primary" data-act="gvTela">${U.icon('mic', 15)} Abrir gravação</button>` : `<button class="btn ${g.tipo ? 'ghost' : 'primary'}" data-act="gvDesc" data-id="${g.id}">${U.icon('edit', 15)} ${g.tipo ? 'Editar descrição' : 'Descrever'}</button>`}
+        ${g.status === 'gravando' ? fora ? '' : `<button class="btn primary" data-act="gvTela">${U.icon('mic', 15)} Abrir gravação</button>` : `<button class="btn ${g.tipo ? 'ghost' : 'primary'}" data-act="gvDesc" data-id="${g.id}">${U.icon('edit', 15)} ${g.tipo ? 'Editar descrição' : 'Descrever'}</button>`}
         ${done && g.resumo && g.tipo !== 'relatorio' && g.tipo !== 'audio' ? `<button class="btn ghost" data-act="gvCopy" data-id="${g.id}">${U.icon('download', 15)} Copiar resumo</button>` : ''}
       </div>
       <div class="card gv-status">${Views.gravacoes.chip(g)}
-        <p class="small">${done ? 'Transcrição e resumo prontos.' : g.status === 'gravando' ? 'Gravando agora.' : `Transcrição: ${ok} de ${g.partes.length} partes${ok === g.partes.length ? ', fazendo o resumo' : ''}.`}${g.motivo && g.status === 'pendente' ? `<br><span class="c-yellow">${U.esc(g.motivo)}</span>` : ''}</p>
-        ${g.status === 'pendente' ? `<button class="btn sm" data-act="gvRetry">Tentar agora</button>` : ''}
-        ${done && g.tipo ? `<button class="link" data-act="gvRedo" data-id="${g.id}">Refazer resumo</button>` : ''}
+        <p class="small">${done ? 'Transcrição e resumo prontos.' : g.status === 'gravando' ? (fora ? 'Gravando em outro aparelho.' : 'Gravando agora.') : `Transcrição: ${ok} de ${g.partes.length} partes${ok === g.partes.length && !fora ? ', fazendo o resumo' : ''}.`}${fora ? (done || g.status === 'gravando' ? '' : '<br><span class="c-yellow">O áudio está em outro aparelho. Abra o FlowFire nele para terminar; o resumo aparece aqui depois.</span>') : g.motivo && g.status === 'pendente' ? `<br><span class="c-yellow">${U.esc(g.motivo)}</span>` : ''}</p>
+        ${g.status === 'pendente' && !fora ? `<button class="btn sm" data-act="gvRetry">Tentar agora</button>` : ''}
+        ${done && g.tipo && !fora ? `<button class="link" data-act="gvRedo" data-id="${g.id}">Refazer resumo</button>` : ''}
       </div>
       ${g.tipo === 'relatorio' || g.tipo === 'audio' ? this.relatorioHtml(g) : g.resumo ? `<div class="card"><div class="card-h"><h3>${U.icon('spark')} Resumo</h3></div><div class="ata pre">${U.esc(g.resumo)}</div></div>` : ''}
       ${comb.length && g.tipo !== 'relatorio' ? `<div class="card"><div class="card-h"><h3>${U.icon('tasks')} ${g.tipo === 'feedback' ? 'Acordos' : 'Combinados'}</h3></div>
@@ -589,7 +635,7 @@ Views.gravacoes = {
         ${g.tarefas ? `<p class="muted small">${U.plural(g.tarefas, 'tarefa criada', 'tarefas criadas')}.</p>` : `<button class="btn sm" data-act="gvTasks" data-id="${g.id}">${U.icon('plus', 14)} Virar tarefas</button>`}</div>` : ''}
       <details class="card gv-tx" data-gv-tx="${g.id}"><summary>${U.icon('list', 16)} ${g.origem === 'texto' ? 'Mensagem recebida' : g.origem === 'misto' ? 'Transcrição e mensagem' : 'Transcrição completa'}</summary><div class="gv-tx-body muted small">Carregando…</div></details>
       ${g.origem === 'texto' ? '' : `<div class="card"><div class="card-h"><h3>${U.icon('mic')} Áudio</h3></div>
-        ${g.audio ? `<div class="gv-audio" data-gv-audio="${g.id}"><p class="muted small">Carregando…</p></div>
+        ${g.audio && fora ? '<p class="muted small">O áudio está em outro aparelho, onde a gravação foi feita.</p>' : g.audio ? `<div class="gv-audio" data-gv-audio="${g.id}"><p class="muted small">Carregando…</p></div>
           ${g.status === 'pronta' ? `<button class="btn sm ghost danger-text" data-act="gvDelAudio" data-id="${g.id}">${U.icon('trash', 14)} Apagar o áudio (fica a transcrição)</button>` : ''}`
           : '<p class="muted small">O áudio foi apagado. A transcrição e o resumo continuam aqui.</p>'}
       </div>`}
@@ -622,7 +668,7 @@ Views.gravacoes = {
   mount(root) {
     const g = App.ui.gvId && Gravador.find(App.ui.gvId); if (!g) return;
     const tx = root.querySelector('.gv-tx-body');
-    if (tx) Gravador.transcricao(g).then(t => { tx.textContent = t || 'Ainda sem transcrição.'; tx.classList.toggle('pre', !!t); });
+    if (tx) Gravador.transcricao(g).then(t => { tx.textContent = t || (Gravador.deFora(g) ? 'A transcrição completa fica no aparelho que tem o áudio.' : 'Ainda sem transcrição.'); tx.classList.toggle('pre', !!t); });
     const box = root.querySelector('[data-gv-audio]');
     if (box) Promise.all(g.partes.map(p => AudioDB.get('partes', [g.id, p.n]))).then(list => {
       (Views.gravacoes.urls || []).forEach(u => URL.revokeObjectURL(u));
@@ -658,8 +704,8 @@ Object.assign(Actions, {
   gvOpen({ id }) { App.ui.gvId = id; if (App.route !== 'gravacoes') App.go('gravacoes'); else { App.render(); window.scrollTo(0, 0); } },
   gvBack() { App.ui.gvId = null; App.render(); },
   gvDesc({ id }) { Gravador.descrever(Gravador.find(id)); },
-  gvRetry() { Gravador.list().forEach(g => { g.partes.forEach(p => { if (p.st === 'erro') p.st = 'pend'; }); }); Gravador.processar(); UI.toast('Tentando de novo…'); },
-  gvRedo({ id }) { const g = Gravador.find(id); if (!g) return; g.status = 'processando'; Gravador.salvar(); Gravador.processar(); UI.toast('Refazendo o resumo…'); },
+  gvRetry() { Gravador.list().filter(g => !Gravador.deFora(g)).forEach(g => { g.partes.forEach(p => { if (p.st === 'erro') p.st = 'pend'; }); }); Gravador.processar(); UI.toast('Tentando de novo…'); },
+  gvRedo({ id }) { const g = Gravador.find(id); if (!g || Gravador.deFora(g)) return; g.status = 'processando'; Gravador.salvar(); Gravador.processar(); UI.toast('Refazendo o resumo…'); },
   async gvCopy({ id }) { const g = Gravador.find(id); try { await navigator.clipboard.writeText(g.resumo); UI.toast('Resumo copiado.'); } catch (e) { UI.toast('Não foi possível copiar.', 'warn'); } },
   gvTasks({ id }) {
     const g = Gravador.find(id); if (!g) return;

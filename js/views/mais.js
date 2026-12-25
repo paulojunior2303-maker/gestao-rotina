@@ -6,7 +6,7 @@ Views.mais = {
   /* Uma frase por tela; com algo pendente, a frase conta o que é */
   sub: {
     imprevistos() { const n = App.badge('imprevistos'); return n ? U.plural(n, 'imprevisto aberto', 'imprevistos abertos') : 'O que saiu do previsto'; },
-    gravacoes() { const n = Gravador.list().filter(g => g.status === 'pendente').length; return n ? U.plural(n, 'gravação esperando', 'gravações esperando') + ' para transcrever' : 'Reuniões, feedbacks, relatório do dia e áudios'; },
+    gravacoes() { const n = Gravador.list().filter(g => g.status === 'pendente' && !Gravador.deFora(g)).length; return n ? U.plural(n, 'gravação esperando', 'gravações esperando') + ' para transcrever' : 'Reuniões, feedbacks, relatório do dia e áudios'; },
     config: () => 'Seu nome, aparência, conta, lembretes e dados',
     guia: () => 'Como usar cada parte do app',
   },
