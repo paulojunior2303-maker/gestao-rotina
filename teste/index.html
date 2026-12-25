@@ -1606,6 +1606,7 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 .cfg-g .row-actions + p, .cfg .row-actions + p { margin-top: 10px; }
 .ag-cal { padding-bottom: 0; }
 @media (min-width: 901px) { .tk-tri { flex-wrap: wrap; } .tk-col .tk-tri { padding-left: 0; } .tk-col .tk-tri button { padding: 4px 9px; } }
+.hj-tag .dl-late { background: none; padding: 0; }   /* selo "atrasada" no cartão Agora/Próxima: só a cor */
 
 </style>
 </head>
@@ -4639,7 +4640,7 @@ const Cal = {
   fimTarefa(x) { return x.dueTime && x.dur ? U.fromMin(Math.min(1439, U.toMin(x.dueTime) + Number(x.dur))) : ''; },
   /* Tarefas abertas com horário e duração num dia: ocupam aquele horário de verdade (a rotina desvia delas ao reorganizar) */
   ocupados(k) {
-    return S.tasks.filter(x => OPEN(x.status) && x.dueDate === k && x.dueTime && Number(x.dur) > 0)
+    return [...S.tasks.filter(x => OPEN(x.status) && x.dueDate === k), ...Tasks.previstas(k)].filter(x => x.dueTime && Number(x.dur) > 0)
       .map(x => ({ id: x.id, title: x.title, start: x.dueTime, end: this.fimTarefa(x) }));
   },
   /* Atividades da rotina (ainda por fazer) que batem com um horário ocupado */
@@ -4654,6 +4655,8 @@ const Cal = {
     S.events.filter(e => e.date === k && !e.gravacaoId).forEach(e => out.push({ type: Meetings.isMeeting(e) ? 'reuniao' : 'evento', label: e.title, time: e.time, id: e.id, demo: e.demo, done: !!e.registro, act: 'evView' }));
     const tk = (x, extra) => out.push({ type: 'tarefa', label: x.title, time: extra ? '' : x.dueTime, end: extra ? '' : this.fimTarefa(x), done: x.status === 'concluida', late: D.taskLate(x), id: x.id, demo: x.demo, act: 'tkEdit', task: true, run: x.status === 'andamento', estado: Tasks.estado(x), selo: Tasks.selo(x), who: x.responsible || '', ...extra });
     S.tasks.filter(x => x.dueDate === k && x.status !== 'cancelada').forEach(x => tk(x));
+    // Repetições que ainda vão chegar: aparecem no dia delas, sem círculo (só a da vez se conclui)
+    Tasks.previstas(k).forEach(x => tk(x, { time: x.dueTime, end: this.fimTarefa(x), late: false, run: false, estado: '', task: false, prevista: true, act: 'tkPrevista', sub: 'Tarefa prevista' }));
     if (k === U.today()) {
       S.tasks.filter(x => OPEN(x.status) && x.dueDate && x.dueDate < k).forEach(x => tk(x, { semData: 'atrasada', era: U.fmtShort(x.dueDate), sub: `Tarefa atrasada · era para ${U.fmtShort(x.dueDate)}` }));
     }
@@ -4718,7 +4721,7 @@ const Cal = {
 
   /* Linha de baixo de um item (tipo, situação e responsável). Na Agenda, gravação mostra só "Gravação · pronta" */
   sub(i, agenda) {
-    const base = i.sub && (!agenda || i.semData) ? (i.late && i.semData === 'atrasada' ? `<span class="c-red">${i.sub}</span>` : i.sub)
+    const base = i.sub && (!agenda || i.semData || i.prevista) ? (i.late && i.semData === 'atrasada' ? `<span class="c-red">${i.sub}</span>` : i.sub)
       : `${this.TYPES[i.type]}${i.done ? (i.type === 'reuniao' ? ' · registrada' : i.type === 'gravacao' ? ' · pronta' : ' · concluída') : i.late ? ' · <span class="c-red">atrasada</span>' : ''}`;
     return (i.estado ? i.estado + ' · ' : '') + base + (i.who ? ` · ${U.esc(i.who)}` : '') + (i.selo ? ` · ${i.selo}` : '');
   },
@@ -4749,14 +4752,14 @@ const Cal = {
       </div>
       ${agora ? `<div class="calx-it calx-agora" role="button" tabindex="0" data-act="goAgenda" data-d="${k}"><span class="calx-it-time">${agora.start}<small>${agora.end}</small></span>
           <span class="calx-it-main"><span class="calx-tag">Agora</span><span class="calx-it-title">${U.esc(agora.title)}</span><small>rotina · termina em ${U.fmtDur(Math.max(1, U.toMin(agora.end) - U.nowMin()))}</small></span>${U.icon('right', 15)}</div>` : ''}
-      ${items.length ? `<div class="calx-list">${items.map(i => `<div class="calx-it t-${i.type} ${this.feito(i)} ${i.late ? 'late' : ''} ${i.run ? 'run' : ''}" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}">
+      ${items.length ? `<div class="calx-list">${items.map(i => `<div class="calx-it t-${i.type} ${this.feito(i)} ${i.late ? 'late' : ''} ${i.run ? 'run' : ''}" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}" data-k="${k}">
           <span class="calx-it-time">${i.time || '—'}${i.end ? `<small>${i.end}</small>` : ''}</span>
           <span class="calx-it-main"><span class="calx-it-title">${U.esc(i.label)}${H.demo(i)}</span><small>${this.sub(i)}</small></span>
           ${i.task ? this.check(i) : U.icon('right', 15)}</div>`).join('')}</div>`
         : agora ? '' : `<p class="calx-empty muted small">${D.isWorkday(k) ? 'Nada marcado para este dia.' : 'Dia livre. Nada marcado.'}</p>`}
       ${this.semDataLinha(k)}
       <button class="calx-agenda" data-act="goAgenda" data-d="${k}">
-        ${U.icon('clock', 16)}<span><strong>Agenda do dia</strong><small class="muted">${ag.length ? `${U.plural(prog.total, 'atividade')}${prog.pct !== null ? ` · ${prog.pct}% concluído` : ''}` : D.isWorkday(k) ? 'Sem atividades' : 'Dia de folga'}</small></span>
+        ${U.icon('clock', 16)}<span><strong>Agenda do dia</strong><small class="muted">${!prog.total && ag.some(D.exemplo) ? 'Só a atividade de exemplo' : ag.length ? `${U.plural(prog.total, 'atividade')}${prog.pct !== null ? ` · ${prog.pct}% concluído` : ''}` : D.isWorkday(k) || items.length ? 'Sem atividades da rotina' : 'Dia de folga'}</small></span>
         ${ag.length && prog.pct !== null ? H.bar(prog.pct) : ''}${U.icon('right', 15)}
       </button>
     </div>`;
@@ -4832,7 +4835,7 @@ const Relogio = {
       const s = U.toMin(e.time);
       out.push({ k: 'e:' + e.id, id: e.id, tipo: 'agenda', title: e.title, s, e: s + this.MIN_FIM, fim: false, done: false, act: 'evView' });
     });
-    S.tasks.filter(x => x.dueDate === k && x.dueTime && x.status !== 'cancelada').forEach(x => {
+    [...S.tasks.filter(x => x.dueDate === k && x.status !== 'cancelada'), ...Tasks.previstas(k)].filter(x => x.dueTime).forEach(x => {
       const s = U.toMin(x.dueTime), d = Number(x.dur) || 0;
       out.push({ k: 't:' + x.id, id: x.id, tipo: 'tarefa', title: x.title, s, e: s + (d || this.MIN_FIM), fim: !!d, done: x.status === 'concluida', act: 'tkEdit' });
     });
@@ -4868,7 +4871,7 @@ const Widget = {
       const d = U.addDays(hoje, i);
       dias.push({
         d, util: D.isWorkday(d),
-        sem: S.tasks.filter(x => OPEN(x.status) && x.dueDate === d && !x.dueTime).length,   // tarefas do dia sem horário
+        sem: [...S.tasks.filter(x => OPEN(x.status) && x.dueDate === d), ...Tasks.previstas(d)].filter(x => !x.dueTime).length,   // tarefas do dia sem horário
         it: Relogio.itens(d).map(x => ({ t: String(x.title || '').replace(/\s+/g, ' ').trim().slice(0, 120), tp: x.tipo, s: x.s, e: x.e, f: x.fim, ok: x.done })),
       });
     }
@@ -4880,7 +4883,7 @@ const Widget = {
     const fim = U.addDays(Cal.inicioSemana(U.monthEnd(ate)), 6);
     for (let k = Cal.inicioSemana(U.monthStart(de)); k <= fim; k = U.addDays(k, 1)) {
       const l = Cal.itemsOn(k).filter(i => !i.semData);
-      if (l.length) dias[k] = { n: l.length, it: l.slice(0, this.POR_DIA).map(i => ({ t: String(i.label || '').replace(/\s+/g, ' ').trim().slice(0, 40), tp: i.type, ok: Cal.feito(i) === 'done', ab: !i.done && ['tarefa', 'imprevisto'].includes(i.type) })) };
+      if (l.length) dias[k] = { n: l.length, it: l.slice(0, this.POR_DIA).map(i => ({ t: String(i.label || '').replace(/\s+/g, ' ').trim().slice(0, 40), tp: i.type, ok: Cal.feito(i) === 'done', ab: !i.done && !i.prevista && ['tarefa', 'imprevisto'].includes(i.type) })) };
     }
     return { de, ate, dias };
   },
@@ -4974,7 +4977,7 @@ Views.dashboard = {
         : `${U.fromMin(i.s)}${i.fim ? ' – ' + U.fromMin(i.e) : ''} · ${i.s > n ? Relogio.falta(i, n) : i.fim && n >= i.e ? `passou ${U.fmtDur(Math.max(1, n - i.e))} do previsto` : i.fim ? `termina em ${U.fmtDur(Math.max(1, i.e - n))}` : i.s === n ? 'começa agora' : `começou há ${U.fmtDur(n - i.s)}`}`;
       const alvo = x ? `data-act="tkEdit" data-id="${x.id}"` : i.bloco ? `data-act="goAgenda" data-d="${U.today()}"` : `data-act="${i.act}" data-id="${i.id}"`;
       return `<div class="hj-ag ${tag === 'Próxima' ? 'prox' : ''} ${i && i.oc ? 'oc' : ''}">${x ? Tasks.botao(x, late) : `<span class="hj-ic">${U.icon(i.oc ? 'alert' : i.bloco ? 'clock' : 'calendar', 17)}</span>`}
-        <div class="hj-ag-tx" role="button" tabindex="0" ${alvo}><span class="hj-tag">${tag}${x && !i ? ` ${Tasks.tempoTxt(x).replace(/^c/, '· c')}` : ''}${x && i && Tasks.estado(x) ? ` · ${Tasks.estado(x)}` : ''}</span><strong>${U.esc(nome)}</strong>${quando || (x && x.repeat) ? `<small>${[quando, x ? Tasks.selo(x) : ''].filter(Boolean).join(' · ')}</small>` : ''}</div>${x ? Tasks.iniciar(x) : i.correndo ? `<button class="oc-btn ok" data-act="occStatus" data-id="${i.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>` : ''}</div>`;
+        <div class="hj-ag-tx" role="button" tabindex="0" ${alvo}><span class="hj-tag">${tag}${late ? ' · <span class="dl-late">atrasada</span>' : ''}${x && !i ? ` ${Tasks.tempoTxt(x).replace(/^c/, '· c')}` : ''}${x && i && Tasks.estado(x) ? ` · ${Tasks.estado(x)}` : ''}</span><strong>${U.esc(nome)}</strong>${quando || (x && x.repeat) ? `<small>${[quando, x ? Tasks.selo(x) : ''].filter(Boolean).join(' · ')}</small>` : ''}</div>${x ? Tasks.iniciar(x) : i.correndo ? `<button class="oc-btn ok" data-act="occStatus" data-id="${i.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>` : ''}</div>`;
     };
     const tk = i => i.tipo === 'tarefa' ? S.tasks.find(x => x.id === i.id) : null;
     const l = [...run.map(x => linha('Em execução', null, x)), ...agora.map(i => linha('Agora', i, tk(i))), ...(prox ? [linha('Próxima', prox, tk(prox))] : [])];
@@ -5007,9 +5010,10 @@ Views.dashboard = {
     const feitas = S.tasks.filter(x => x.status === 'concluida' && x.completedAt && U.key(new Date(x.completedAt)) === t).sort((a, b) => b.completedAt.localeCompare(a.completedAt));
     const grupo = (k, nome, l, n = l.length) => l.length ? `<div class="tk-grp g-${k}">${nome}<span>${n}</span></div>${l.join('')}` : '';
     const dobra = (k, ic, nome, dica, l, op) => { const on = !!App.ui[k]; return l.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="${k}" aria-expanded="${on}">${U.icon(ic, 17)}<span><strong>${nome}</strong>${dica ? `<small>${dica}</small>` : ''}</span><b class="hj-n">${l.length}</b>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? `<div class="task-list">${l.map(x => Tasks.linha(x, op)).join('')}</div>` : ''}</div>` : ''; };
+    // Atrasada que já está em Agora, Próxima ou Foco leva o selo lá; aqui ficam as "Outras atrasadas", para somar com o número do topo
     // O topo conta todas as tarefas de hoje; aqui ficam as que não estão em Agora, Próxima, Foco ou Atrasadas: por isso "Resto de hoje"
     const nTar = hoje.filter(i => i.tarefa).length, nHoje = { t: nTar, c: hoje.length - nTar, total: this.carga().hoje };
-    const cima = this.agoraHtml(ag) + Tasks.focoHtml(foco), lista = grupo('atrasadas', 'Atrasadas', atr.map(x => Tasks.linha(x))) + grupo('hoje', nHoje.total === nHoje.t && !cima ? 'Hoje' : 'Resto de hoje', hoje.map(i => i.html), [nHoje.t && U.plural(nHoje.t, 'tarefa'), nHoje.c && U.plural(nHoje.c, 'compromisso')].filter(Boolean).join(' · '));
+    const cima = this.agoraHtml(ag) + Tasks.focoHtml(foco), lista = grupo('atrasadas', this.carga().atrasadas > atr.length ? 'Outras atrasadas' : 'Atrasadas', atr.map(x => Tasks.linha(x))) + grupo('hoje', nHoje.total === nHoje.t && !cima ? 'Hoje' : 'Resto de hoje', hoje.map(i => i.html), [nHoje.t && U.plural(nHoje.t, 'tarefa'), nHoje.c && U.plural(nHoje.c, 'compromisso')].filter(Boolean).join(' · '));
     const nome = U.esc((S.settings.usuario || '').trim().split(' ')[0]);
     const vazio = !cima && !lista ? `<div class="vazio-menor">${H.vazio('Nada para hoje.', nome ? `Pode respirar, ${nome}.` : 'Dia livre.', caixa.length ? 'Se quiser adiantar algo, abra a caixa de entrada aqui embaixo.' : 'Toque em <strong>+</strong> e escreva o que precisa fazer.')}</div>` : '';
     return `<div class="hj ${cima && lista ? 'duas' : ''}">${cima ? `<div class="hj-col">${cima}</div>` : ''}<div class="hj-col">${vazio}${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}
@@ -5104,9 +5108,9 @@ Views.agenda = {
     };
     // Reuniões, compromissos e prazos entram na mesma lista, pela hora
     const semHora = i => i.semData === 'atrasada' ? ['Era', i.era] : i.semData === 'sem' ? ['Sem', 'data'] : ['reuniao', 'evento', 'google'].includes(i.type) ? ['Dia', 'todo'] : ['Sem', 'hora'];
-    const item = i => `<div class="blk blk-it t-${i.type} ${Cal.feito(i) === 'done' ? 'st-concluida' : Cal.feito(i) === 'ok' ? 'blk-ok' : ''} ${i.late ? 'late' : ''} ${i.run ? 'run' : ''}" style="--c:var(--t-${i.type});${i.time && i.end ? alto(U.toMin(i.time), U.toMin(i.end)) : ''}" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}">
+    const item = i => `<div class="blk blk-it t-${i.type} ${Cal.feito(i) === 'done' ? 'st-concluida' : Cal.feito(i) === 'ok' ? 'blk-ok' : ''} ${i.late ? 'late' : ''} ${i.run ? 'run' : ''}" style="--c:var(--t-${i.type});${i.time && i.end ? alto(U.toMin(i.time), U.toMin(i.end)) : ''}" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}" data-k="${k}">
         <div class="blk-time"><strong>${i.time || semHora(i)[0]}</strong>${i.time ? (i.end ? `<span>${i.end}</span>` : '') : `<span>${semHora(i)[1]}</span>`}</div>
-        <div class="blk-body"><div class="blk-head"><span class="blk-title">${U.esc(i.label)}${H.demo(i)}</span>${i.task && (bate.get(i.id) || []).length ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>
+        <div class="blk-body"><div class="blk-head"><span class="blk-title">${U.esc(i.label)}${H.demo(i)}</span>${(i.task || i.prevista) && (bate.get(i.id) || []).length ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>
           <small class="blk-kind">${Cal.sub(i, true)}</small></div>
         <div class="blk-actions">${i.task ? Cal.check(i) : U.icon('right', 16)}</div></div>`;
     // Com horário: em ordem, com o tempo livre entre um e outro proporcional; sem horário: num grupo compacto em cima
@@ -5127,10 +5131,10 @@ Views.agenda = {
     const listaSem = semHoraL.length ? `<div class="ag-semhora"><div class="ag-semhora-h">${U.plural(semHoraL.length, 'item sem horário', 'itens sem horário')}${nAtr ? ` · <span class="c-red">${U.plural(nAtr, 'atrasado', 'atrasados')}</span>` : ''}</div>${semHoraL.map(item).join('')}</div>` : '';
     const list = [listaSem, ...partes, Cal.semDataLinha(k)].filter(Boolean);
     const breakOk = (S.settings.breakMode || 'fixo') === 'flexivel' && k >= t && !blocks.some(b => D.isBreak(b) && b.status !== 'cancelada');
-    const summary = !prog.total ? (D.isWorkday(k) ? 'Nenhuma atividade na rotina deste dia' : 'Dia de folga')
+    const summary = !prog.total ? (blocks.some(D.exemplo) ? 'Na rotina, só a atividade de exemplo' : D.isWorkday(k) ? 'Nenhuma atividade na rotina deste dia' : items.length ? '' : 'Dia de folga')
       : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`
-    const abertas = items.filter(i => i.task && !i.done).length;
-    const resumo = `${summary}${abertas ? ` · ${U.plural(abertas, 'tarefa a fazer', 'tarefas a fazer')}` : ''}`;
+    const abertas = items.filter(i => (i.task || i.prevista) && !i.done).length;
+    const resumo = [summary, abertas && U.plural(abertas, 'tarefa a fazer', 'tarefas a fazer')].filter(Boolean).join(' · ');
 
     return `
     ${Occ.painel()}
@@ -5174,7 +5178,7 @@ const Agenda = {
     if (k === t) ini = Math.max(ini, Math.ceil(U.nowMin() / passo) * passo);
     const seg = (a, b) => ({ a, b });
     const duros = [
-      ...S.tasks.filter(x => x.id !== ignorar && OPEN(x.status) && x.dueDate === k && x.dueTime).map(x => seg(U.toMin(x.dueTime), U.toMin(x.dueTime) + (Number(x.dur) || 30))),
+      ...[...S.tasks.filter(x => OPEN(x.status) && x.dueDate === k), ...Tasks.previstas(k)].filter(x => x.id !== ignorar && x.dueTime).map(x => seg(U.toMin(x.dueTime), U.toMin(x.dueTime) + (Number(x.dur) || 30))),
       ...S.events.filter(e => e.date === k && e.time).map(e => seg(U.toMin(e.time), U.toMin(e.time) + 60)),
       ...GCal.ocupados(k).map(o => seg(U.toMin(o.start), U.toMin(o.end))),
       ...D.dayBlocks(k).filter(b => b.status !== 'cancelada' && (b.fixed || D.isBreak(b))).map(b => seg(U.toMin(b.start), U.toMin(b.end))),
@@ -7069,6 +7073,20 @@ const Tasks = {
     if (r === 'dias' && dias.length) while (!dias.includes(U.weekday(k))) k = U.addDays(k, 1);
     return k;
   },
+  /* A tarefa x também acontece no dia k? (repetição ainda por vir). Só conta o dia: nada é criado nos dados.
+     A tarefa de verdade é uma só, a da vez; a próxima nasce ao concluir (nextDue), nestas mesmas datas */
+  prevista(x, k) {
+    if (!x.repeat || !x.dueDate || !OPEN(x.status) || k <= x.dueDate || k <= U.today()) return false;
+    const n = U.diffDays(x.dueDate, k);
+    if (x.repeat === 'todo') return true;
+    if (x.repeat === 'diaria') return D.isWorkday(k);
+    if (x.repeat === 'dias') return (x.repeatDias || []).includes(U.weekday(k));
+    if (x.repeat === 'semanal') return n % 7 === 0;
+    if (x.repeat === 'quinzenal') return n % 14 === 0;
+    if (x.repeat === 'mensal') return +k.slice(8, 10) === Math.min(x.repeatDay || +x.dueDate.slice(8, 10), +U.monthEnd(k.slice(0, 7)).slice(8, 10));
+    return false;
+  },
+  previstas(k) { return k > U.today() ? S.tasks.filter(x => this.prevista(x, k)) : []; },
   repeatLabel(r, dias) {
     if (r === 'dias' && dias && dias.length) { const l = [1, 2, 3, 4, 5, 6, 0].filter(d => dias.includes(d)).map(d => U.WD_SHORT[d].toLowerCase()); return 'Toda ' + (l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' : '') + l[l.length - 1]; }
     return (Tasks.REPEAT.find(x => x[0] === r) || [, ''])[1];
@@ -7098,6 +7116,15 @@ const Tasks = {
 
 Object.assign(Actions, {
   tkEdit({ id }) { Tasks.form(S.tasks.find(x => x.id === id)); },
+  /* Tocou numa repetição que ainda vai chegar: explica e leva à da vez */
+  tkPrevista({ id, k }) {
+    const x = S.tasks.find(y => y.id === id); if (!x) return;
+    const dia = d => `${U.WD[U.weekday(d)].replace('-feira', '').toLowerCase()}, ${U.fmtShort(d)}`;
+    UI.sheet(`${x.title} · ${dia(k)}${x.dueTime ? `, às ${x.dueTime}` : ''}`, [
+      { label: `Abrir a da vez: ${dia(x.dueDate)}`, hint: `Esta de ${U.fmtShort(k)} ainda vai chegar. Aqui você muda nome, horário ou repetição de todas`, icon: 'edit', onClick: () => Tasks.form(x) },
+      { label: 'Ver em Tarefas', hint: 'Lá a repetida aparece uma vez só, com o selo', icon: 'tasks', onClick: () => App.go('tarefas') },
+    ]);
+  },
   /* Botões da lista (como na Agenda): ✓ conclui, ↶ reabre, ⋯ mais opções */
   tkSet({ id, s }) {
     const x = S.tasks.find(y => y.id === id); if (!x) return;
@@ -7516,7 +7543,7 @@ Views.guia = {
       'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>. Na lista aparece há quanto tempo cada uma está em execução, sem contar as pausas.',
       'O ⋯ edita, reagenda ou exclui. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você reagendar, ela volta a avisar.',
       'Os botões de cima filtram Abertas, Atrasadas e Concluídas. Em <strong>Filtros</strong> você escolhe categoria, prioridade e prazo.',
-      'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e cria a próxima quando você conclui.',
+      'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e aparece nos próximos dias da Agenda e do Mês como "Tarefa prevista". Só a da vez se conclui: ao concluir, a próxima entra na lista.',
     ]))}`;
   },
   render() { return this.renderEnxuto(); },
@@ -7577,8 +7604,8 @@ const Capture = {
 
   /* Leitor de datas (regra: nunca interpretar em silêncio). Devolve o que entendeu e, à parte, o que não entendeu:
      { date, time, dur, who, repeat, repeatDias, titulo, nao, … }. O que foi entendido sai do nome da tarefa ("titulo");
-     o que parece data ou hora e não foi usado vai em "nao", para a prévia destacar. Marcas para a prévia: hoje (a pessoa escreveu
-     "hoje"), diaHoje (escreveu o dia da semana de hoje), proxima, anoQueVem (dd/mm que já passou), madrugada ("às 3h"). */
+     o que parece data ou hora e não foi usado vai em "nao", para a prévia destacar. Marcas para a prévia:
+     diaHoje (escreveu o dia da semana de hoje), proxima, anoQueVem (dd/mm que já passou), madrugada ("às 3h"). */
   NUM: { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30 },
   MES: ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
   parse(text, base = U.today()) {
@@ -7644,7 +7671,7 @@ const Capture = {
     if (!out.date) {
       usar('\\b(?:para |pra )?depois de amanha\\b', () => { out.date = U.addDays(base, 2); })
       || usar(PRE + '\\bamanha\\b', () => { out.date = U.addDays(base, 1); })
-      || usar(PRE + '\\bhoje\\b', () => { out.date = base; out.hoje = true; })
+      || usar(PRE + '\\bhoje\\b', () => { out.date = base; })
       || usar(`\\b(?:daqui a|daqui|dentro de|em) (?:uns |umas )?${N} (dias? uteis|dia util|dias?|semanas?|mes(?:es)?)\\b`, m => {
         const n = num(m[1]); let k = base;
         if (/ute|util/.test(m[2])) for (let i = 0; i < Math.min(n, 400); i++) k = D.nextWorkday(k);
@@ -7723,6 +7750,10 @@ const Capture = {
     // O que parece data ou hora e não foi usado
     const nao = [];
     const DUV = new RegExp(['(?:de )?\\b(?:anteontem|ontem|hoje|amanha)\\b', '\\b(?:toda |a |de |da |na |pela )(?:manha|tarde|noite|madrugada)\\b', '\\b(?:mais tarde|logo mais|cedinho|cedo)\\b',
+      // "quando" vago: não é dia nenhum, e a pessoa precisa saber que vai para Sem data ("quando der erro" é outra coisa)
+      '\\bquando (?:(?:eu |voce |a gente )?(?:puder|conseguir)|(?:eu )?(?:tiver|sobrar) (?:um )?(?:tempo|tempinho)|for possivel|possivel|der(?: tempo)?)\\b(?! (?:erro|problema|defeito|falha|pau|ruim|certo|errado|alarme|queda|sinal))',
+      '\\b(?:assim|logo) que (?:der|puder|possivel|for possivel)\\b', '\\b(?:(?:qualquer|algum|outro) dia(?: desses)?|um dia desses)(?=$| ?[,.;!?])', '\\b(?:qualquer|outra|uma) hora(?: dess?as)?(?=$| ?[,.;!?])',
+      '\\b(?:em breve|sem pressa|mais (?:pra|para a?) ?frente)\\b', '\\b(?:depois|antes) d[oa] (?:almoco|cafe|jantar|expediente|servico|trabalho|feriado|natal|ano novo|carnaval)\\b', '\\b(?:depois|logo)(?=$| ?[,.;!?])',
       '\\b(?:n?o )?(?:fim|final|comeco|inicio|meio) d[eoa] (?:dia|mes|semana|ano|expediente|tarde|manha)\\b', '\\b(?:semana|mes|ano|quinzena) (?:que vem|passad[oa]|seguinte|retrasad[oa])\\b', '\\bproxim[oa]s? (?:\\w+ )?(?:dias?|semanas?|mes(?:es)?|ano|quinzena)\\b',
       '\\bdaqui(?: a)?(?: \\w+){1,2}', `\\ba cada ${N}? ?(?:dias?|semanas?|mes(?:es)?|horas?|h|min(?:utos)?)\\b`, `\\b${N} vezes (?:por|ao|na) (?:dia|semana|mes)\\b`, '\\btod[oa]s?(?: [oa]s)? (?:dias?|semanas?|mes(?:es)?|anos?)\\b',
       '\\bdia \\d{1,2}\\b', '\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b', '\\b(?:as )?\\d{1,2}(?:h(?:\\d{2})?|:\\d{2})\\b', `\\b\\d{1,2} de (?:${MESES})\\b`].join('|'), 'g');
@@ -7745,7 +7776,7 @@ const Capture = {
 
   /* O que a tarefa vai ser, com avisos para a prévia. k: dia escolhido no Calendário/Agenda; esc: o que a pessoa tocou na prévia ({ date, time }).
      Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > "Sem data".
-     Horário que já passou nunca é salvo calado: vai para amanhã (ou para a próxima vez) e a prévia diz; com "hoje" escrito, fica e avisa. */
+     Horário que já passou nunca é salvo calado: vai para amanhã (ou para a próxima vez) e a prévia diz; quem quer atrasada de propósito toca em "Hoje mesmo". */
   /* rep: o que foi tocado em "Repetir" ({ repeat, dias }); vale mais que o texto */
   ler(text, k, esc, rep) {
     const t = U.today(), am = U.addDays(t, 1), p = Capture.parse(text, t), avisos = [];
@@ -7759,7 +7790,8 @@ const Capture = {
     const dia = d => Capture.dia(d), as = x.dueTime ? ` às ${x.dueTime}` : '';
     if (esc) {
       if (esc.date) x.dueDate = esc.date; if (esc.time) x.dueTime = esc.time;
-      avisos.push({ msg: 'Trocado por você.', ops: [{ rot: 'Voltar ao que escrevi', volta: true }] });
+      const atras = x.dueDate && (x.dueDate < t || (x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin()));
+      avisos.push({ msg: `Trocado por você${atras ? ': entra como atrasada' : ''}.`, ops: [{ rot: 'Voltar ao que escrevi', volta: true }] });
     } else {
       const wdN = U.WD[U.weekday(t)].toLowerCase(), curto = wdN.replace('-feira', '');
       const passou = x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin();
@@ -7769,8 +7801,7 @@ const Capture = {
       } else if (passou && p.diaHoje) {
         x.dueDate = U.addDays(t, 7);
         avisos.push({ msg: `Hoje é ${wdN}, mas ${x.dueTime} já passou: vai para a próxima ${curto}.`, ops: [{ rot: 'Amanhã' + as, date: am }, { rot: 'Hoje mesmo', date: t }] });
-      } else if (passou && p.hoje) avisos.push({ msg: `${x.dueTime} de hoje já passou: entra como atrasada.`, alerta: true, ops: [{ rot: 'Amanhã' + as, date: am }] });
-      else if (passou) { x.dueDate = am; avisos.push({ msg: `${x.dueTime} de hoje já passou, então vai para amanhã.`, ops: [{ rot: 'Hoje mesmo', date: t }] }); }
+      } else if (passou) { x.dueDate = am; avisos.push({ msg: `${x.dueTime} de hoje já passou, então vai para amanhã.`, alerta: true, ops: [{ rot: 'Hoje mesmo', date: t }] }); }
       else if (x.dueDate && x.dueDate < t) avisos.push({ msg: 'Esse dia já passou: entra como atrasada.', alerta: true, ops: [{ rot: 'Hoje', date: t }, { rot: 'Amanhã', date: am }] });
       else if (p.diaHoje && !x.repeat) avisos.push({ msg: `Hoje é ${wdN}.`, ops: [{ rot: `${/^[ds]/.test(curto) && U.weekday(t) % 6 === 0 ? 'Próximo' : 'Próxima'} ${curto}, ${U.fmtShort(U.addDays(t, 7))}`, date: U.addDays(t, 7) }] });
       else if (p.proxima) avisos.push({ msg: 'É a mais perto.', ops: [{ rot: `A seguinte, ${U.fmtShort(U.addDays(x.dueDate, 7))}`, date: U.addDays(x.dueDate, 7) }] });
