@@ -141,6 +141,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await orc() === '' && (await aviso().textContent()).includes('Mudou para Sem data (saiu o horário 15:00)'), '"Sem data" avisa que o horário saiu');
   await W(500); await aviso().locator('.link').tap(); await W();
   check(await orc() === '2026-11-12 15:00', '"Desfazer" depois do botão devolve o dia e o horário do texto (a tarefa continua)');
+  await p.evaluate(() => { const x = S.tasks.find(t => t.title.startsWith('Enviar orçamento')); Capture.aviso(x.id, { dueDate: x.dueDate, dueTime: x.dueTime }); });   // o aviso de "desfeito" não tem mais botões (rodada de correções)
   await chip('Sem data'); await chip('Amanhã');
   check(await orc() === '2026-11-12 15:00', 'de "Sem data" para Amanhã o horário do texto também volta');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
@@ -166,8 +167,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     await p.evaluate(() => window.scrollTo(0, 0)); await W(400);
     // O "+" logo em seguida
     await dedo(p.locator('#fab')); await W();
-    check(await p.locator(`${M} #cap-t`).isVisible() && await aviso().count() === 1, `${larg} px: o + abre com o aviso ainda na tela`);
-    check(!bate(await cx(aviso()), await cx(p.locator(`${M} .modal`))), `${larg} px: com o + aberto, o aviso não cobre o campo nem o Salvar`);
+    check(await p.locator(`${M} #cap-t`).isVisible() && await p.locator('.toast').count() === 0, `${larg} px: o + abre com o aviso ainda na tela, e o aviso sai (os botões dele não ficam sobre a janela nova)`);
     if (larg === 393) await p.screenshot({ path: OUT + '/captura-seguidas.png' });
     await salvar(`Outra ${larg}`); await W(500);
     const ts = (await st()).tasks, um = ts.find(x => x.title.startsWith(`Primeira ${larg}`)), dois = ts.find(x => x.title === `Outra ${larg}`);
@@ -213,6 +213,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await chip('Hoje');
   check((await rev()).dueDate === today && !(await rev()).dueTime, 'um toque em Hoje põe a tarefa em hoje, sem horário');
   await W(500); await aviso().locator('.link').tap(); await W();
+  check((await rev()).dueDate === '' && await p.locator('.toast .link').count() === 0, '"Desfazer mudança de dia" volta para Sem data, sem outro Desfazer sem nome');
+  await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Revisar contrato'); Capture.aviso(x.id, { dueDate: '', dueTime: '' }); });
   await W(500); await aviso().locator('.link').tap(); await W();
   check(!(await rev()), '"Desfazer" logo depois de salvar tira a tarefa');
   // Aparece na lista de Tarefas, em "Sem data"; editar não obriga dia nem horário e não inventa um

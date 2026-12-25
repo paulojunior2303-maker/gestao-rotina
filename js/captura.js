@@ -346,7 +346,7 @@ const Capture = {
       const pausa = Tasks.pausarTodas();   // imprevisto vem antes de tudo: pausa as tarefas em execução
       const r = Capture.encaixarAgora(o, st.dur);
       commit();
-      UI.toast(`Imprevisto das ${r.start} às ${r.end}. ${r.texto}${pausa.texto}`, r.passam ? 'warn' : 'ok', { label: 'Desfazer', onClick: () => { r.undo(); pausa.desfazer(); S.occurrences = S.occurrences.filter(x => x.id !== o.id); commit(); UI.toast(`Desfeito: o imprevisto “${title}” saiu e os horários voltaram.`); } });
+      UI.toast(`Imprevisto das ${r.start} às ${r.end}. ${r.texto}${pausa.texto}`, r.passam ? 'warn' : 'ok', { label: 'Desfazer imprevisto', onClick: () => { r.undo(); pausa.desfazer(); S.occurrences = S.occurrences.filter(x => x.id !== o.id); commit(); UI.toast(`Desfeito: o imprevisto “${title}” saiu e os horários voltaram.`); } });
       return;
     }
     const r = Capture.ler(title, k, st.esc);
@@ -358,7 +358,7 @@ const Capture = {
 
   /* Aviso depois de salvar: diz onde a tarefa foi parar, "Desfazer" e Hoje · Amanhã · Sem data (um toque, sem janela).
      Os botões nunca perdem o que foi escrito: Hoje e Amanhã trocam só o dia e mantêm o horário; "Sem data" tira os dois,
-     mas "Desfazer" (e os outros dois botões) trazem de volta. orig = dia e horário com que a tarefa foi salva.
+     mas "Desfazer mudança de dia" (e os outros dois botões) trazem de volta. orig = dia e horário com que a tarefa foi salva.
      Tarefa que se repete não ganha os botões: trocar o dia mudaria todas as próximas. */
   aviso(id, orig, mudou) {
     const achar = () => S.tasks.find(y => y.id === id);
@@ -370,10 +370,10 @@ const Capture = {
     // Tarefa com horário que bate com a rotina: continua avisando e oferecendo reorganizar
     if (nb) chips.push({ label: 'Reorganizar', onClick: () => { App.ui.agendaDate = x.dueDate; if (App.route !== 'agenda') App.go('agenda'); setTimeout(() => Replan.open(x.dueDate), 200); } });
     const msg = `${mudou ? 'Mudou para' : 'Tarefa salva:'} ${Capture.onde(x)}${mudou && !x.dueDate && orig.dueTime ? ` (saiu o horário ${orig.dueTime})` : ''}${x.repeat ? ` · ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : ''}.${OPEN(x.status) && x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin() ? ' Esse horário já passou.' : ''}${nb ? ` Bate com ${U.plural(nb, 'atividade', 'atividades')} da rotina.` : ''}`;
-    UI.toast(msg, nb ? 'warn' : 'ok', { label: 'Desfazer', onClick: () => {
-      if (mudou) { mover(orig.dueDate, orig.dueTime); return; }
+    UI.toast(msg, nb ? 'warn' : 'ok', mudou ? { label: 'Desfazer mudança de dia', feito: `Desfeito: “${x.title}” voltou para ${Capture.onde(orig)}.`, onClick: () => { const y = achar(); if (y) { Object.assign(y, { dueDate: orig.dueDate, dueTime: orig.dueTime }); commit(); } } }
+      : { label: 'Desfazer criação', feito: `Desfeito: “${x.title}” não foi salva.`, onClick: () => {
       const i = S.tasks.findIndex(y => y.id === id); if (i < 0) return;
-      S.tasks.splice(i, 1); commit(); UI.toast('Desfeito: a tarefa não foi salva.');
+      S.tasks.splice(i, 1); commit();
     } }, chips);
   },
 

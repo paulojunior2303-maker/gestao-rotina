@@ -217,7 +217,7 @@ Object.assign(Actions, {
     const n = S.routine.length, backup = S.routine;
     UI.confirm(`Tem certeza que quer apagar <strong>${U.plural(n, 'atividade', 'atividades')}</strong> da rotina padrão?<br><small class="muted">A agenda dos próximos dias fica vazia até você cadastrar a sua rotina. Os dias já editados não mudam.</small>`, () => {
       S.routine = []; commit();
-      UI.toast('Rotina limpa.', 'ok', { label: 'Desfazer', onClick: () => { S.routine = backup; commit(); UI.toast('Rotina restaurada.'); } });
+      UI.toast('Rotina limpa.', 'ok', { label: 'Desfazer limpeza', onClick: () => { S.routine = backup; commit(); UI.toast('Rotina restaurada.'); } });
     }, { danger: true, title: 'Limpar a rotina?', okLabel: 'Sim, limpar' });
   },
   catColor({ id }, el) { D.cat(id).color = el.value; commit(); },

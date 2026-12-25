@@ -273,7 +273,7 @@ const Tasks = {
       if (!pausa) { x.dueDate = d; x.dueTime = h || ''; if (!x.dueTime) x.dur = 0; }
       commit(); m.close();
       const quando = pausa ? '' : `${d === t ? 'hoje' : d === amanha ? 'amanhã' : U.fmtShort(d)}${h ? ' às ' + h : ''}`;
-      UI.toast(pausa ? 'Tarefa pausada. Continua na sua lista.' : `Reagendada para ${quando}.`, 'ok', { label: 'Desfazer', onClick: () => { Object.assign(x, antes); commit(); } });
+      UI.toast(pausa ? 'Tarefa pausada. Continua na sua lista.' : `Reagendada para ${quando}.`, 'ok', { label: pausa ? 'Desfazer pausa' : 'Desfazer mudança de dia', feito: `Desfeito: “${x.title}” voltou a ${antes.status === 'andamento' ? 'ficar em execução' : 'ser como antes'}.`, onClick: () => { Object.assign(x, antes); commit(); } });
     };
     m.el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -341,9 +341,9 @@ Object.assign(Actions, {
   tkSet({ id, s }) {
     const x = S.tasks.find(y => y.id === id); if (!x) return;
     const { prox, desfazer } = Tasks.mudar(x, s); commit();
-    const undo = { label: 'Desfazer', onClick: desfazer };
-    if (s === 'concluida') UI.toast(prox ? `Tarefa concluída. A próxima fica para ${U.fmtShort(prox.dueDate)}.` : 'Tarefa concluída.', 'ok', undo);
-    else if (s === 'cancelada') UI.toast('Tarefa cancelada.', 'ok', undo);
+    const undo = { label: 'Desfazer conclusão', onClick: desfazer, feito: `Desfeito: “${x.title}” voltou para a lista.` };
+    if (s === 'concluida') UI.toast(prox ? `Tarefa concluída: “${x.title}”. A próxima fica para ${U.fmtShort(prox.dueDate)}.` : `Tarefa concluída: “${x.title}”.`, 'ok', undo);
+    else if (s === 'cancelada') UI.toast('Tarefa cancelada.');
     else if (s === 'andamento' && S.occurrences.some(o => OPEN(o.status))) Tasks.avisoComecar();
   },
   tkPausar({ id }) {
@@ -364,7 +364,7 @@ Object.assign(Actions, {
     const x = S.tasks.find(y => y.id === id);
     UI.confirm(`Excluir a tarefa <strong>${U.esc(x.title)}</strong>?`, () => {
       const i = S.tasks.indexOf(x); S.tasks.splice(i, 1); commit();
-      UI.toast('Tarefa excluída.', 'ok', { label: 'Desfazer', onClick: () => { S.tasks.splice(i, 0, x); commit(); } });
+      UI.toast(`Tarefa excluída: “${x.title}”.`, 'ok', { label: 'Desfazer exclusão', feito: `Desfeito: “${x.title}” voltou para a lista.`, onClick: () => { S.tasks.splice(i, 0, x); commit(); } });
     }, { danger: true, okLabel: 'Excluir' });
   },
   tkStatusF({ v }) { App.ui.taskF.status = v; App.render(); },

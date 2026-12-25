@@ -26,6 +26,7 @@ const UI = (() => {
     api.setBody(body); api.setFooter(footer);
     el.addEventListener('mousedown', e => { if (e.target === el) api.tryClose(); });
     el.querySelector('[data-close]').addEventListener('click', () => api.tryClose());
+    limparAvisos();
     root().appendChild(el);
     stack.push(api);
     requestAnimationFrame(() => el.classList.add('open'));
@@ -139,7 +140,11 @@ const UI = (() => {
     m.el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.close(); actions[Number(b.dataset.i)].onClick(); });
   }
 
-  /* action: um botão de texto (ex.: Desfazer). chips: botões rápidos opcionais embaixo, [{ label, on, onClick }] (on = o que já vale agora) */
+  /* Avisos: um por vez. Os que têm botão (Desfazer, Hoje…) somem quando os dados mudam de novo (commit) ou quando uma janela abre:
+     assim nenhum botão age sobre a tarefa errada nem desfaz algo que já mudou. */
+  function limparAvisos(todos = false) { document.querySelectorAll('#toast-root .toast').forEach(t => { if (todos || t.querySelector('button')) t.remove(); }); }
+
+  /* action: um botão de texto; em "Desfazer", o label diz o quê ("Desfazer conclusão") e "feito" é o que aparece depois. chips: botões rápidos opcionais embaixo, [{ label, on, onClick }] (on = o que já vale agora) */
   function toast(msg, type = 'ok', action, chips = []) {
     const el = document.createElement('div');
     el.className = `toast ${type}`;
@@ -149,7 +154,7 @@ const UI = (() => {
     el.firstChild.textContent = txt;
     if (action && txt.length > 90) el.classList.add('longo');   // aviso comprido usa a largura da tela e fica mais tempo
     if (action) el.querySelector('button').textContent = action.label;
-    if (action) el.querySelector('button').onclick = () => { el.remove(); action.onClick(); };
+    if (action) el.querySelector('button').onclick = () => { el.remove(); action.onClick(); if (action.feito) toast(action.feito); };
     if (chips.length) {
       const cx = document.createElement('div'), desde = Date.now(); cx.className = 'toast-chips';
       el.classList.add('com-chips');
@@ -159,8 +164,7 @@ const UI = (() => {
       el.addEventListener('click', e => { if (Date.now() - desde < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
     }
     const rootEl = document.getElementById('toast-root');
-    if (action) rootEl.querySelectorAll('.com-chips').forEach(t => t.remove());   // duas tarefas seguidas: fica só o aviso da última (dois empilhados cobririam a lista)
-    while (rootEl.children.length >= 2) rootEl.firstChild.remove();   // no máximo 2 avisos na tela
+    limparAvisos(true);
     rootEl.appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));
     setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, chips.length || (action && txt.length > 90) ? 9000 : action ? 6000 : 3200);
@@ -205,7 +209,7 @@ const UI = (() => {
     techOptions: (cur) => { const names = D.techNames(); if (cur && !names.includes(cur)) names.push(cur); return [['', '— Não definido —'], ...names.map(n => [n, n])]; },
   };
 
-  return { modal, form, confirm, sheet, toast, H, opts };
+  return { modal, form, confirm, sheet, toast, limparAvisos, H, opts };
 })();
 const H = UI.H;
 

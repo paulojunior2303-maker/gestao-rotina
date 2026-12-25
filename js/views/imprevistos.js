@@ -89,7 +89,7 @@ const Occ = {
       onde = `, das ${enc.start} às ${enc.end}. ${enc.texto.slice(0, -1)}`;
     } else { o.status = 'andamento'; const b = D.findBlock(t, o.scheduled.blockId); if (b) b.status = 'andamento'; }
     commit();
-    UI.toast(`Imprevisto em andamento${onde}.${pausa.texto}${outro ? ` O imprevisto “${outro.title}” também pausou.` : ''}`, 'ok', { label: 'Desfazer', onClick: () => {
+    UI.toast(`Imprevisto em andamento${onde}.${pausa.texto}${outro ? ` O imprevisto “${outro.title}” também pausou.` : ''}`, 'ok', { label: 'Desfazer imprevisto', onClick: () => {
       if (enc) enc.undo();
       if (tinha) S.days[t] = JSON.parse(dia); else delete S.days[t];
       antes.forEach(a => { const y = S.occurrences.find(z => z.id === a.id); if (y) Object.assign(y, a); });

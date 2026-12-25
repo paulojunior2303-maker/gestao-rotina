@@ -55,7 +55,7 @@ const Replan = {
     const plan = Replan.plan(k, { includeLate: false });
     const r = Replan.apply(k, plan, 'fica');
     commit();
-    if (!quiet) UI.toast(r.moved ? `${U.plural(r.moved, 'atividade adiantada', 'atividades adiantadas')}.` : 'Nada para adiantar.', 'ok', r.moved ? { label: 'Desfazer', onClick: () => { r.undo(); commit(); } } : undefined);
+    if (!quiet) UI.toast(r.moved ? `${U.plural(r.moved, 'atividade adiantada', 'atividades adiantadas')}.` : 'Nada para adiantar.', 'ok', r.moved ? { label: 'Desfazer adiantamento', onClick: () => { r.undo(); commit(); }, feito: 'Desfeito: os horários voltaram.' } : undefined);
     return r;
   },
 
@@ -92,7 +92,7 @@ const Replan = {
       const r = Replan.apply(k, plan, overflow);
       commit(); m.close();
       const msg = r.moved || r.sent ? [r.moved ? `${U.plural(r.moved, 'atividade reorganizada', 'atividades reorganizadas')}` : '', r.sent ? `${r.sent} para ${U.fmtShort(r.to)}` : ''].filter(Boolean).join(' · ') + '.' : 'O dia já estava em ordem.';
-      UI.toast(msg, 'ok', (r.moved || r.sent) ? { label: 'Desfazer', onClick: () => { r.undo(); commit(); UI.toast('Desfeito.'); } } : undefined);
+      UI.toast(msg, 'ok', (r.moved || r.sent) ? { label: 'Desfazer reorganização', onClick: () => { r.undo(); commit(); }, feito: 'Desfeito: os horários voltaram.' } : undefined);
     };
   },
 };

@@ -137,6 +137,6 @@ Object.assign(Actions, {
   rlxFeita({ id }) {
     const x = S.tasks.find(y => y.id === id); if (!x || !OPEN(x.status)) return;
     const { prox: nx, desfazer } = Tasks.mudar(x, 'concluida'); commit();
-    UI.toast(nx ? `Tarefa feita. A próxima fica para ${U.fmtShort(nx.dueDate)}.` : 'Tarefa feita.', 'ok', { label: 'Desfazer', onClick: desfazer });
+    UI.toast(nx ? `Tarefa feita. A próxima fica para ${U.fmtShort(nx.dueDate)}.` : 'Tarefa feita.', 'ok', { label: 'Desfazer conclusão', onClick: desfazer, feito: `Desfeito: “${x.title}” voltou para a lista.` });
   },
 });

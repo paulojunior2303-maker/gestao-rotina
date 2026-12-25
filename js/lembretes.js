@@ -119,7 +119,7 @@ const Reminders = {
       if (actionId === 'comecar') { if (t.status === 'pendente') { Tasks.setStatus(t, 'andamento'); commit(); Tasks.avisoComecar(); } return; }
       if (!OPEN(t.status)) return;
       const { prox, desfazer } = Tasks.mudar(t, 'concluida'); commit();   // tarefa que se repete: conclui só esta e cria a próxima
-      UI.toast(prox ? `Tarefa concluída pelo aviso. A próxima fica para ${U.fmtShort(prox.dueDate)}.` : 'Tarefa concluída pelo aviso.', 'ok', { label: 'Desfazer', onClick: desfazer });
+      UI.toast(prox ? `“${t.title}” concluída pelo aviso. A próxima fica para ${U.fmtShort(prox.dueDate)}.` : `“${t.title}” concluída pelo aviso.`, 'ok', { label: 'Desfazer conclusão', onClick: desfazer, feito: `Desfeito: “${t.title}” voltou para a lista.` });
       return;
     }
     // "Parar de avisar"/"Ciente": silêncio definitivo para esta tarefa neste dia e horário (a chave tem os dois). Não é soneca.

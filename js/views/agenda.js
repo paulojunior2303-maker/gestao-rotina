@@ -273,7 +273,7 @@ Object.assign(Actions, {
       const [removed] = arr.splice(i, 1);
       if (removed.occurrenceId) { const o = S.occurrences.find(x => x.id === removed.occurrenceId); if (o) o.scheduled = null; }
       commit();
-      UI.toast('Atividade excluída.', 'ok', { label: 'Desfazer', onClick: () => { D.ensureDay(k).push(removed); if (removed.occurrenceId) { const o = S.occurrences.find(x => x.id === removed.occurrenceId); if (o) o.scheduled = { date: k, blockId: removed.id }; } commit(); } });
+      UI.toast('Atividade excluída.', 'ok', { label: 'Desfazer exclusão', feito: `Desfeito: “${b.title}” voltou para o dia.`, onClick: () => { D.ensureDay(k).push(removed); if (removed.occurrenceId) { const o = S.occurrences.find(x => x.id === removed.occurrenceId); if (o) o.scheduled = { date: k, blockId: removed.id }; } commit(); } });
     }, { danger: true, okLabel: 'Excluir' });
   },
   agMore({ id }) {
