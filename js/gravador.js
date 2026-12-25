@@ -304,7 +304,7 @@ const Gravador = {
     for (const p of g.partes) {
       if (!['pend', 'erro'].includes(p.st)) continue;
       if (!navigator.onLine) { this.espera(g, 'Sem internet. A transcrição continua sozinha quando a conexão voltar.'); return false; }
-      if (!IA.ready()) { this.espera(g, 'Falta a chave da IA (Configurações → IA). O áudio está guardado.'); return false; }
+      if (!IA.ready()) { this.espera(g, 'Falta a chave da IA (Configurações → Outros ajustes → IA). O áudio está guardado.'); return false; }
       const a = await AudioDB.get('partes', [g.id, p.n]);
       if (!a || !a.blob) { p.st = 'perdida'; continue; }
       try {

@@ -32,18 +32,14 @@ e diga o que mudou e como testar no celular.
   O código de jogo/Jornada/missões, equipes, indicadores, projetos, pessoas, checklists, revisão da semana, "Agora", abrir/fechar o dia, gráficos,
   relatórios Excel/PDF e tutorial foi **apagado**. Os dados dessas telas continuam no estado (`S.projects`, `S.indicators`, `S.missoes`, `S.equipes`,
   `S.checks`, `S.diario`…), em `Store.migrate` e nos `split/join` da nuvem, para não perder nada de quem já usava. Endereços antigos caem na tela mais próxima.
-- **Navegação**: **barra inferior** no celular (`BOTTOM` em `app.js`: Hoje, Gravações, **Gravar** no meio, **Tarefas**, Imprevistos), **sem** botão Menu.
-  **Sem botão "Agenda"** (a barra nova é a Fase 4 da issue #2). A agenda do dia (`#agenda`, relógio e linha do tempo) abre pelo botão "Agenda" do topo da tela inicial (`.in-ag`) e pela aba Mês ("Agenda do dia");
-  continua sendo rota (`routeVisible`), fora do menu, e `navAtual` acende Hoje nela. **Tarefas** mostra só a lista (o seletor `Agenda.modos` e o ⚠ `.tk-oc` foram apagados).
-  O selo de atrasadas fica em Tarefas.
-  Menu lateral (☰ ou arrastar da borda): no celular mostra só o que **não** está na barra de baixo (Configurações, Guia; classe `in-bottom`);
-  no computador (sem barra de baixo) mostra tudo e **Gravações** tem o botão grande de gravar (`.gv-rec-big`, escondido no celular; saiu da tela inicial na Fase 2).
-- **Tela inicial = abas Hoje | Mês** (issue #2, Fase 2, decisão final do usuário; `Views.dashboard`, rota `#dashboard`, `App.ui.inicio` = hoje|mes, só na memória). Abre sempre em **Hoje**; tocar em Hoje na
-  barra, "voltar" do Android na aba Mês, o aviso "Seu dia" e a virada do dia também levam a Hoje. **Sem relógio, gravações nem quadro de imprevistos** nela.
-  Topo nas duas abas (`topo`): data, botão Agenda e a carga (`carga`: hoje · semana dom–sáb · atrasadas; cada número abre Tarefas com o mesmo filtro, então os dois têm de bater).
-  **Hoje** (`hojeHtml`), nesta ordem: em execução/Agora/Próxima (`agora`: rotina, compromissos e tarefas com horário; imprevisto em andamento entra pelo bloco da agenda), `Tasks.foco`, Atrasadas, Hoje,
-  Caixa de entrada (sem data, recolhida, `hjCaixa`) e "Concluídas hoje" (recolhida, `hjFeitas`). **Cada tarefa aparece uma vez só** (`usados`). As linhas são `Tasks.linha`, a mesma da tela Tarefas.
-  **Mês**: `Cal.render('home')` (sempre o mês inteiro; a semana fica na Agenda) + `Cal.day('home')`. O "+" usa o dia tocado só na aba Mês; em Hoje, não. Testes: `tests/hoje.test.js`.
+- **Navegação (issue #2, Fase 4)**: **barra inferior** no celular (`BOTTOM` em `app.js`): Hoje · Tarefas · **+** · Agenda · Mais. O "+" é o próprio `#fab`,
+  posicionado no meio da barra (`.bn-vao` guarda o lugar) e à vista em todas as telas (nas que não têm `fab`, abre o `quickAdd`; no computador ali ele some, `.so-barra`).
+  O que não é do dia a dia (`MAIS`: Imprevistos, Gravações, Configurações, Guia) fica na tela **Mais** (`js/views/mais.js`), que substituiu o ☰ e o menu lateral no celular;
+  `naBarra` acende "Mais" nessas telas, e o "voltar" do Android vai delas para Mais. **Gravar saiu da barra**: Mais → Gravações (`.gv-rec-big`, agora também no celular);
+  gravando, a barra vermelha `.gv-bar` fica presa no topo ao rolar. No computador, tudo no menu lateral. Tocar em Agenda (barra ou menu) abre o dia de hoje.
+  Selos: atrasadas em Tarefas, imprevistos abertos em Mais/Imprevistos (`App.badge`). "Onde os dados estão salvos" (`App.statusHtml`): rodapé do menu e fim da tela Mais.
+- **Configurações enxutas (issue #2, Fase 4)**: à vista Você, Aparência, Conta, Lembretes e Dados. IA, Jornada, Rotina, Categorias, Prioridades, Equipe e Google Drive ficam em
+  "Outros ajustes": uma linha com o estado atual (`dob`), que abre no lugar (`cfgAbre`, `App.ui.cfgOpen`; não redesenha a tela). `cfgJump` abre a seção sozinho. Nada foi removido.
 - **Botão flutuante "+"** (`#fab`, `FAB` em `app.js`): cada view declara `fab` (objeto ou função `{ act, label, data }`). Hoje, Mês, Agenda e Tarefas usam `quickAdd` → `Capture.open`;
   Imprevistos usa `capture` com `type: 'imprevisto'`.
 - **"+" de um campo só (issue #2, Fase 1: capturar nunca exige decisão)**: abriu, escreveu, salvou. É sempre **tarefa**; só o texto é obrigatório. **Não** pôr de volta no "+" abas de tipo,
@@ -114,7 +110,7 @@ e diga o que mudou e como testar no celular.
   atrás do botão **Filtros** (`tkFiltros`, `App.ui.taskFOpen`; no celular ficam escondidos, a não ser que algum esteja ligado; no computador sempre à vista).
 - **Revisão de design (v1.1.22, aprovada pelo usuário)**: semana do calendário começa no **domingo** (`Cal.inicioSemana`; `U.weekStart` continua segunda para dados antigos);
   gravação com cor própria (`--t-gravacao`, verde-azulado) e gravação pronta/reunião registrada **sem risco** (`Cal.feito` → `ok`); "+" discreto (superfície, ícone roxo,
-  sem brilho) que sai da frente ao rolar para baixo (`body.fab-off`); toques de 44 px no celular; tema **"Sol forte"** (`settings.theme = 'sol'` → tema claro +
+  sem brilho) que, no computador, sai da frente ao rolar para baixo (`body.fab-off`; no celular ele fica na barra); toques de 44 px no celular; tema **"Sol forte"** (`settings.theme = 'sol'` → tema claro +
   `data-contraste="alto"`); saudação por hora (`Views.dashboard.saudacao`: bom dia 5h–11h59, boa tarde 12h–17h59, boa noite 18h–4h59).
   O usuário tinha recusado trocar o Início por um resumo "agora/próximo"; em 25/12/2026 decidiu pelas abas Hoje | Mês (issue #2). **Recusou** os conceitos visuais novos (letreiro, painel de embarque, placa de obra): manter a identidade v2.
   Testes: `tests/visual.test.js`.
