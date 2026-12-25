@@ -4,7 +4,8 @@
 const Guide = {
   /* Onde os dados ficam, conforme o modo em que o app está rodando */
   whereData() {
-    if (typeof Drive !== 'undefined' && Drive.connected()) return `${Native.available() ? 'neste celular' : 'neste navegador'} e no seu Google Drive (iguais no app e no site)`;
+    if (Fire.wanted()) return `${Native.available() ? 'neste celular' : 'neste navegador'} e na sua conta FlowFire`;
+    if (Drive.connected()) return `${Native.available() ? 'neste celular' : 'neste navegador'} e no seu Google Drive (iguais no app e no site)`;
     if (Native.available()) return 'neste celular';
     if (Cloud.state === 'on') return 'na sua conta Claude (área privada), iguais no celular e no computador';
     return 'neste navegador';
@@ -60,7 +61,7 @@ Views.guia = {
     ]))}
     ${sec('mais', 'more', 'Mais e Configurações', li([
       'Em <strong>Mais</strong> ficam Imprevistos, Gravações, Configurações e este guia. No computador, essas telas estão no menu da esquerda.',
-      'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, conta, lembretes e dados. IA, jornada, rotina, categorias, equipe e Google Drive ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
+      'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, conta, lembretes e dados. IA, jornada, rotina, categorias e equipe ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
     ]))}
     ${sec('agenda', 'clock', 'Agenda e imprevistos', li([
       'O botão <strong>Agenda</strong>, na barra de baixo, abre o dia por horário: sua rotina e as tarefas, tudo junto. A semana fica em cima.',

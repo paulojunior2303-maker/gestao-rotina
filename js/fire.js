@@ -202,6 +202,8 @@ const Fire = {
   },
   async juntarAoAbrir() {
     this.setState('syncing');
+    // Vindo da sincronização antiga: primeiro entra o que está no Drive
+    const doDrive = Drive.connected(), leuDrive = await Drive.trazerParaConta();
     const ger = this.ger, raw = await this.api.getAll(this.user.uid);
     if (ger !== this.ger) return;   // saiu da conta enquanto esperava
     const rawV = Object.fromEntries(Object.entries(raw).map(([id, d]) => [id, d.v]));
@@ -221,7 +223,8 @@ const Fire = {
       await this.push();
       this.saveBase();
       this.ligar();
-      if (conflitos) UI.toast('Os dados deste aparelho e da nuvem foram juntados.');
+      if (doDrive) this.saiuDoDrive(leuDrive);
+      else if (conflitos) UI.toast('Os dados deste aparelho e da nuvem foram juntados.');
       if (['config', 'equipe'].includes(App.route)) App.render();
       return;
     }
@@ -229,17 +232,26 @@ const Fire = {
     if (temNuvem) { try { await Copias.guardar('juntar'); await Copias.guardar('nuvem', this.join(this.parse(rawV))); } catch (e) { console.warn('Cópia de segurança', e); } if (ger !== this.ger) return; }
     if (!temNuvem) escolha = 'local';
     else if (temLocal && JSON.stringify(this.join(remote)) !== JSON.stringify(this.join(this.parse(local)))) escolha = await this.ask(remote.core && remote.core.meta && remote.core.meta.updatedAt);
-    if (escolha === 'nuvem') {
-      this.last = Object.fromEntries(Object.entries(raw).map(([id, d]) => [id, d.v]));
+    if (ger !== this.ger) return;
+    this.last = { ...rawV };
+    if (escolha === 'juntar') {   // nada se perde: itens dos dois lados, configurações da nuvem
+      const la = Store.migrate(this.join(remote)), daquiMaisNovo = ((S.meta && S.meta.updatedAt) || 0) > ((la.meta && la.meta.updatedAt) || 0);
+      Store.replace(daquiMaisNovo ? Store.juntar(S, la, la) : Store.juntar(la, S), { fromCloud: true });
+      App.render();
+      await this.push();
+    } else if (escolha === 'nuvem') {
       Store.replace(this.join(remote), { fromCloud: true });
       App.render();
-    } else {
-      this.last = Object.fromEntries(Object.entries(raw).map(([id, d]) => [id, d.v]));
-      await this.push(true);
-    }
+    } else await this.push(true);
     this.saveBase();
+    if (doDrive) this.saiuDoDrive(leuDrive);
     this.ligar();
     if (['config', 'equipe'].includes(App.route)) App.render();
+  },
+  saiuDoDrive(leu) {
+    if (!Drive.aposentar()) return;
+    UI.toast(leu ? 'Pronto: agora a conta FlowFire sincroniza seus dados. O Google Drive fica só para backup.'
+      : 'Conta ligada, mas não consegui ler o Google Drive agora. Se você usou o app em outro aparelho, entre na conta nele também.', leu ? 'ok' : 'warn');
   },
   /* Fica ouvindo a nuvem; o que mudou aqui enquanto conectava sobe agora */
   ligar() { this.listen(); this.setState('on'); if (this.pendente) this.schedule(); },
@@ -248,12 +260,17 @@ const Fire = {
     return new Promise(res => {
       const m = UI.modal({
         title: 'Juntar os dados',
-        body: `<p>Sua conta já tem dados salvos na nuvem, e este aparelho também tem dados diferentes. Qual versão você quer manter?</p>
+        body: `<p>Sua conta já tem dados salvos na nuvem, e este aparelho também tem dados diferentes. O que você quer fazer?</p>
           <ul class="ms-prev"><li><strong>Nuvem</strong>: alterada em ${fmt(remoteAt)}${remoteAt >= localAt ? ' (mais recente)' : ''}</li><li><strong>Este aparelho</strong>: alterado em ${fmt(localAt)}${localAt > remoteAt ? ' (mais recente)' : ''}</li></ul>
-          <p class="muted small">A versão escolhida passa a valer em todos os aparelhos. A outra fica guardada em Configurações → Dados → Ver cópias.</p>`,
-        footer: `<button class="btn ghost" data-local>Usar a deste aparelho</button><span class="grow"></span><button class="btn primary" data-nuvem>Usar a da nuvem</button>`,
+          <button class="btn primary bloco" data-juntar>Juntar os dois (recomendado)</button>
+          <p class="muted small">Ficam as tarefas e os compromissos dos dois lados. As configurações e a rotina são as da nuvem.</p>
+          <p class="small">Ou ficar com um lado só:</p>
+          <div class="row-actions wrap"><button class="btn sm" data-nuvem>Só a da nuvem</button><button class="btn sm" data-local>Só a deste aparelho</button></div>
+          <p class="muted small">O resultado vale em todos os aparelhos. O que estava antes fica guardado em Configurações → Dados → Ver cópias.</p>`,
         canClose: () => false,
       });
+      m.el.querySelector('[data-close]').remove();   // precisa escolher
+      m.el.querySelector('[data-juntar]').onclick = () => { m.close(); res('juntar'); };
       m.el.querySelector('[data-local]').onclick = () => { m.close(); res('local'); };
       m.el.querySelector('[data-nuvem]').onclick = () => { m.close(); res('nuvem'); };
     });
@@ -368,12 +385,13 @@ const Fire = {
   section(sec) {
     if (!this.supported()) return '';
     const on = !!this.user;
-    return sec('conta', 'Conta FlowFire (nuvem)', 'Entre com a sua conta Google: seus dados ficam salvos na nuvem, iguais no celular, no computador e no site, atualizando sozinhos. O app continua funcionando sem internet.', `
+    return sec('conta', 'Conta FlowFire (nuvem)', 'Entre com a mesma conta Google no celular e no computador: os dados ficam iguais nos dois, sozinhos. Sem internet o app continua funcionando e sincroniza depois.', `
       <p class="fire-status" id="fire-status">${this.statusText()}</p>
       <div class="row-actions wrap">
         ${on ? `<button class="btn ghost" data-act="fireSync">${U.icon('undo', 15)} Sincronizar agora</button><button class="btn ghost danger-text" data-act="fireSair">Sair da conta</button>`
           : `<button class="btn primary" data-act="fireEntrar"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z"/></svg> Entrar com Google</button>`}
       </div>
+      ${Drive.avisoAntigo()}
       <p class="muted small">Cada pessoa só enxerga os próprios dados. ${typeof CANAL_TESTE !== 'undefined' && CANAL_TESTE ? 'Esta versão de teste usa um espaço separado do app oficial.' : ''}</p>`);
   },
 };

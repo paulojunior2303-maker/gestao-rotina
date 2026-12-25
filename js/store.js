@@ -253,6 +253,33 @@ const Store = {
       || (st.routine || []).some(r => !/\(exemplo\)$/.test(r.title || '')) || !!(st.settings && (st.settings.technicians || []).length));
   },
 
+  /* Junta dois conjuntos de dados sem perder itens: o que só existe em um lado entra; no mesmo item vale o de "a".
+     Configurações e rotina vêm de "cfg" ("a" ou "b"); o que ele não tem (pessoa, categoria, nome) é completado pelo outro.
+     O que foi apagado em qualquer um dos lados continua apagado. Não altera "a" nem "b". */
+  juntar(a, b, cfg = a) {
+    const copia = x => JSON.parse(JSON.stringify(x || {}));
+    const o = copia(a), B = copia(b), C = copia(cfg), D2 = copia(cfg === a ? b : a);
+    const mais = (x, y, chave = 'id') => { const tem = new Set((x || []).map(i => i && i[chave])); return [...(x || []), ...(y || []).filter(i => i && !tem.has(i[chave]))]; };
+    const apagados = { ...((B.meta || {}).apagados || {}), ...((o.meta || {}).apagados || {}) };
+    for (const k of this.LISTAS) o[k] = mais(o[k], B[k]).filter(i => i && !apagados[i.id]);
+    for (const k of ['missoes', 'equipes', 'checklists']) o[k] = mais(o[k], B[k]);
+    o.days = { ...(B.days || {}), ...(o.days || {}) };
+    o.diario = { ...(B.diario || {}), ...(o.diario || {}) };
+    const soExemplo = r => (r || []).every(x => /\(exemplo\)$/.test(x.title || ''));
+    o.routine = soExemplo(C.routine) && !soExemplo(D2.routine) ? D2.routine : C.routine;
+    o.weekly = C.weekly; o.monthly = C.monthly;
+    const st = C.settings || {}, so = D2.settings || {};
+    st.technicians = mais(st.technicians, so.technicians, 'name');
+    st.categories = mais(st.categories, so.categories);
+    st.goals = mais(st.goals, so.goals);
+    for (const k of ['usuario', 'empresa']) if (!st[k] && so[k]) st[k] = so[k];
+    st.ia = { ...(so.ia || {}), ...(st.ia || {}) };
+    for (const k of ['key', 'agente']) if (!st.ia[k] && so.ia && so.ia[k]) st.ia[k] = so.ia[k];
+    o.settings = st;
+    o.meta = { ...(o.meta || {}), apagados };
+    return o;
+  },
+
   replace(newState, { fromCloud = false, fromDrive = false } = {}) {
     this.state = this.migrate(newState);
     S = this.state;

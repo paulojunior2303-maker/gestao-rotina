@@ -1091,6 +1091,11 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .mais-it:active { opacity: .72; }
 .mais-dados { margin: 0; }
 /* Cópias de segurança (Configurações → Dados) */
+@media (max-width: 900px) { .cp-lista .btn { min-height: 44px; } .cp-lista .icon-btn { min-width: 44px; min-height: 44px; } }
+.btn.bloco { width: 100%; justify-content: center; min-height: 48px; margin: 4px 0 6px; }
+.dv-antigo { margin: 14px 0 4px; padding: 13px 15px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface-2); }
+.dv-antigo p { margin: 0 0 8px; }
+.bloco ~ .row-actions { margin-bottom: 12px; }
 .cp-lista { list-style: none; margin: 0; padding: 0; }
 .cp-lista li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .cp-lista li:last-child { border-bottom: 0; }

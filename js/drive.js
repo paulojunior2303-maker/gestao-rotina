@@ -1,10 +1,10 @@
 'use strict';
-/* Sincronização com o Google Drive do usuário (app Android e site).
-   Os dados ficam num arquivo na pasta "Gestão de Rotina" do Drive dele (permissão drive.file: o app só enxerga
-   o que ele mesmo criou). Regra: vale a versão alterada por último (meta.updatedAt). Sincroniza ao abrir,
-   ao voltar para o app e alguns segundos depois de cada alteração.
-   Android: GooglePlugin.java (token sem perguntar nada depois da 1ª autorização).
-   Site: Google Identity Services (o token dura ~1 h; depois o usuário toca em "Sincronizar"). */
+/* Google Drive do usuário (permissão drive.file: o app só enxerga o que ele mesmo criou). Dois usos:
+   1) Backup manual: "Guardar no Drive" cria um arquivo com data e hora na pasta "Gestão de Rotina"; "Buscar no Drive" lista e restaura.
+      No site de teste a pasta é outra ("Gestão de Rotina (teste)"), para nada do teste se misturar com os backups reais.
+   2) Sincronização antiga (arquivo gestao-rotina-dados.json, vale a versão alterada por último). Aposentada: ninguém mais conecta por aqui.
+      Quem já estava ligado continua sincronizando até entrar na Conta FlowFire; ali os dados do Drive são juntados e ela desliga.
+   Android: GooglePlugin.java. Site: Google Identity Services (o token dura ~1 h). */
 const Drive = {
   WEB_CLIENT_ID: '108519751846-arnrsangld9cs837vk4u7vvp58c2gsdv.apps.googleusercontent.com',
   SCOPE: 'https://www.googleapis.com/auth/drive.file',
@@ -18,15 +18,16 @@ const Drive = {
   error: '',
   token: null, tokenExp: 0, busy: false, again: false, timer: null, lastAuto: 0,
 
-  supported() { return !CANAL_TESTE && !Cloud.available() && (Native.available() || /^https?:/.test(location.protocol)); },
+  supported() { return !CANAL_ENXUTO && !Cloud.available() && (Native.available() || /^https?:/.test(location.protocol)); },
   info() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
   setInfo(o) { try { localStorage.setItem(this.KEY, JSON.stringify({ ...this.info(), ...o })); } catch (e) { /* sem armazenamento */ } },
-  connected() { return !!this.info().email; },
+  /* Este aparelho ainda usa a sincronização antiga? (o site de teste divide o navegador com o oficial, mas não a conexão) */
+  connected() { return !CANAL_TESTE && !!this.info().email; },
+  pasta() { return this.FOLDER + (CANAL_TESTE ? ' (teste)' : ''); },
   device() { return Native.available() ? 'app Android' : 'navegador'; },
-  hasData(st) { return Store.temDados(st); },
 
   /* ---------- Token ---------- */
-  needsAuth() { const e = new Error('Toque em Sincronizar para reconectar o Google Drive.'); e.needsAuth = true; return e; },
+  needsAuth() { const e = new Error('O Google pediu para autorizar de novo. Toque outra vez.'); e.needsAuth = true; return e; },
   async getToken(interactive) {
     if (this.token && Date.now() < this.tokenExp - 60000) return this.token;
     if (Native.available()) {
@@ -57,7 +58,7 @@ const Drive = {
         },
         error_callback: err => reject(new Error(err && err.type === 'popup_closed' ? 'A janela do Google foi fechada.' : 'Não foi possível abrir o login do Google (pop-up bloqueado?).')),
       });
-      client.requestAccessToken({ prompt: this.connected() ? '' : 'consent', ...(this.info().email ? { login_hint: this.info().email } : {}) });
+      client.requestAccessToken({ prompt: '', ...(this.info().email ? { login_hint: this.info().email } : {}) });
     });
   },
   loadGIS() {
@@ -88,10 +89,10 @@ const Drive = {
   },
   q(s) { return encodeURIComponent(s); },
   async findFolder() {
-    const r = await this.api(`${this.API}/files?fields=files(id)&spaces=drive&q=${this.q(`name='${this.FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)}`);
+    const r = await this.api(`${this.API}/files?fields=files(id)&spaces=drive&q=${this.q(`name='${this.pasta()}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)}`);
     const f = (await r.json()).files[0];
     if (f) return f.id;
-    const c = await this.api(`${this.API}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: this.FOLDER, mimeType: 'application/vnd.google-apps.folder' }) });
+    const c = await this.api(`${this.API}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: this.pasta(), mimeType: 'application/vnd.google-apps.folder' }) });
     return (await c.json()).id;
   },
   async findFile(folderId) {
@@ -114,16 +115,18 @@ const Drive = {
     if (!d || !d.state || !Array.isArray(d.state.tasks)) throw new Error('O arquivo do Drive não é um backup válido do app.');
     return d;
   },
+  async enviar(meta, content, fileId) {
+    const b = 'gr' + Math.random().toString(36).slice(2);
+    const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${content}\r\n--${b}--`;
+    const url = fileId ? `${this.UP}/files/${fileId}?uploadType=multipart&fields=id` : `${this.UP}/files?uploadType=multipart&fields=id`;
+    return (await this.api(url, { method: fileId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body })).json();
+  },
   async upload() {
     const { folderId, fileId } = this.info();
     const at = S.meta.updatedAt || Date.now();
     const content = JSON.stringify({ app: 'gestao-rotina', formato: 1, updatedAt: at, device: this.device(), state: S });
     const meta = { name: this.FILE, mimeType: 'application/json', appProperties: { updatedAt: String(at), device: this.device() }, ...(fileId ? {} : { parents: [folderId] }) };
-    const b = 'gr' + Math.random().toString(36).slice(2);
-    const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${content}\r\n--${b}--`;
-    const url = fileId ? `${this.UP}/files/${fileId}?uploadType=multipart&fields=id` : `${this.UP}/files?uploadType=multipart&fields=id`;
-    const r = await this.api(url, { method: fileId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body });
-    const d = await r.json();
+    const d = await this.enviar(meta, content, fileId);
     this.setInfo({ fileId: d.id, syncedAt: at });
   },
   apply(d) {
@@ -135,7 +138,7 @@ const Drive = {
 
   /* ---------- Sincronização ---------- */
   async sync({ interactive = false, quiet = true } = {}) {
-    if (!this.supported() || !this.connected()) return;
+    if (!this.supported() || !this.connected() || Fire.wanted()) return;
     if (this.busy) { this.again = true; return; }
     this.busy = true; this.setState('syncing');
     try {
@@ -146,7 +149,7 @@ const Drive = {
         if (!m || m.trashed) { this.setInfo({ fileId: null }); fileId = null; }
         else {
           const remote = Number((m.appProperties || {}).updatedAt || 0), local = S.meta.updatedAt || 0;
-          if (remote > local) { this.apply(await this.download(fileId)); if (!quiet || this.hasData(S)) UI.toast('Dados atualizados pelo Google Drive.'); }
+          if (remote > local) { this.apply(await this.download(fileId)); if (!quiet || Store.temDados(S)) UI.toast('Dados atualizados pelo Google Drive.'); }
           else if (local > remote) await this.upload();
         }
       }
@@ -164,13 +167,13 @@ const Drive = {
   },
   /* Depois de cada alteração local */
   schedule(ms = 2500) {
-    if (!this.supported() || !this.connected()) return;
+    if (!this.supported() || !this.connected() || Fire.wanted()) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.sync(), ms);
   },
   /* Ao abrir e ao voltar para o app (no máximo a cada 20 s) */
   auto() {
-    if (!this.connected() || Date.now() - this.lastAuto < 20000) return;
+    if (!this.connected() || Fire.wanted() || Date.now() - this.lastAuto < 20000) return;
     this.lastAuto = Date.now();
     this.sync();
   },
@@ -184,40 +187,65 @@ const Drive = {
   statusText() {
     const i = this.info();
     if (this.state === 'syncing') return 'Sincronizando…';
-    if (this.state === 'needs-auth') return 'Precisa reconectar (toque em Sincronizar)';
+    if (this.state === 'needs-auth') return 'Parada: precisa reconectar';
     if (this.state === 'error') return 'Erro: ' + U.esc(this.error);
     return i.lastSync ? `Última sincronização: ${U.fmtDateTime(new Date(i.lastSync).toISOString())}` : 'Ainda não sincronizado';
   },
 
-  /* ---------- Conectar / desconectar ---------- */
-  async connect() {
+  /* ---------- Passagem para a Conta FlowFire ----------
+     O arquivo do Drive pode ter coisas que ainda não chegaram neste aparelho (feitas em outro). Elas entram antes da primeira junção com a conta.
+     Devolve false quando não deu para ler o Drive. O arquivo antigo nunca é apagado. */
+  async trazerParaConta() {
+    if (!this.connected()) return true;
     try {
-      this.setInfo({ email: '' });
-      await this.getToken(true);
-      const about = await (await this.api(`${this.API}/about?fields=user(emailAddress)`)).json();
-      const email = (about.user && about.user.emailAddress) || 'conta Google';
-      const folderId = await this.findFolder();
-      const f = await this.findFile(folderId);
-      this.setInfo({ folderId, fileId: f ? f.id : null });
-      const done = () => { this.setInfo({ email, lastSync: Date.now() }); this.error = ''; this.setState('ok'); App.render(); UI.toast(`Conectado ao Google Drive (${U.esc(email)}).`); };
-      if (!f) { await this.upload(); done(); return; }
-      const d = await this.download(f.id);
-      if (!this.hasData(S) || d.updatedAt === S.meta.updatedAt) { if (this.hasData(d.state)) this.apply(d); else await this.upload(); done(); return; }
-      if (!this.hasData(d.state)) { await this.upload(); done(); return; }
-      // Os dois lados têm dados: o usuário escolhe
-      const m = UI.modal({
-        title: 'Já existem dados no Drive',
-        body: `<p>Encontrei dados do app no seu Google Drive, salvos em <strong>${U.fmtDateTime(new Date(d.updatedAt).toISOString())}</strong> (${U.esc(d.device || 'outro aparelho')}). Este ${this.device()} também tem dados.</p>
-          <p class="muted small">Escolha qual versão vale daqui para frente. A outra é substituída.</p>`,
-        footer: `<button class="btn" data-local>Usar os deste ${this.device()}</button><span class="grow"></span><button class="btn primary" data-remote>Usar os do Drive</button>`,
-      });
-      m.el.querySelector('[data-remote]').onclick = () => { m.close(); this.apply(d); done(); };
-      m.el.querySelector('[data-local]').onclick = async () => { m.close(); S.meta.updatedAt = Date.now(); Store.save({ cloud: true, touch: false }); try { await this.upload(); done(); } catch (e) { UI.toast(U.esc(e.message), 'error'); } };
-    } catch (e) {
-      this.setInfo({ email: '' });
-      UI.toast(U.esc(e.message), 'error');
-    }
+      await this.getToken(false);
+      const { fileId } = await this.ensureIds();
+      if (!fileId) return true;
+      const d = await this.download(fileId);
+      if (d.updatedAt === this.info().syncedAt) return true;   // nada novo desde a última sincronização
+      await Copias.guardar('juntar').catch(() => {});
+      const la = Store.migrate(d.state), novo = (d.updatedAt || 0) > ((S.meta && S.meta.updatedAt) || 0);
+      Store.replace(novo ? Store.juntar(la, S, S) : Store.juntar(S, la), { fromDrive: true });
+      return true;
+    } catch (e) { console.warn('Google Drive', e); return false; }
   },
+  aposentar() {
+    if (!this.connected()) return false;
+    clearTimeout(this.timer);
+    this.setInfo({ email: '', antigo: this.info().email }); this.error = ''; this.state = 'off';
+    return true;
+  },
+
+  /* ---------- Backup manual ---------- */
+  ARQ: 'flowfire-backup_',
+  async guardarBackup() {
+    if (!Store.temDados(S)) return UI.toast('Ainda não há nada anotado para guardar.', 'warn');
+    try {
+      await this.getToken(true);
+      UI.toast('Guardando no Google Drive…');
+      const pasta = await this.findFolder(), agora = Date.now(), name = `${this.ARQ}${U.today()}_${U.nowTime().replace(':', 'h')}.json`;
+      await this.enviar({ name, mimeType: 'application/json', parents: [pasta], appProperties: { updatedAt: String(agora), resumo: Copias.resumo(S).slice(0, 90) } },
+        JSON.stringify({ app: 'gestao-rotina', formato: 1, updatedAt: agora, device: this.device(), state: Transfer.semChave(S) }));
+      UI.toast(`Backup guardado no seu Drive, na pasta "${this.pasta()}".`);
+    } catch (e) { UI.toast(e.message, 'error'); }
+  },
+  async listarBackups() {
+    const pasta = await this.findFolder();
+    const r = await this.api(`${this.API}/files?fields=files(id,name,modifiedTime,appProperties)&orderBy=${this.q('modifiedTime desc')}&pageSize=30&spaces=drive&q=${this.q(`'${pasta}' in parents and trashed=false`)}`);
+    return (await r.json()).files || [];
+  },
+  async buscarBackup() {
+    let fs;
+    try { await this.getToken(true); fs = await this.listarBackups(); } catch (e) { return UI.toast(e.message, 'error'); }
+    if (!fs.length) return UI.toast(`Não há backup do app na pasta "${this.pasta()}" do seu Drive.`, 'warn');
+    const m = UI.modal({ title: 'Backups no Google Drive', body: `<ul class="cp-lista">${fs.map(f => { const p = f.appProperties || {}, em = Number(p.updatedAt) || Date.parse(f.modifiedTime) || 0;
+      return `<li><div><strong>${em ? U.fmtDateTime(new Date(em).toISOString()) : U.esc(f.name)}</strong><small>${f.name === this.FILE ? 'Sincronização antiga' : U.esc(p.resumo || f.name)}</small></div><span><button class="btn sm" data-f="${U.esc(f.id)}">Restaurar</button></span></li>`; }).join('')}</ul>` });
+    m.el.querySelectorAll('[data-f]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { const d = await this.download(b.dataset.f); m.close(); Transfer.confirmImport(d.state); } catch (e) { b.disabled = false; UI.toast(e.message, 'error'); }
+    });
+  },
+
   disconnect() {
     UI.confirm('Desconectar o Google Drive neste aparelho? Os dados continuam aqui e no Drive, mas param de sincronizar.', () => {
       const t = this.token;
@@ -228,28 +256,22 @@ const Drive = {
     }, { okLabel: 'Desconectar' });
   },
 
-  /* Configurações → Google Drive */
-  section(sec) {
-    if (CANAL_TESTE) return sec('drive', 'Google Drive', '', '<p class="muted small">No <strong>site de teste</strong> o Google Drive fica desligado, para nada do teste mexer nos seus dados reais. Para testar com os seus dados, use <strong>Dados → Receber dados</strong> com um código gerado no app oficial.</p>');
-    if (!this.supported()) return sec('drive', 'Google Drive', '', '<p class="muted small">A sincronização pelo Google Drive funciona no app Android e no site. No link do Claude, os dados ficam salvos na sua conta Claude.</p>');
-    const i = this.info();
-    return sec('drive', 'Google Drive (sincronização)', 'Seus dados ficam no seu Google Drive e iguais no celular e no computador.', i.email ? `
-      <div class="lem-row ok">${U.icon('check', 16)}<span>Conectado como <strong>${U.esc(i.email)}</strong><br><small id="drive-st" class="muted">${this.statusText()}</small></span></div>
-      <div class="row-actions wrap"><button class="btn sm primary" data-act="driveSync">${U.icon('undo', 15)} Sincronizar agora</button><button class="btn sm ghost danger-text" data-act="driveOff">Desconectar</button></div>
-      <p class="muted small mt">O arquivo fica na pasta <strong>${this.FOLDER}</strong> do seu Drive. Vale sempre a alteração mais recente: evite editar no celular e no computador ao mesmo tempo.${Native.available() ? '' : ' Neste navegador, a conexão com o Google dura cerca de 1 hora; depois disso, toque em Sincronizar.'}</p>` : `
-      <p class="small">Conecte a sua conta Google para:</p>
-      <ul class="steps small"><li>ter os mesmos dados no app e no site, sem precisar enviar códigos;</li><li>ter uma cópia de segurança automática no seu Drive.</li></ul>
-      <div class="row-actions"><button class="btn primary" data-act="driveConnect">${U.icon('user', 15)} Conectar com o Google</button></div>
-      <p class="muted small mt">O app só enxerga a pasta “${this.FOLDER}” que ele mesmo cria no seu Drive. Seus outros arquivos continuam privados.</p>`);
+  /* Configurações → Conta: só para quem ainda está na sincronização antiga */
+  avisoAntigo() {
+    if (!this.connected() || Fire.wanted()) return '';
+    return `<div class="dv-antigo" id="cfg-drive"><p><strong>Este aparelho ainda usa a sincronização antiga, pelo Google Drive</strong> (${U.esc(this.info().email)}). <small id="drive-st" class="muted">${this.statusText()}</small></p>
+      <p class="small">Entre com o Google aqui em cima, em <strong>cada aparelho</strong> que você usa. O app traz o que está no Drive, e a conta passa a cuidar de tudo. Seu arquivo no Drive continua lá, como backup.</p>
+      <div class="row-actions wrap"><button class="btn sm" data-act="driveSync">${U.icon('undo', 15)} Sincronizar pelo Drive agora</button><button class="btn sm ghost danger-text" data-act="driveOff">Desligar</button></div></div>`;
   },
   banner() {
-    if (this.state !== 'needs-auth' || !this.connected()) return '';
-    return `<div class="alert a-accent drive-banner">${U.icon('undo')}<span>Reconecte o Google Drive para continuar sincronizando os dados.</span><button class="btn sm primary" data-act="driveSync">Sincronizar</button></div>`;
+    if (this.state !== 'needs-auth' || !this.connected() || Fire.wanted()) return '';
+    return `<div class="alert a-accent drive-banner">${U.icon('undo')}<span>A sincronização pelo Google Drive parou. Entre na Conta FlowFire: ela sincroniza sozinha.</span><button class="btn sm primary" data-act="cfgJump" data-id="conta">Ver como</button><button class="btn sm ghost" data-act="driveSync">Reconectar o Drive</button></div>`;
   },
 };
 
 Object.assign(Actions, {
-  driveConnect() { Drive.connect(); },
+  driveGuardar() { Drive.guardarBackup(); },
+  driveBuscar() { Drive.buscarBackup(); },
   driveSync() { Drive.sync({ interactive: true, quiet: false }).then(() => { if (Drive.state === 'ok') UI.toast('Sincronizado com o Google Drive.'); }); },
   driveOff() { Drive.disconnect(); },
 });

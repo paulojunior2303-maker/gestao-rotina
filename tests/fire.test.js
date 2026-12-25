@@ -39,14 +39,25 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await B.evaluate(() => { location.hash = '#tarefas'; }); await W(B);
   check(await A.evaluate(() => Store.load ? JSON.parse(localStorage.getItem(STORAGE_KEY)).tasks.length : 0) === 2, 'o que chega da nuvem também fica salvo no aparelho (funciona sem internet)');
 
-  console.log('\n[4] Aparelho com dados diferentes: pergunta qual versão manter');
+  console.log('\n[4] Aparelho com dados diferentes: pergunta, e o padrão é juntar');
   const C = await device('C');
   await C.evaluate(() => { S.tasks.push({ id: 'c1', title: 'Tarefa só do computador', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() }); commit(); location.hash = '#config'; });
   await W(C);
   await C.click('[data-act=fireEntrar]'); await W(C, 800);
-  check((await C.textContent('.modal-wrap.open')).includes('Qual versão você quer manter'), 'mostra "Juntar os dados" com as duas opções');
+  check(await C.locator('.modal-wrap.open .btn.primary[data-juntar]').count() === 1, 'mostra "Juntar os dados", com juntar em destaque');
+  await C.screenshot({ path: require('path').join(__dirname, 'output/conta-juntar.png') });
   await C.click('.modal-wrap.open [data-nuvem]'); await W(C, 800);
   check(await titles(C) === 'Cobrar relatório|Tarefa do celular', '"Usar a da nuvem" troca os dados deste aparelho pelos da conta');
+
+  check((await C.evaluate(async () => (await Copias.ler((await Copias.listar()).find(x => x.motivo === 'juntar').id)).tasks[0].title)) === 'Tarefa só do computador', 'a versão que saiu fica nas cópias de segurança');
+  const E = await device('E');
+  await E.evaluate(t => { S.tasks.push(t); S.settings.technicians.push({ id: 'p9', name: 'Pessoa do E' }); S.settings.workStart = '05:00'; commit(); location.hash = '#config'; }, { id: 'e1', title: 'Tarefa do E', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() });
+  await W(E); await E.click('[data-act=fireEntrar]'); await W(E, 800);
+  await E.click('.modal-wrap.open [data-juntar]'); await W(E, 1000);
+  check(await titles(E) === 'Cobrar relatório|Tarefa do E|Tarefa do celular' && nuvem.u1.tasks.v.includes('Tarefa do E'), '"Juntar os dois" fica com as tarefas dos dois lados e sobe o resultado');
+  check(await E.evaluate(() => S.routine.length === 12 && S.settings.workStart === '08:00' && S.settings.technicians.some(t => t.name === 'Pessoa do E')), 'rotina e configurações são as da nuvem; as pessoas da equipe se somam');
+  await E.evaluate(() => { S.tasks = S.tasks.filter(t => t.id !== 'e1'); commit(); }); await W(E, 1800);
+  check(await titles(A) === 'Cobrar relatório|Tarefa do celular', 'apagar depois de juntar vale nos outros aparelhos');
 
   console.log('\n[5] Sair e reabrir');
   await C.reload(); await W(C, 1200);

@@ -21,7 +21,7 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   const real = await p.evaluate(() => JSON.parse(localStorage.getItem('gestao-rotina-wibicam:v1')));
   check(real.tasks.some(t => t.title === 'Tarefa REAL') && !real.tasks.some(t => t.title === 'Tarefa de TESTE'), 'mexer no teste não altera os dados oficiais');
   await p.evaluate(() => location.hash = '#config'); await p.waitForTimeout(300);
-  check((await p.textContent('#cfg-drive')).includes('site de teste') && await p.locator('[data-act=driveConnect]').count() === 0, 'Google Drive desligado no teste');
+  check(await p.evaluate(() => { localStorage.setItem('gr-drive', JSON.stringify({ email: 'real@exemplo.com' })); const r = !Drive.connected() && Drive.pasta() === 'Gestão de Rotina (teste)'; localStorage.removeItem('gr-drive'); return r; }), 'teste: não sincroniza com o Drive real; o backup manual usa outra pasta');
   check(await p.locator('#bottom-nav a').count() === 4 && await p.locator('#fab').isVisible(), 'teste: barra de baixo com 4 telas e o + no meio, também em Configurações');
   await p.evaluate(() => location.hash = '#dashboard'); await p.waitForTimeout(300);
   check(await p.locator('#bottom-nav a[href="#mais"]').count() === 1 && await p.locator('.in-tab').count() === 2, 'teste: abas Hoje e Mês e o botão Mais');

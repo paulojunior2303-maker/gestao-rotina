@@ -39,24 +39,30 @@ Views.config = {
 
     ${Reminders.section(sec)}
 
-    ${sec('dados', 'Dados e armazenamento', `Os dados ficam salvos ${Guide.whereData()} (~${lsSize} KB)${Drive.connected() ? ' e sincronizados com o seu Google Drive.' : `. Cada versão (app Android, site) guarda os seus próprios dados${Fire.supported() ? '; entre na Conta FlowFire (acima) para deixá-los iguais' : ''}.`}`, `
+    ${sec('dados', 'Dados e backup', `Seus dados ficam salvos ${Guide.whereData()} (~${lsSize} KB).${Fire.wanted() ? '' : Fire.supported() ? ' Para ter os mesmos dados em outro aparelho, entre na Conta FlowFire, logo acima.' : Cloud.available() ? ' <strong>Este link é uma cópia à parte</strong>: não conversa com o app nem com o site. Para levar os dados daqui, use o backup abaixo.' : ''}`, `
       <h4>Cópias de segurança automáticas</h4>
       <p class="muted small">O app guarda uma cópia por dia e outra antes de receber, juntar, restaurar ou apagar dados.</p>
       <div class="row-actions wrap">
         <button class="btn" data-act="cpVer">${U.icon('undo', 15)} Ver cópias</button>
         <button class="btn" data-act="cpGuardar">${U.icon('check', 15)} Guardar cópia agora</button>
       </div>
-      <h4>Levar dados para outra versão ou aparelho</h4>
-      <p class="muted small">Gera um <strong>código de texto</strong> com todos os seus dados. Mande para você mesmo (WhatsApp, e-mail, Keep) e cole na outra versão.</p>
+      <h4>Backup fora do aparelho</h4>
+      <p class="muted small">Guarde um de vez em quando: serve se você perder o celular ou limpar o app.</p>
       <div class="row-actions wrap">
-        <button class="btn primary" data-act="xferOut">${U.icon('arrow', 15)} Enviar meus dados</button>
-        <button class="btn" data-act="xferIn">${U.icon('download', 15)} Receber dados</button>
+        <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar arquivo</button>
+        <label class="btn">${U.icon('upload', 15)} Importar arquivo<input type="file" data-change="dataImport" hidden></label>
       </div>
-      <h4>Backup em arquivo</h4>
-      <div class="row-actions wrap">
-        <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar backup (arquivo)</button>
-        <label class="btn">${U.icon('upload', 15)} Importar backup<input type="file" data-change="dataImport" hidden></label>
-      </div>
+      ${Drive.supported() ? `<div class="row-actions wrap">
+        <button class="btn" data-act="driveGuardar">${U.icon('download', 15)} Guardar no Google Drive</button>
+        <button class="btn" data-act="driveBuscar">${U.icon('upload', 15)} Buscar no Drive</button>
+      </div>` : ''}
+      <details class="ia-help" ${Fire.supported() ? '' : 'open'}><summary>Enviar os dados como texto</summary>
+        <p class="muted small">Gera um <strong>código</strong> com todos os seus dados, para mandar pelo WhatsApp ou e-mail e colar em outro aparelho.</p>
+        <div class="row-actions wrap">
+          <button class="btn" data-act="xferOut">${U.icon('arrow', 15)} Enviar meus dados</button>
+          <button class="btn" data-act="xferIn">${U.icon('download', 15)} Receber dados</button>
+        </div>
+      </details>
       <h4>Dados de demonstração</h4>
       <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
       <div class="row-actions wrap">
@@ -83,7 +89,7 @@ Views.config = {
         <li>Abra <strong>aistudio.google.com</strong> e entre com sua conta Google.</li>
         <li>Toque em <strong>Get API key</strong> e depois em <strong>Create API key</strong>.</li>
         <li>Copie a chave e cole no campo acima.</li></ol></details>
-      <p class="muted small mt">A chave fica guardada neste aparelho e na sua conta (FlowFire/Drive), mas <strong>não vai</strong> no arquivo de backup nem no código de transferência. O app só manda algo para a IA quando você grava, envia um áudio ou toca em “Preencher com IA”. No plano gratuito, o Google pode usar o conteúdo para treinar os modelos; para evitar, ative o faturamento no AI Studio.</p>`)}
+      <p class="muted small mt">A chave fica guardada neste aparelho e na sua conta FlowFire, mas <strong>não vai</strong> no arquivo de backup nem no código de transferência. O app só manda algo para a IA quando você grava, envia um áudio ou toca em “Preencher com IA”. No plano gratuito, o Google pode usar o conteúdo para treinar os modelos; para evitar, ative o faturamento no AI Studio.</p>`)}
 
     ${dob(`${U.esc(st.workStart)} às ${U.esc(st.workEnd)}`)('jornada', 'Jornada de trabalho', 'Horários usados para alertas de “fora do expediente” e para encaixar imprevistos.', `
       <form class="form-grid cfg-form" data-submit="cfgJornada">
@@ -121,7 +127,6 @@ Views.config = {
       <div class="cfg-list">${st.technicians.length ? st.technicians.map(t => `<div class="cfg-item"><input type="text" value="${U.esc(t.name)}" data-change="tecName" data-id="${t.id}">${H.demo(t)}<button class="icon-btn xs" data-act="tecDel" data-id="${t.id}">${U.icon('trash', 14)}</button></div>`).join('') : '<p class="muted small">Ninguém cadastrado ainda.</p>'}</div>
       <form class="inline-add" data-submit="tecAdd"><input name="name" placeholder="Nome da pessoa…" required><button class="btn sm">${U.icon('plus', 15)} Adicionar</button></form>`)}
 
-    ${Drive.section(dob(CANAL_TESTE ? 'Desligado no teste' : !Drive.supported() ? 'Não disponível aqui' : Drive.connected() ? 'Conectado' : 'Não conectado'))}
     </section>`;
   },
 };
