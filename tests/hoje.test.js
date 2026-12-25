@@ -106,7 +106,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator('.in-tab.active').textContent() === 'Hoje', 'o botão Hoje da barra sempre abre a aba Hoje');
 
   console.log('\n[6] Agenda com o relógio a um toque');
-  await tap('.in-ag');
+  await tap('#bottom-nav a[href="#agenda"]');
   check(await p.textContent('#page-title') === 'Agenda' && await p.locator('.rlx-svg').count() === 1, 'o botão Agenda abre a agenda de hoje com o relógio');
   await go('dashboard');
 

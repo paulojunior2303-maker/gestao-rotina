@@ -1,23 +1,27 @@
 'use strict';
 /* Inicialização, navegação e delegação de eventos */
-/* Menu lateral (no celular só o que não está na barra de baixo) e barra de baixo com o botão Gravar no meio */
+/* Menu lateral (só no computador) e barra de baixo (só no celular), issue #2, Fase 4.
+   Barra: Hoje · Tarefas · + · Agenda · Mais. O que não é do dia a dia (MAIS) fica na tela "Mais". */
+const MAIS = ['imprevistos', 'gravacoes', 'config', 'guia'];
 const NAV_GROUPS = [
-  ['Dia a dia', ['dashboard', 'gravacoes', 'tarefas', 'imprevistos']],
-  ['Ajustes', ['config', 'guia']],
+  ['Dia a dia', ['dashboard', 'tarefas', 'agenda']],
+  ['Mais', MAIS],
 ];
-/* Barra de baixo (pedido do usuário): Hoje, Gravações, Gravar, Tarefas e Imprevistos.
-   A agenda do dia (#agenda, relógio e linha do tempo) não tem botão: abre pela tela inicial ("Agenda"). */
-const BOTTOM = ['dashboard', 'gravacoes', 'REC', 'tarefas', 'imprevistos'];
-const routeVisible = id => id === 'agenda' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
-const navAtual = r => r === 'agenda' ? 'dashboard' : r;
-/* Botão flutuante "+": o que ele cria depende da tela */
+/* 'ADD' é o lugar do "+": o botão é o #fab, que no celular fica no meio da barra */
+const BOTTOM = ['dashboard', 'tarefas', 'ADD', 'agenda', 'mais'];
+const routeVisible = id => id === 'mais' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
+/* Botão aceso na barra de baixo */
+const naBarra = r => MAIS.includes(r) ? 'mais' : r;
+/* Botão "+": o que ele cria depende da tela. No celular fica sempre no meio da barra; no computador é flutuante
+   e não aparece nas telas sem nada para adicionar (nelas, no celular, ele anota uma tarefa). */
 const FAB = {
   act(route) { const v = Views[route]; return v && v.fab ? (typeof v.fab === 'function' ? v.fab() : v.fab) : null; },
   render(route) {
     const el = document.getElementById('fab'); if (!el) return;
-    const f = this.act(route);
-    el.hidden = !f;
-    if (f) { el.dataset.act = f.act; el.setAttribute('aria-label', f.label); el.title = f.label; Object.keys(el.dataset).filter(k => k !== 'act').forEach(k => delete el.dataset[k]); Object.assign(el.dataset, f.data || {}); }
+    const f = this.act(route) || { act: 'quickAdd', label: 'Adicionar' };
+    el.classList.toggle('so-barra', !this.act(route));
+    el.dataset.act = f.act; el.setAttribute('aria-label', f.label); el.title = f.label;
+    Object.keys(el.dataset).filter(k => k !== 'act').forEach(k => delete el.dataset[k]); Object.assign(el.dataset, f.data || {});
   },
 };
 
@@ -37,19 +41,20 @@ const App = {
     this.params = Object.fromEntries(new URLSearchParams(qs || ''));
   },
 
-  renderNav() {
-    const occOpen = S.occurrences.filter(o => OPEN(o.status)).length;
-    const late = S.tasks.filter(D.taskLate).length;
-    const badge = id => id === 'imprevistos' && occOpen ? `<span class="nav-badge">${occOpen}</span>` : id === 'tarefas' && late ? `<span class="nav-badge">${late}</span>` : '';
-    document.getElementById('nav').innerHTML = NAV_GROUPS.map(([g, ids]) => [g, ids.filter(routeVisible)]).filter(([, ids]) => ids.length).map(([g, ids]) => `<div class="nav-group"><span class="nav-g">${g}</span>${ids.map(id => `<a href="#${id}" class="${navAtual(this.route) === id ? 'active' : ''} ${BOTTOM.includes(id) ? 'in-bottom' : ''}"${navAtual(this.route) === id ? ' aria-current="page"' : ''}>${U.icon(Views[id].icon)}<span>${Views[id].nav}</span>${badge(id)}</a>`).join('')}</div>`).join('');
+  /* Números ao lado das telas: imprevistos abertos e tarefas atrasadas. "Mais" soma o que está dentro dela */
+  badge(id) {
+    if (id === 'imprevistos' || id === 'mais') return S.occurrences.filter(o => OPEN(o.status)).length;
+    return id === 'tarefas' ? S.tasks.filter(D.taskLate).length : 0;
+  },
+  badgeHtml(id) {
+    const n = this.badge(id);
+    return n ? `<span class="nav-badge">${n}<span class="so-leitor"> ${id === 'tarefas' ? (n === 1 ? 'atrasada' : 'atrasadas') : n === 1 ? 'imprevisto aberto' : 'imprevistos abertos'}</span></span>` : '';
+  },
+  /* Onde os dados estão sendo salvos (rodapé do menu, no computador; tela "Mais", no celular) */
+  statusHtml() {
     const dv = typeof Drive !== 'undefined' && Drive.connected() ? Drive.state : '';
     const fv = typeof Fire !== 'undefined' && Fire.wanted() ? Fire.state : '';
-    document.getElementById('menu-btn').classList.toggle('has-badge', occOpen + late > 0);
-    document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'REC' ? `<button class="bn-rec ${Gravador.recording() ? 'on' : ''}" data-act="${Gravador.recording() ? 'gvTela' : 'gvRec'}" aria-label="${Gravador.recording() ? 'Abrir a gravação' : 'Gravar reunião ou feedback'}"><span class="bn-rec-c">${U.icon(Gravador.recording() ? 'stop' : 'mic', 24)}</span><span class="bn-rec-t">${Gravador.recording() ? Gravador.fmt(Gravador.elapsed()) : 'Gravar'}</span></button>` : `<a href="#${id}" class="${navAtual(this.route) === id ? 'active' : ''}"${navAtual(this.route) === id ? ' aria-current="page"' : ''}><span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].bnav || Views[id].nav}</span>${badge(id)}</a>`).join('');
-    FAB.render(this.route);
-    const sub = document.getElementById('brand-sub'); if (sub) sub.textContent = (S.settings.empresa || '').trim() || 'Calma Pae!';
-    document.getElementById('storage-status').innerHTML =
-      fv === 'on' ? '<span class="dot-ok"></span> Sincronizado com a sua conta'
+    return fv === 'on' ? '<span class="dot-ok"></span> Sincronizado com a sua conta'
       : fv === 'syncing' || fv === 'loading' ? '<span class="dot-wait"></span> Sincronizando com a sua conta…'
       : fv === 'error' ? '<span class="dot-err"></span> Conta: erro ao sincronizar'
       : fv === 'needs-auth' ? '<span class="dot-wait"></span> Conta: entre de novo'
@@ -61,6 +66,17 @@ const App = {
       : Cloud.state === 'connecting' ? '<span class="dot-wait"></span> Conectando…'
       : Store.persistent ? `<span class="dot-ok"></span> Dados salvos neste ${Native.available() ? 'aparelho' : 'navegador'}`
       : '<span class="dot-err"></span> Sem onde salvar: você perde os dados ao fechar';
+  },
+
+  renderNav() {
+    const link = (id, atual, html) => `<a href="#${id}" class="${atual ? 'active' : ''}"${atual ? ' aria-current="page"' : ''}>${html}</a>`;
+    document.getElementById('nav').innerHTML = NAV_GROUPS.map(([g, ids]) => `<div class="nav-group"><span class="nav-g">${g}</span>${ids.map(id => link(id, this.route === id, `${U.icon(Views[id].icon)}<span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('')}</div>`).join('');
+    document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'ADD' ? '<span class="bn-vao" aria-hidden="true"></span>' : link(id, naBarra(this.route) === id, `<span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('');
+    FAB.render(this.route);
+    const sub = document.getElementById('brand-sub'); if (sub) sub.textContent = (S.settings.empresa || '').trim() || 'Calma Pae!';
+    const st = this.statusHtml(), mais = document.getElementById('mais-dados');
+    document.getElementById('storage-status').innerHTML = st;
+    if (mais) mais.innerHTML = st;
   },
 
   render(opts = {}) {
@@ -109,8 +125,8 @@ const App = {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Cloud.pull(); });
     }
     this.parseHash();
-    window.addEventListener('hashchange', () => { this.parseHash(); this.closeMenu(); this.render({ resetScroll: true }); });
-    // O "+" sai da frente enquanto a pessoa rola para baixo (não cobre os botões da lista);
+    window.addEventListener('hashchange', () => { this.parseHash(); this.render({ resetScroll: true }); });
+    // Computador: o "+" flutuante sai da frente enquanto a pessoa rola para baixo (não cobre os botões da lista);
     // volta ao rolar para cima, no fim da página ou ao trocar de tela
     let lastY = 0;
     window.addEventListener('scroll', () => {
@@ -123,8 +139,9 @@ const App = {
     document.addEventListener('click', e => {
       const l = e.target.closest && e.target.closest('#nav a, #bottom-nav a');
       if (l && l.getAttribute('href') === '#dashboard') this.ui.inicio = 'hoje';   // o botão "Hoje" sempre abre a aba Hoje
+      if (l && l.getAttribute('href') === '#agenda') this.ui.agendaDate = U.today();   // e o botão "Agenda", o dia de hoje
       if (!l || l.getAttribute('href') !== '#' + this.route) return;
-      this.ui.gvId = null; this.closeMenu(); this.render({ resetScroll: true });
+      this.ui.gvId = null; this.render({ resetScroll: true });
     });
 
     // Delegação de eventos: data-act (clique), data-change, data-input, data-submit
@@ -155,19 +172,6 @@ const App = {
       e.preventDefault();
       if (Actions[f.dataset.submit]) Actions[f.dataset.submit]({ ...f.dataset }, f, e);
     });
-
-    document.getElementById('menu-btn').addEventListener('click', () => this.openMenu());
-    document.getElementById('backdrop').addEventListener('click', () => this.closeMenu());
-    // Celular: arrastar da borda esquerda abre o menu; arrastar para a esquerda fecha
-    let sx = null, sy = 0;
-    document.addEventListener('touchstart', e => { const t = e.touches[0]; sx = (t.clientX < 24 || document.body.classList.contains('menu-open')) && !document.querySelector('.modal-wrap') ? t.clientX : null; sy = t.clientY; }, { passive: true });
-    document.addEventListener('touchend', e => {
-      if (sx === null) return;
-      const t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy); sx = null;
-      if (dy > 60) return;
-      if (dx > 60 && !document.body.classList.contains('menu-open')) this.openMenu();
-      else if (dx < -60 && document.body.classList.contains('menu-open')) this.closeMenu();
-    }, { passive: true });
 
     // Relógio e atualização periódica (status "agora"/"atrasada")
     // Relógio do topo: na tela inicial mostra a hora (a data já está no título); nas outras, dia e hora
@@ -203,8 +207,6 @@ const App = {
     if (!CANAL_TESTE && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !Cloud.available() && !Native.available()) navigator.serviceWorker.register('sw.js').catch(() => {});
   },
   go(route) { if (this.route === route) this.render({ resetScroll: true }); else location.hash = '#' + route; },
-  openMenu() { document.body.classList.add('menu-open'); },
-  closeMenu() { document.body.classList.remove('menu-open'); },
 };
 
 /* Tema claro/escuro (Configurações → Aparência) */
@@ -238,7 +240,6 @@ const Theme = {
 /* Salva e redesenha a tela atual */
 function commit() { Store.save(); App.render(); }
 
-Actions.openMenu = () => App.openMenu();
 Actions.goAgenda = ({ d }) => { App.ui.agendaDate = d; App.go('agenda'); };
 Actions.goTasks = ({ status, period }) => { App.ui.taskF = { q: '', status, priority: '', category: '', period: period || '', from: '', to: '' }; App.go('tarefas'); };
 

@@ -38,13 +38,13 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const tdec = await gv.locator('.blk-title').evaluate(e => getComputedStyle(e).textDecorationLine);
   check(tdec === 'none', 'título da gravação sem risco');
   // + discreto e que sai da frente ao rolar para baixo
-  check(await p.locator('#fab').evaluate(e => !getComputedStyle(e).backgroundImage.includes('gradient')), 'o + não é mais o botão roxo brilhante (o Gravar é o principal)');
+  const meio = await p.evaluate(() => { const f = document.querySelector('#fab').getBoundingClientRect(), n = document.querySelector('#bottom-nav').getBoundingClientRect(); return { dx: Math.abs((f.left + f.right) / 2 - (n.left + n.right) / 2), dentro: f.bottom <= n.bottom && f.top < n.top + 10, larg: f.width, sobre: [...document.querySelectorAll('#bottom-nav a')].some(a => { const r = a.getBoundingClientRect(); return r.left < f.right && f.left < r.right; }) }; });
+  check(meio.dx < 1 && meio.dentro && meio.larg >= 44 && !meio.sobre, 'o + fica no meio da barra de baixo, sem encostar nos outros botões');
   await go('tarefas'); await p.evaluate(() => { for (let i = 0; i < 12; i++) S.tasks.push({ id: 'x' + i, title: 'Tarefa ' + i, status: 'pendente', priority: 'media', category: 'administrativo', createdAt: new Date().toISOString() }); commit(); });
   await p.evaluate(() => window.scrollTo(0, 0)); await W(100);
   await p.mouse.wheel(0, 300); await p.evaluate(() => window.scrollBy(0, 300)); await W(400);
-  check(await p.evaluate(() => document.body.classList.contains('fab-off')), 'rolando para baixo, o + sai da frente');
+  check(await p.locator('#fab').evaluate(e => getComputedStyle(e).opacity) === '1', 'rolando para baixo, o + continua na barra');
   await p.evaluate(() => window.scrollBy(0, -200)); await W(400);
-  check(!(await p.evaluate(() => document.body.classList.contains('fab-off'))), 'rolando para cima, o + volta');
   await p.evaluate(() => window.scrollTo(0, 0)); await W(200);
   // botões de pelo menos 44 px no celular
   const peq = await p.evaluate(() => [...document.querySelectorAll('.topbar .icon-btn, .task .icon-btn')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).length);

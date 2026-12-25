@@ -81,7 +81,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { location.hash = '#agenda'; }); await W(300);
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, '…e no topo da agenda do dia');
   await p.evaluate(() => { location.hash = '#dashboard'; }); await W(300);
-  check(await p.locator('.oc-card').count() === 0 && (await p.textContent('#bottom-nav a[href="#imprevistos"] .nav-badge')) === '1', '…mas não na tela inicial (Fase 2): lá fica só o número em Imprevistos, na barra');
+  check(await p.locator('.oc-card').count() === 0 && (await p.textContent('#bottom-nav a[href="#mais"] .nav-badge')) === '1 imprevisto aberto', '…mas não na tela inicial (Fase 2): lá fica só o número em Mais, na barra');
   await p.tap('.in-tab[data-v=mes]'); await W(300);
   check(await p.locator('.calx-d.today.has-occ').count() === 1, 'na aba Mês, o dia de hoje fica marcado em vermelho');
   await p.evaluate(() => { location.hash = '#agenda'; }); await W(300);

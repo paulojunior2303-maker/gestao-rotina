@@ -45,6 +45,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const M = '.modal-wrap.open';
   const tap = async sel => { await p.locator(sel).first().tap(); await W(); };
   const go = async r => { await p.evaluate(r => { location.hash = '#' + r; }, r); await W(); };
+  // Gravar saiu da barra de baixo (Fase 4): fica em Mais → Gravações
+  const gravacoes = async () => { await tap('#bottom-nav a[href="#mais"]'); await tap('.mais-it[href="#gravacoes"]'); };
+  const gravar = async () => { await gravacoes(); await tap('.gv-rec-big'); };
   const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('gestao-rotina-wibicam:v1:enxuto')));
   const rapido = () => p.evaluate(() => { Gravador.SEG_MS = 3000; Gravador.SLICE_MS = 500; });
   const espera = async (fn, ms = 20000, msg = '', arg) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn, arg).catch(() => false)) return true; await W(300); } throw new Error('FALHOU (tempo esgotado): ' + msg); };
@@ -59,18 +62,16 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator('.in-tab.active[data-v=hoje]').count() === 1 && await p.locator('.cal-home, .gv-rec-big, .gv-rel-btn, .gv-att').count() === 0, 'abre na aba Hoje, sem calendário nem gravações');
   await tap('.in-tab[data-v=mes]');
   check(await p.locator('.cal-home .calx-month').count() === 1 || await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'aba Mês é o calendário do mês inteiro');
-  await go('gravacoes'); check(!(await p.locator('.gv-rec-big').isVisible()), 'no celular não há o botão grande repetido (o Gravar fica na barra de baixo)');
-  const lado = await p.$$eval('#nav a', as => as.filter(a => getComputedStyle(a).display !== 'none').map(a => a.getAttribute('href')));
-  check(lado.join(' ') === '#config #guia', `menu lateral sem repetir a barra de baixo: ${lado.join(' ')}`);
-  check(await p.locator('#bottom-nav > *').count() === 5 && await p.locator('#bottom-nav .bn-rec').count() === 1, 'barra de baixo: Hoje, Gravações, Gravar, Tarefas, Imprevistos');
+  await tap('#bottom-nav a[href="#mais"]'); await tap('.mais-it[href="#gravacoes"]');
+  check(await p.locator('.gv-rec-big').isVisible(), 'Mais → Gravações: o botão grande de gravar (saiu da barra de baixo)');
   const menu = await p.$$eval('#nav a', as => as.map(a => a.getAttribute('href')));
-  check(!menu.some(h => /jornada|indicadores|projetos|equipe|checklists|pessoas|semana|reunioes/.test(h)) && menu.length === 6, `menu enxuto (${menu.length} telas): ${menu.join(' ')}`);
+  check(!menu.some(h => /jornada|indicadores|projetos|equipe|checklists|pessoas|semana|reunioes/.test(h)) && menu.length === 7, `menu enxuto (${menu.length} telas): ${menu.join(' ')}`);
   await go('jornada'); check(await p.locator('.cal-home').count() === 1, 'telas retiradas voltam para a tela inicial');
   check(await p.locator('.jg-card').count() === 0, 'sem cartão do jogo');
   await p.screenshot({ path: OUT + '/enxuto-1-calendario.png' }); await fits('Calendário');
 
   console.log('\n[2] Gravar com um toque');
-  await tap('#bottom-nav .bn-rec');
+  await gravar();
   const opts = await p.$$eval(`${M} .sheet-item`, a => a.map(x => x.textContent.trim()));
   check(opts.length === 4 && /Reunião/.test(opts[0]) && /Feedback/.test(opts[1]) && /Relatório do dia/.test(opts[2]) && /Áudio ou texto/.test(opts[3]) && !(await p.evaluate(() => Gravador.recording())), 'Gravar abre as opções (Reunião, Feedback, Relatório do dia, Áudio ou texto) e ainda não grava');
   await p.screenshot({ path: OUT + '/enxuto-0-opcoes.png' });
@@ -81,7 +82,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(true, 'partes fechadas e transcritas enquanto grava');
   await p.screenshot({ path: OUT + '/enxuto-2-gravando.png' }); await fits('Gravando');
   await tap(`${M} [data-min]`);
-  check(await p.locator('.gv-bar').count() === 1 && await p.locator('#bottom-nav .bn-rec.on').count() === 1, 'dá para usar o app gravando (barra vermelha e botão com o tempo)');
+  check(await p.locator('.gv-bar .gv-bar-t').count() === 1 && await p.locator('.gv-bar').evaluate(e => { window.scrollTo(0, 400); const r = e.getBoundingClientRect(), t = document.querySelector('.topbar').getBoundingClientRect(); const ok = r.top >= t.bottom - 1 && r.top < 200; window.scrollTo(0, 0); return ok; }), 'dá para usar o app gravando (barra vermelha com o tempo)');
   await tap('.gv-bar');
   await tap(`${M} [data-stop]`); await W(800);
   check(await p.locator(`${M} h2`, { hasText: 'Qual foi o assunto' }).count() === 1 && await p.locator(`${M} input[name=tipo][value=reuniao]:checked`).count() === 1, 'ao encerrar, pede os detalhes da reunião (dá para deixar para depois)');
@@ -108,8 +109,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[3] Descrever depois como feedback');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));   // aviso por cima da barra
-  await tap('#bottom-nav a[href="#gravacoes"]');
-  check(await p.locator('.gv-card').count() === 1, 'tocar em Gravações de novo volta para a lista');
+  await gravacoes();
+  check(await p.locator('.gv-card').count() === 1, 'Mais → Gravações volta para a lista');
   await tap('.gv-card');
   await tap('[data-act=gvDesc]');
   await p.locator(`${M} input[name=tipo][value=feedback]`).check(); await W(150);
@@ -123,7 +124,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[4] Sem internet: o áudio espera e transcreve quando volta');
   const tr0 = tr;
   await ctx.setOffline(true);
-  await go('dashboard'); await tap('#bottom-nav .bn-rec'); await tap(`${M} .sheet-item:has-text("Reunião")`);
+  await go('dashboard'); await gravar(); await tap(`${M} .sheet-item:has-text("Reunião")`);
   await espera(() => Gravador.cur && Gravador.cur.g.partes.length >= 2, 10000, 'gravando sem internet');
   await tap(`${M} [data-stop]`); await W(800);
   await p.locator(`${M} .btn`, { hasText: 'Descrever depois' }).tap(); await W(600);
@@ -138,7 +139,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(true, 'internet voltou: transcreveu e resumiu sozinho');
 
   console.log('\n[5] App fechou no meio da gravação');
-  await go('dashboard'); await tap('#bottom-nav .bn-rec'); await tap(`${M} .sheet-item:has-text("Reunião")`);
+  await go('dashboard'); await gravar(); await tap(`${M} .sheet-item:has-text("Reunião")`);
   await espera(() => Gravador.cur && Gravador.cur.g.partes.length >= 2, 10000, 'segunda parte começando');
   await W(1600);   // pedaços da parte em andamento já salvos
   const gid = await p.evaluate(() => Gravador.cur.g.id);
@@ -167,7 +168,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await espera(() => { const g = S.gravacoes.find(x => x.tipo === 'relatorio'); return g && g.status === 'pronta'; }, 20000, 'relatório pronto');
   check(ia.rel === 1 && ia.relCtx, 'a IA recebe o relato e o que o app já sabe do dia');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
-  await tap('#bottom-nav a[href="#gravacoes"]');
+  await gravacoes();
   await p.locator('.gv-card', { hasText: 'Relatório do dia' }).tap(); await W(400);
   check((await p.textContent('.ata.pre')).includes('RELATÓRIO DIÁRIO') && await p.locator('a[href^="https://wa.me/?text=REL"]').count() === 1, 'relatório pronto para enviar pelo WhatsApp ou copiar');
   check(await p.locator('.rl-it').count() === 6 && await p.locator('.rl-it input:checked').count() === 5, '6 itens identificados; o que já foi feito (menos imprevisto) fica desmarcado');
@@ -191,7 +192,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[8] Gravar feedback');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
-  await tap('#bottom-nav .bn-rec'); await tap(`${M} .sheet-item:has-text("Feedback")`);
+  await gravar(); await tap(`${M} .sheet-item:has-text("Feedback")`);
   check(await p.locator(`${M} h2`, { hasText: 'Gravando o feedback' }).count() === 1, 'escolheu Feedback: grava na hora');
   await espera(() => Gravador.cur && Gravador.cur.g.partes.length >= 1, 8000, 'gravando feedback'); await W(1200);
   await tap(`${M} [data-stop]`); await W(800);
@@ -209,7 +210,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await go('config');
   check(await p.inputValue('[data-change=cfgUsuario]') === 'Paulo Júnior', 'Configurações → Você mostra o nome (dá para mudar)');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
-  await go('dashboard'); await tap('#bottom-nav .bn-rec'); await tap(`${M} .sheet-item:has-text("Relatório do dia")`);
+  await go('dashboard'); await gravar(); await tap(`${M} .sheet-item:has-text("Relatório do dia")`);
   await espera(() => Gravador.cur && Gravador.cur.g.partes.length >= 1, 8000, 'gravando relatório com nome'); await W(1200);
   await tap(`${M} [data-stop]`); await W(600);
   await espera(() => S.gravacoes.filter(g => g.tipo === 'relatorio' && g.status === 'pronta').length === 2, 20000, 'segundo relatório pronto');
@@ -226,7 +227,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[10] Áudio ou texto: vários áudios e texto juntos');
   await p.evaluate(() => { App.ui.gvId = null; location.hash = '#dashboard'; App.render(); document.querySelectorAll('.toast').forEach(t => t.remove()); }); await W(300);
-  await tap('#bottom-nav .bn-rec');
+  await gravar();
   check(await p.locator(`${M} .sheet-item`, { hasText: 'Áudio ou texto' }).count() === 1 && await p.locator(`${M} .sheet-item`, { hasText: 'Colar' }).count() === 0, 'Gravar: uma opção só para áudio e texto');
   await tap(`${M} .sheet-item:has-text("Áudio ou texto")`);
   check(await p.locator(`${M} h2`, { hasText: 'Áudio ou texto' }).count() === 1 && await p.locator(`${M} [name=pdTexto]`).count() === 1, 'abre a tela única "Áudio ou texto"');

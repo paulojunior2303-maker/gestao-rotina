@@ -1,12 +1,12 @@
 /* Service worker: permite uso offline quando o app é servido via http(s) */
-const CACHE = 'gestao-rotina-v8';
+const CACHE = 'gestao-rotina-v9';
 /* Arquivos guardados para usar sem internet. Precisa bater com os <script> do index.html (tests/iphone.test.js confere). */
 const FILES = [
   './', './index.html', './css/styles.css', './fonts/geist.woff2', './fonts/bricolage-grotesque.woff2', './icon.svg',
   './icon-180.png', './icon-512.png', './manifest.webmanifest', './js/utils.js', './js/store.js', './js/ui.js',
   './js/cloud.js', './js/native.js', './js/transfer.js', './js/lembretes.js', './js/ia.js', './js/drive.js',
   './js/fire.js', './js/calendar.js', './js/relogio.js', './js/views/dashboard.js', './js/views/agenda.js', './js/views/imprevistos.js', './js/views/mensal.js',
-  './js/views/reunioes.js', './js/views/feedbacks.js', './js/gravador.js', './js/views/tarefas.js', './js/views/config.js', './js/views/guia.js',
+  './js/views/reunioes.js', './js/views/feedbacks.js', './js/gravador.js', './js/views/tarefas.js', './js/views/config.js', './js/views/guia.js', './js/views/mais.js',
   './js/captura.js', './js/replan.js', './js/app.js'];
 /* Um arquivo que falhe não impede os outros de ficarem guardados */
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(FILES.map(f => c.add(f))))); self.skipWaiting(); });
