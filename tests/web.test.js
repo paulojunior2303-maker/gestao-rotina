@@ -135,8 +135,8 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await go('mensal');
   assert(await p.textContent('#page-title') === 'Agenda', 'endereço antigo #mensal abre a Agenda');
   await go('jornada');
-  assert(await p.locator('.cal-home').count() === 1, 'telas retiradas (Jornada etc.) voltam para o Calendário');
-  await go('dashboard');
+  assert(await p.locator('.in-tabs').count() === 1, 'telas retiradas (Jornada etc.) voltam para a tela inicial');
+  await go('dashboard'); await p.click('.in-tab[data-v=mes]');
   await p.evaluate(() => Events.form(null, U.today())); await p.waitForTimeout(250);   // compromisso: o + agora só cria tarefa/imprevisto
   await fill('title', 'Reunião com fornecedor'); await fill('date', '2026-11-20'); await fill('time', '10:00'); await submit();
   assert(await p.locator('.cal-home .calx-chip.t-evento', { hasText: 'Reunião com fornecedor' }).count() === 1, 'compromisso aparece no calendário (com título no computador)');
@@ -145,11 +145,10 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await go('agenda'); await p.evaluate(() => { App.ui.agendaDate = '2026-11-20'; App.render(); });
   assert(await p.locator('.timeline .blk-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'na Agenda, o compromisso entra na lista do dia, pela hora');
   await go('dashboard');
-  assert(await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'calendário do mês na tela inicial');
-  await p.click('.cal-home [data-act=calMode][data-v=week]'); await p.waitForTimeout(200);
-  assert(await p.locator('.cal-home .calx-grid .calx-d').count() === 7, 'calendário encolhe para a semana');
+  assert(await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'calendário do mês inteiro na aba Mês');
+  assert(await p.locator('.cal-home [data-act=calMode]').count() === 0, 'aba Mês sem o botão Semana (a semana fica na Agenda)');
   await p.click('.cal-home [data-act=calNav][data-n="1"]'); await p.waitForTimeout(200);
-  assert(await p.locator('.cal-home [data-act=calToday]').count() === 1, 'fora da semana atual aparece "Hoje"');
+  assert(await p.locator('.cal-home [data-act=calToday]').count() === 1, 'fora do mês atual aparece "Hoje"');
   await p.click('.cal-home [data-act=calToday]'); await p.waitForTimeout(200);
   assert(await p.locator('.cal-home .calx-d.today.sel').count() === 1, '"Hoje" volta e seleciona o dia atual');
 

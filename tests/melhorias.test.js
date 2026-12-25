@@ -81,7 +81,10 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { location.hash = '#agenda'; }); await W(300);
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, '…e no topo da agenda do dia');
   await p.evaluate(() => { location.hash = '#dashboard'; }); await W(300);
-  check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1 && await p.locator('.calx-d.today.has-occ').count() === 1, '…e no Início, com o dia de hoje marcado no calendário');
+  check(await p.locator('.oc-card').count() === 0 && (await p.textContent('#bottom-nav a[href="#imprevistos"] .nav-badge')) === '1', '…mas não na tela inicial (Fase 2): lá fica só o número em Imprevistos, na barra');
+  await p.tap('.in-tab[data-v=mes]'); await W(300);
+  check(await p.locator('.calx-d.today.has-occ').count() === 1, 'na aba Mês, o dia de hoje fica marcado em vermelho');
+  await p.evaluate(() => { location.hash = '#agenda'; }); await W(300);
   check(await p.locator('.toast').count() === 1 && await p.evaluate(() => { const r = document.querySelector('.oc-card [data-act=occComecar]').getBoundingClientRect(); return !document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('.toast'); }), 'fica só o último aviso, e ele não tapa o "Começar" do imprevisto');
   const antesOc = await p.evaluate(() => JSON.stringify(D.dayBlocks(U.today())));
   await p.tap('.oc-card [data-act=occComecar]'); await W(400);
@@ -132,8 +135,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.reload(); await W(600);
   check(await p.locator('[data-act=tkVisao][data-v=prio].on').count() === 1, 'a escolha da visão fica guardada');
   await p.tap('[data-act=tkVisao][data-v=dia]'); await W(200);
-  await p.evaluate(() => { location.hash = '#dashboard'; }); await W(400);
-  check(await p.locator('.tk-foco .fc-it').count() === 3, 'o Foco de hoje também aparece no Início');
+  await p.evaluate(() => { App.ui.inicio = 'hoje'; location.hash = '#dashboard'; }); await W(400);
+  check(await p.locator('.tk-foco .fc-it').count() === 3, 'o Foco de hoje também aparece na aba Hoje');
   await p.tap('.tk-foco .fc-mais'); await W(400);
   check(await p.evaluate(() => location.hash) === '#tarefas' && await p.locator('[data-act=tkVisao][data-v=prio].on').count() === 1, '"ver por prioridade" abre Tarefas por prioridade');
   // Horários livres conforme a prioridade
@@ -160,7 +163,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     ['Sem data 1', 'Sem data 2', 'Sem data 3'].forEach((title, n) => S.tasks.push({ id: 'sd' + n, title, priority: 'media', status: 'pendente', category: 'administrativo', dueDate: '', dueTime: '', createdAt: '' }));
     S.tasks.push({ id: 'cd1', title: 'Com data', priority: 'media', status: 'pendente', category: 'administrativo', dueDate: t, dueTime: '15:00', dur: 30, createdAt: '' });
     S.tasks.push({ id: 'at1', title: 'Atrasada de ontem', priority: 'media', status: 'pendente', category: 'administrativo', dueDate: U.addDays(t, -1), dueTime: '09:00', dur: 30, createdAt: '' });
-    commit(); location.hash = '#dashboard';
+    commit(); App.ui.inicio = 'mes'; location.hash = '#dashboard';
   }); await W(400);
   check(await p.locator('.calx-day .calx-it', { hasText: 'Sem data' }).count() === 0 && await p.locator('.calx-day .calx-it', { hasText: 'Com data' }).count() === 1 && await p.locator('.calx-day .calx-it', { hasText: 'Atrasada de ontem' }).count() === 1, 'Calendário: tarefas sem data saem da lista do dia (as com data e as atrasadas ficam)');
   check((await p.textContent('.calx-day .calx-semdata')).includes('3 tarefas sem data'), '…e viram uma linha só');

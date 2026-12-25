@@ -56,14 +56,16 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[1] Telas enxutas');
   check(await p.locator('.teste-tag', { hasText: 'ENXUTO' }).count() === 1, 'marca ENXUTO no topo (dados separados)');
-  check(await p.locator('.cal-home .calx-month').count() === 1 || await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'Início é o calendário do mês inteiro');
-  check(!(await p.locator('.gv-rec-big').isVisible()), 'no celular não há o botão grande repetido (o Gravar fica na barra de baixo)');
+  check(await p.locator('.in-tab.active[data-v=hoje]').count() === 1 && await p.locator('.cal-home, .gv-rec-big, .gv-rel-btn, .gv-att').count() === 0, 'abre na aba Hoje, sem calendário nem gravações');
+  await tap('.in-tab[data-v=mes]');
+  check(await p.locator('.cal-home .calx-month').count() === 1 || await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'aba Mês é o calendário do mês inteiro');
+  await go('gravacoes'); check(!(await p.locator('.gv-rec-big').isVisible()), 'no celular não há o botão grande repetido (o Gravar fica na barra de baixo)');
   const lado = await p.$$eval('#nav a', as => as.filter(a => getComputedStyle(a).display !== 'none').map(a => a.getAttribute('href')));
   check(lado.join(' ') === '#config #guia', `menu lateral sem repetir a barra de baixo: ${lado.join(' ')}`);
-  check(await p.locator('#bottom-nav > *').count() === 5 && await p.locator('#bottom-nav .bn-rec').count() === 1, 'barra de baixo: Calendário, Gravações, Gravar, Tarefas, Agenda');
+  check(await p.locator('#bottom-nav > *').count() === 5 && await p.locator('#bottom-nav .bn-rec').count() === 1, 'barra de baixo: Hoje, Gravações, Gravar, Tarefas, Imprevistos');
   const menu = await p.$$eval('#nav a', as => as.map(a => a.getAttribute('href')));
   check(!menu.some(h => /jornada|indicadores|projetos|equipe|checklists|pessoas|semana|reunioes/.test(h)) && menu.length === 6, `menu enxuto (${menu.length} telas): ${menu.join(' ')}`);
-  await go('jornada'); check(await p.locator('.cal-home').count() === 1, 'telas retiradas voltam para o calendário');
+  await go('jornada'); check(await p.locator('.cal-home').count() === 1, 'telas retiradas voltam para a tela inicial');
   check(await p.locator('.jg-card').count() === 0, 'sem cartão do jogo');
   await p.screenshot({ path: OUT + '/enxuto-1-calendario.png' }); await fits('Calendário');
 
@@ -184,7 +186,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(!s.tasks.some(x => x.title === 'Ajustar o NVR do cliente X'), 'o que já foi feito (desmarcado) fica só no relatório');
   check(await p.locator('.rl-it.done').count() === 5 && await p.locator('[data-act=gvItApply]').count() === 0, 'itens marcados como anotados (não duplica)');
   await go('dashboard');
-  await p.evaluate(() => { const s = Cal.st('home'); s.sel = U.today(); App.render(); });
+  await p.evaluate(() => { App.ui.inicio = 'mes'; const s = Cal.st('home'); s.sel = U.today(); App.render(); });
   check(await p.locator('.calx-day .calx-it', { hasText: 'Relatório do dia' }).count() === 1, 'o relatório aparece no calendário do dia');
 
   console.log('\n[8] Gravar feedback');
@@ -198,8 +200,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.evaluate(() => S.gravacoes.some(g => g.tipo === 'feedback' && g.pessoa === 'Carlos Souza' && g.status !== 'gravando')), 'feedback salvo com a pessoa');
 
   console.log('\n[9] Seu nome');
-  await go('gravacoes'); await go('dashboard');
-  check(await p.locator('.eu-card').count() === 1, 'sem nome: o Calendário pergunta "Como você se chama?"');
+  await go('gravacoes'); await tap('#bottom-nav a[href="#dashboard"]');
+  check(await p.locator('.eu-card').count() === 1, 'sem nome: a tela inicial pergunta "Como você se chama?"');
   await p.screenshot({ path: OUT + '/enxuto-7-nome.png' });
   await p.locator('.eu-card input[name=nome]').fill('Paulo  Júnior'); await tap('.eu-card button');
   check(await p.evaluate(() => S.settings.usuario) === 'Paulo Júnior' && await p.locator('.eu-card').count() === 0, 'nome salvo e o cartão some');

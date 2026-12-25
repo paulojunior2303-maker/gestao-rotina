@@ -28,11 +28,12 @@ const Native = {
   init() {
     const { App: CapApp } = this.P();
     if (!CapApp) return;
-    // Botão "voltar": fecha janela/menu, depois volta ao Início e só então sai do app
+    // Botão "voltar": fecha janela/menu, depois volta à tela inicial (aba Hoje) e só então sai do app
     CapApp.addListener('backButton', () => {
       if (document.querySelector('.modal-wrap')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
       if (document.body.classList.contains('menu-open')) { App.closeMenu(); return; }
       if (App.route !== 'dashboard') { location.replace('#dashboard'); return; }
+      if (Views.dashboard.aba() === 'mes') { Actions.inTab({ v: 'hoje' }); return; }
       CapApp.exitApp();
     });
     // Ao voltar ao app, atualiza horários e atrasos

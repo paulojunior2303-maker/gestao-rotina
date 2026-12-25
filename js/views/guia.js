@@ -47,18 +47,22 @@ Views.guia = {
       'O áudio fica no celular até você apagar: abra a gravação e toque em <strong>Apagar o áudio</strong>. O resumo e a transcrição continuam.',
       'Você pode ouvir e baixar cada parte.',
     ]))}
-    ${sec('calendario', 'calendar', 'Calendário', li([
-      'A tela inicial mostra o mês inteiro. Toque num dia para ver as tarefas, gravações, reuniões e compromissos dele. Conclua uma tarefa ali mesmo, no ✓.',
+    ${sec('calendario', 'calendar', 'Hoje e Mês', li([
+      'O app abre na aba <strong>Hoje</strong>: o que está acontecendo agora e o que vem depois, o Foco de hoje, as atrasadas e as tarefas de hoje. Cada tarefa aparece uma vez só. Para concluir, toque no círculo.',
+      'No fim fica a <strong>Caixa de entrada</strong>, com as tarefas sem data. Toque para abrir.',
+      'A aba <strong>Mês</strong> mostra o calendário inteiro: quanto mais pontinhos, mais cheio o dia. Toque num dia para ver o que há nele.',
+      'Os números no topo contam as tarefas abertas de hoje, da semana (domingo a sábado) e as atrasadas. Toque num deles para ver a lista.',
       'O <strong>+</strong> anota uma <strong>tarefa</strong>: escreva e toque em <strong>Salvar</strong>. Dia e horário são opcionais. Se você escrever "amanhã às 10h", "30 min" ou "toda segunda", o app entende; a linha embaixo do campo mostra para onde a tarefa vai.',
-      'Sem data no texto, ela vai para <strong>Sem data</strong>, na tela Tarefas. Com outro dia escolhido no calendário, ela vai para aquele dia.',
+      'Sem data no texto, ela vai para <strong>Sem data</strong>, na tela Tarefas. Com outro dia escolhido na aba Mês, ela vai para aquele dia.',
       'Depois de salvar, o aviso tem <strong>Desfazer</strong> e os botões <strong>Hoje</strong>, <strong>Amanhã</strong> e <strong>Sem data</strong>. Prioridade, duração, responsável e observação: toque na tarefa para editar.',
       'Para marcar reunião, compromisso ou feedback sem gravar, toque no <strong>+</strong> e em <strong>Outro tipo</strong>. Gravados, ficam em <strong>Gravações</strong>.',
       CANAL_ENXUTO ? 'Esta cópia guarda os dados só neste aparelho, separados do FlowFire.' : 'Entre com a <strong>conta FlowFire</strong> (Configurações → Conta) para guardar os dados na nuvem. O áudio e a transcrição completa ficam no aparelho.',
     ]))}
     ${sec('agenda', 'clock', 'Agenda e imprevistos', li([
-      'A Agenda mostra a semana em cima e, embaixo, o dia escolhido por horário: sua rotina e as tarefas, tudo junto.',
+      'O botão <strong>Agenda</strong>, no topo da tela inicial, abre o dia por horário: sua rotina e as tarefas, tudo junto. A semana fica em cima.',
+      'No dia de hoje a Agenda tem o <strong>relógio</strong>: cada compromisso ou tarefa com horário vira um arco. Toque no arco para ver o que é.',
       'Para registrar um imprevisto, toque no <strong>+</strong> da tela <strong>Imprevistos</strong> (nas outras telas, <strong>+ → Outro tipo → Imprevisto</strong>) e escreva em poucas palavras. Imprevisto não tem prazo.',
-      'Imprevisto aberto fica num quadro vermelho no topo do Início e da Agenda. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
+      'Imprevisto aberto fica num quadro vermelho no topo de Tarefas e da Agenda; na tela inicial, o número aparece em <strong>Imprevistos</strong>. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
       'Se o dia atrasou, toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
     ]))}
     ${sec('iphone', 'info', 'No iPhone', li([
@@ -67,7 +71,7 @@ Views.guia = {
       'No iPhone, os lembretes só aparecem com o app aberto, e o compartilhar áudio do WhatsApp direto para o FlowFire não existe: use <strong>Gravar → Áudio ou texto</strong>.',
     ]))}
     ${sec('tarefas', 'tasks', 'Tarefas', li([
-      'Em <strong>Tarefas</strong> fica a lista de tudo, agrupada por quando. A linha do tempo do dia abre pelo <strong>Calendário</strong>, em <strong>Agenda do dia</strong>.',
+      'Em <strong>Tarefas</strong> fica a lista de tudo, agrupada por quando. A linha do tempo do dia abre pelo botão <strong>Agenda</strong> da tela inicial.',
       'Terminou? Toque no <strong>círculo</strong>: a tarefa é concluída, mesmo sem ter sido começada. Errou? <strong>Desfazer</strong>.',
       'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>. O app não conta o tempo de execução.',
       'O ⋯ edita, reagenda ou exclui. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você reagendar, ela volta a avisar.',

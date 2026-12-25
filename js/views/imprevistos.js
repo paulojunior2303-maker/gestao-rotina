@@ -51,7 +51,7 @@ Views.imprevistos = {
 
 const Occ = {
   /* Quadro de imprevistos em destaque (pedido do usuário: imprevisto vem antes de tudo).
-     Fica no topo do Início, da Agenda e da Lista de tarefas, só quando há imprevisto aberto (registrar é pelo "+" de qualquer tela). */
+     Fica no topo da Agenda e da Lista de tarefas (saiu da tela inicial na Fase 2 da issue #2), só quando há imprevisto aberto (registrar é pelo "+" de qualquer tela). */
   emAndamento(exceto) { return S.occurrences.find(o => o.status === 'andamento' && o.id !== exceto); },
   painel() {
     const abertos = S.occurrences.filter(o => OPEN(o.status)).sort((a, b) => (b.status === 'andamento') - (a.status === 'andamento') || (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));

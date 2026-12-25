@@ -251,7 +251,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(s.tasks.find(x => x.id === 'atr1').status === 'concluida' && s.occurrences.some(o => o.status === 'andamento'), 'círculo na Agenda conclui a tarefa com o imprevisto ainda aberto');
   await p.tap('.oc-card.run [data-s=concluida]'); await W();
   check(!(await p.textContent('.timeline')).includes('Relatório atrasado'), 'tarefa atrasada concluída sai de hoje');
-  await go('dashboard');
+  await go('dashboard'); await p.tap('.in-tab[data-v=mes]'); await W();
   const calTxt = await p.textContent('.calx-day');
   check(calTxt.includes('Ligar para fornecedor') && !calTxt.includes('Organizar o almoxarifado') && calTxt.includes('1 tarefa sem data'), 'Calendário de hoje mostra as mesmas tarefas (sem data só na linha de resumo)');
   const area = await p.locator('.calx-it:has-text("Ligar para fornecedor")').evaluate(e => { const c = e.querySelector('.tk-ck').getBoundingClientRect(), i = e.querySelector('.tk-ini').getBoundingClientRect(); return Math.round((c.left - 10) - (i.right + 4)); });

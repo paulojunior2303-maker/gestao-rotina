@@ -92,13 +92,15 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[1] Dashboard e navegação');
   check((await p.textContent('#storage-status')).includes('aparelho'), 'status "Dados salvos neste aparelho"');
   await overflow('01-dashboard');
-  check(await p.locator('#bottom-nav a').count() === 4 && await p.locator('#bottom-nav [data-act=openMenu]').count() === 0 && await p.locator('#bottom-nav a[href="#agenda"]').count() === 0, 'barra de baixo com Calendário, Gravações, Tarefas e Imprevistos (sem o botão Agenda)');
+  check(await p.locator('#bottom-nav a').count() === 4 && await p.locator('#bottom-nav [data-act=openMenu]').count() === 0 && await p.locator('#bottom-nav a[href="#agenda"]').count() === 0, 'barra de baixo com Hoje, Gravações, Tarefas e Imprevistos (sem o botão Agenda)');
   check(await p.locator('#bottom-nav .bn-rec').count() === 1, 'botão Gravar no meio da barra de baixo');
   await tap('#bottom-nav a[href="#tarefas"]');
   check(await p.textContent('#page-title') === 'Tarefas' && await p.locator('.ag-modos').count() === 0 && await p.locator('.tk-oc').count() === 0, 'barra de baixo → Tarefas (só a lista)');
-  await go('agenda'); check(await p.locator('#bottom-nav a.active[href="#dashboard"]').count() === 1, 'a agenda do dia (aberta pelo Calendário) acende o Calendário');
+  await go('agenda'); check(await p.locator('#bottom-nav a.active[href="#dashboard"]').count() === 1, 'a agenda do dia (aberta pela tela inicial) acende o botão Hoje');
   await tap('#bottom-nav a[href="#dashboard"]');
-  check(await p.locator('.cal-home .calx-grid').count() === 1, 'calendário em destaque na tela inicial');
+  check(await p.locator('.in-tab.active[data-v=hoje]').count() === 1 && await p.locator('.cal-home').count() === 0, 'a tela inicial abre na aba Hoje, sem o calendário');
+  await tap('.in-tab[data-v=mes]');
+  check(await p.locator('.cal-home .calx-grid').count() === 1, 'aba Mês: o calendário');
   await tap('#menu-btn'); await W(300);
   check(await p.evaluate(() => document.body.classList.contains('menu-open')), '☰ abre o menu lateral');
   await overflow('01b-menu');
@@ -251,7 +253,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[5] Calendário (Início) e botão +');
   await go('semanal'); check((await p.textContent('#page-title')) === 'Agenda', 'endereço antigo #semanal abre a Agenda');
   await go('dashboard');
-  await p.locator('.calx-d.today').first().tap(); await W(300);
+  await tap('.in-tab[data-v=mes]'); await p.locator('.calx-d.today').first().tap(); await W(300);
   check(await p.locator('.calx-day h2').count() === 1, 'tocar no dia mostra a lista do dia');
   await p.evaluate(() => window.scrollTo(0, 0)); await W(300);   // o + sai da frente ao rolar para baixo
   await fab(); await p.locator(`${M} #cap-t`).fill('Reunião com fornecedor às 10h'); await tap(`${M} [data-save]`);
@@ -342,7 +344,9 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[9] Botão voltar, persistência e recuperação');
   await go('tarefas'); await tap('#fab'); await p.evaluate(() => __fire('backButton')); await W(300);
   check(await p.locator('.modal-wrap').count() === 0, 'voltar fecha formulário');
-  await p.evaluate(() => __fire('backButton')); await W(300); check(await p.evaluate(() => location.hash) === '#dashboard', 'voltar → Início');
+  await p.evaluate(() => __fire('backButton')); await W(300); check(await p.evaluate(() => location.hash) === '#dashboard', 'voltar → tela inicial');
+  await tap('.in-tab[data-v=mes]'); await p.evaluate(() => __fire('backButton')); await W(300);
+  check(await p.locator('.in-tab.active[data-v=hoje]').count() === 1, 'voltar na aba Mês → aba Hoje (só depois sai do app)');
   await go('agenda'); const progBefore = (await dayProgressText()).replace(/\s+/g, ' ').trim();
   await p.reload(); await W(600); await go('tarefas');
   check(await p.locator('.task', { hasText: 'Cobrar relatório' }).count() === 1, 'dados preservados ao reabrir o app');

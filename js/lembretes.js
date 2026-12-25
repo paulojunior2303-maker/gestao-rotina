@@ -132,6 +132,7 @@ const Reminders = {
     }
     // Toque no aviso: abre a tela relacionada
     const go = { tarefa: 'tarefas', imprevisto: 'imprevistos', resumo: 'dashboard' }[x.kind];
+    if (x.kind === 'resumo') App.ui.inicio = 'hoje';   // "Seu dia" abre na aba Hoje
     if (go) App.go(go);
     else if (x.kind === 'evento') { const e = S.events.find(e => e.id === x.id); if (e) { App.go('mensal'); setTimeout(() => Events.view(e), 200); } }
   },

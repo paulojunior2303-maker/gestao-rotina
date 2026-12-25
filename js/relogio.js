@@ -139,8 +139,3 @@ Object.assign(Actions, {
     UI.toast(nx ? `Tarefa feita. A próxima fica para ${U.fmtShort(nx.dueDate)}.` : 'Tarefa feita.', 'ok', { label: 'Desfazer', onClick: desfazer });
   },
 });
-/* Teclado: Enter ou Espaço num arco também seleciona */
-document.addEventListener('keydown', e => {
-  const g = e.target && e.target.closest && e.target.closest('.rlx-it');
-  if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); Actions.rlxSel({ k: g.dataset.k }); }
-});

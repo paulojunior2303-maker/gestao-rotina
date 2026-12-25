@@ -5,8 +5,8 @@ const NAV_GROUPS = [
   ['Dia a dia', ['dashboard', 'gravacoes', 'tarefas', 'imprevistos']],
   ['Ajustes', ['config', 'guia']],
 ];
-/* Barra de baixo (pedido do usuário): Calendário, Gravações, Gravar, Tarefas e Imprevistos.
-   A agenda do dia (#agenda, linha do tempo) não tem botão: abre pelo Calendário ("Agenda do dia"), que já é a agenda inteira. */
+/* Barra de baixo (pedido do usuário): Hoje, Gravações, Gravar, Tarefas e Imprevistos.
+   A agenda do dia (#agenda, relógio e linha do tempo) não tem botão: abre pela tela inicial ("Agenda"). */
 const BOTTOM = ['dashboard', 'gravacoes', 'REC', 'tarefas', 'imprevistos'];
 const routeVisible = id => id === 'agenda' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
 const navAtual = r => r === 'agenda' ? 'dashboard' : r;
@@ -122,6 +122,7 @@ const App = {
     // Tocar de novo na tela atual (menu ou barra de baixo) volta para a lista dela
     document.addEventListener('click', e => {
       const l = e.target.closest && e.target.closest('#nav a, #bottom-nav a');
+      if (l && l.getAttribute('href') === '#dashboard') this.ui.inicio = 'hoje';   // o botão "Hoje" sempre abre a aba Hoje
       if (!l || l.getAttribute('href') !== '#' + this.route) return;
       this.ui.gvId = null; this.closeMenu(); this.render({ resetScroll: true });
     });
@@ -132,6 +133,11 @@ const App = {
       if (!el || el.disabled) return;
       const fn = Actions[el.dataset.act];
       if (fn) { e.preventDefault(); fn({ ...el.dataset }, el, e); }
+    });
+    // Teclado: Enter ou Espaço no que se comporta como botão (linhas de lista, arcos do relógio)
+    document.addEventListener('keydown', e => {
+      const el = e.target.matches && e.target.matches('[role=button][data-act]:not(button)') ? e.target : null;
+      if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); }
     });
     document.addEventListener('change', e => {
       const el = e.target.closest('[data-change]');
@@ -176,6 +182,8 @@ const App = {
       const m = U.nowMin();
       if (m === lastMin) return;
       lastMin = m;
+      // Virou o dia com o app aberto: a tela inicial volta para Hoje, no dia novo (senão o "+" anotaria em ontem)
+      if (U.today() !== lastDay) { const c = this.ui.cal && this.ui.cal.home; if (c && c.sel === lastDay) delete this.ui.cal.home; this.ui.inicio = 'hoje'; }
       const busy = document.querySelector('.modal-wrap') || (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
       if (!busy && Fire.pendingRender) { Fire.pendingRender = false; this.render(); }
       if (!busy && ['dashboard', 'agenda'].includes(this.route)) this.render();
@@ -232,6 +240,6 @@ function commit() { Store.save(); App.render(); }
 
 Actions.openMenu = () => App.openMenu();
 Actions.goAgenda = ({ d }) => { App.ui.agendaDate = d; App.go('agenda'); };
-Actions.goTasks = ({ status }) => { App.ui.taskF = { q: '', status, priority: '', category: '', period: '', from: '', to: '' }; App.go('tarefas'); };
+Actions.goTasks = ({ status, period }) => { App.ui.taskF = { q: '', status, priority: '', category: '', period: period || '', from: '', to: '' }; App.go('tarefas'); };
 
 document.addEventListener('DOMContentLoaded', () => App.init());
