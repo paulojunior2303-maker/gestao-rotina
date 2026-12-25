@@ -82,6 +82,12 @@ Views.guia = {
       'Imprevisto aberto fica num quadro vermelho no topo de Tarefas e da Agenda; o número também aparece em <strong>Mais</strong>, na barra de baixo. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
       'Se o dia atrasou, toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
     ]))}
+    ${sec('widget', 'clock', 'Relógio na tela inicial do Android', li([
+      'O app instalado tem um widget: o relógio do expediente com o que falta hoje, sem abrir o app. Segure um espaço vazio da tela inicial, toque em <strong>Widgets</strong>, procure <strong>FlowFire</strong> e arraste o <strong>Relógio da agenda</strong>.',
+      'Para mudar o tamanho, segure o widget e puxe as bordas. Pequeno, mostra só o relógio; maior, mostra também a lista. Tocar nele abre a Agenda.',
+      'Celular Xiaomi: se o relógio parar no tempo, ative a <strong>Inicialização automática</strong> do FlowFire (<strong>Configurações → Lembretes</strong>).',
+      'Para ver o mês, use o widget de mês do <strong>Google Agenda</strong>. Com o Google Calendar ligado no FlowFire, ele mostra também o que tem dia e horário aqui.',
+    ]))}
     ${sec('iphone', 'info', 'No iPhone', li([
       'Abra o link do FlowFire no <strong>Safari</strong>, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>. Ele abre como app, em tela cheia.',
       'Entre com a mesma <strong>conta FlowFire</strong> do Android para ver as mesmas tarefas nos dois aparelhos.',

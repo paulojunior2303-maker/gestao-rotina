@@ -37,7 +37,10 @@ const Native = {
       CapApp.exitApp();
     });
     // Ao voltar ao app, atualiza horários e atrasos
-    CapApp.addListener('resume', () => { if (!document.querySelector('.modal-wrap')) App.render(); Reminders.schedule(); Copias.diaria(); Drive.auto(); Fire.retomar(); });
+    CapApp.addListener('resume', () => { if (!document.querySelector('.modal-wrap')) App.render(); Reminders.schedule(); Copias.diaria(); Drive.auto(); Fire.retomar(); Widget.agendar(); });
+    // Widget: ao sair do app, entrega o que faltava; o toque nele abre a Agenda (com o app aberto ou fechado)
+    CapApp.addListener('pause', () => Widget.descarregar());
+    CapApp.addListener('appUrlOpen', e => Widget.abrir(e && e.url));
   },
 
   blobToBase64(blob) {

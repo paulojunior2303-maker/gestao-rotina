@@ -205,6 +205,14 @@ e diga o que mudou e como testar no celular.
   `Theme.apply` troca a barra de status (escuro: `black-translucent`; claro: `default`). Campos com 16 px só no iOS (`@supports (-webkit-touch-callout: none)`, evita zoom).
   Cartão "Use como app no iPhone" no fim da aba Hoje (`Views.dashboard.iphoneCard`, some com "Entendi" → `localStorage['ff-iphone-ok']`). Áudio do Safari é MP4: `IA.mimeIA`.
   `sw.js`: a lista `FILES` precisa bater com os `<script>` do `index.html` (`tests/iphone.test.js` confere; antes listava arquivos apagados e o cache offline falhava).
+- **Widget "Relógio da agenda" (Android; issue #2, Fase 7)**: `js/widget.js` (`Widget`) entrega ao plugin `WidgetPlugin.java` um resumo de 14 dias (`Relogio.itens`, expediente, tema),
+  a cada `Store.save`, leitura do Google, abertura e volta ao app; fica em `no_backup/widget.json`, só no aparelho. `RelogioWidget.java` monta os três formatos (2×2 só relógio, 4×2 com lista
+  ao lado, alto com lista embaixo), `RelogioDesenho.java` desenha com as regras de `js/relogio.js` (mudou uma, mude a outra) e um alarme que não acorda o celular redesenha a cada 5 min no
+  expediente e quando um item começa ou termina. Só leitura; o toque abre `flowfire://agenda` (`Widget.abrir`). Horários sempre absolutos, nunca "daqui a X min" (o Android pode atrasar o redesenho).
+  Cores em `res/values/widget_cores.xml`, iguais ao CSS (`tests/widget.test.js` confere). O widget do **mês** não foi feito: o do Google Agenda cobre (recomendação levada ao usuário).
+- **APK de teste** (`.github/workflows/apk-teste.yml`): push com mudança no app em qualquer ramo fora do `main` → confere o widget num emulador (`tests/android/`, `WidgetTest.java`) e publica
+  https://github.com/paulojunior2303-maker/gestao-rotina/releases/download/apk-teste/FlowFire-Teste.apk (pré-lançamento). Pacote `…lideranca.teste` (buildType `teste`), nome "FlowFire TESTE", código do
+  site de teste: instala ao lado do oficial, com dados separados e sem aviso de versão nova. Login do Google nele exige um cliente OAuth Android próprio (pacote de teste + mesmo SHA-1).
 - **Aviso de versão nova** (`Updater`): o APK compara `App.getInfo().version` com a última Release do GitHub.
 - **Reuniões** são `S.events` com `reuniao: true` e/ou `pautas`; `registro` = tratadas + combinados + resumo (as gravadas ficam ligadas por `gravacaoId`).
 - **IA** (`js/ia.js`): Google Gemini direto do app, com a chave do usuário em `settings.ia.key` (Configurações → IA). Modelos em `IA.MODELS`
@@ -239,7 +247,7 @@ bash tests/run.sh android  # só um arquivo
   outra área na conta e outra pasta no Drive, e mostra a marca TESTE (`CANAL_TESTE` em `js/store.js`).
 - Cada recurso num commit separado, para dar para aprovar só uma parte. Quando o usuário aprovar, levar os commits
   aprovados do `teste` para o `main` (merge ou cherry-pick) → isso gera o APK e atualiza o site oficial.
-- Não há APK de teste (decisão do usuário: testes só pela web).
+- APK de teste: liberado pelo usuário em 25/12/2026 (antes os testes eram só pela web). Ver "APK de teste" acima.
 
 ## Publicação
 - **GitHub Pages**: automático a cada push em `main` → https://paulojunior2303-maker.github.io/gestao-rotina/

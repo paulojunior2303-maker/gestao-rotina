@@ -123,6 +123,7 @@ const GCal = {
     if (novo === antes) return;
     this._lidos = l; this.dias = null;
     try { localStorage.setItem(this.LIDOS, novo); } catch (e) { try { localStorage.removeItem(this.LIDOS); } catch (x) { /* ok */ } }   // memória cheia: o espaço é dos dados do app
+    Widget.agendar();
     if (['dashboard', 'agenda'].includes(App.route) && this.livre()) App.render();
   },
   lidos() { if (!this._lidos) { try { this._lidos = JSON.parse(localStorage.getItem(this.LIDOS)) || []; } catch (e) { this._lidos = []; } } return this._lidos; },
@@ -232,7 +233,7 @@ const GCal = {
       clearTimeout(this.timer); this.esquecerToken();
       try { localStorage.removeItem(this.KEY); localStorage.removeItem(this.LIDOS); } catch (e) { /* ok */ }
       this._lidos = null; this.dias = null; this.lidoEm = 0;
-      this.erro = ''; this.espera = false; this.falhas = 0; this.state = 'off'; App.render();
+      this.erro = ''; this.espera = false; this.falhas = 0; this.state = 'off'; Widget.agendar(); App.render();
       UI.toast(apagar ? 'Google Calendar desligado e calendário apagado.' : 'Google Calendar desligado.');
     };
   },

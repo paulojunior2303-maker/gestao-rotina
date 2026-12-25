@@ -239,6 +239,7 @@ const Store = {
     if (touch && typeof Drive !== 'undefined') Drive.schedule();
     if (touch && typeof Fire !== 'undefined') Fire.schedule();
     if (typeof GCal !== 'undefined') GCal.schedule();
+    if (typeof Widget !== 'undefined') Widget.agendar();
     if (Native.available()) Native.persist();
     if (typeof App !== 'undefined') App.pintarStatus();
     if (!this.persistent && Cloud.state !== 'on' && Cloud.state !== 'connecting' && !this.warned) {

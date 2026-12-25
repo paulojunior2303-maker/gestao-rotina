@@ -215,7 +215,11 @@ const App = {
     document.body.classList.add('intro');
     this.render();
     setTimeout(() => document.body.classList.remove('intro'), 1600);
-    if (Native.available()) { Reminders.initNative(); Updater.check(); } else Reminders.webLoop();
+    if (Native.available()) {
+      Reminders.initNative(); Updater.check(); Widget.agendar();
+      const { App: CapApp } = Native.P();
+      if (CapApp && CapApp.getLaunchUrl) CapApp.getLaunchUrl().then(r => Widget.abrir(r && r.url)).catch(() => {});
+    } else Reminders.webLoop();
     Drive.auto();
     Fire.init();
     GCal.init();

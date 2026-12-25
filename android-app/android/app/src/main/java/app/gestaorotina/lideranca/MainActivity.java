@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SistemaPlugin.class);
         registerPlugin(GooglePlugin.class);
         registerPlugin(CompartilharPlugin.class);
+        registerPlugin(WidgetPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
