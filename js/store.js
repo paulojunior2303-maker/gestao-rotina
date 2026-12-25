@@ -238,6 +238,7 @@ const Store = {
     if (typeof Reminders !== 'undefined') Reminders.schedule();
     if (touch && typeof Drive !== 'undefined') Drive.schedule();
     if (touch && typeof Fire !== 'undefined') Fire.schedule();
+    if (typeof GCal !== 'undefined') GCal.schedule();
     if (Native.available()) Native.persist();
     if (typeof App !== 'undefined') App.pintarStatus();
     if (!this.persistent && Cloud.state !== 'on' && Cloud.state !== 'connecting' && !this.warned) {

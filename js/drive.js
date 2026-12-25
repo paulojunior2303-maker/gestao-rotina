@@ -4,10 +4,11 @@
       No site de teste a pasta é outra ("Gestão de Rotina (teste)"), para nada do teste se misturar com os backups reais.
    2) Sincronização antiga (arquivo gestao-rotina-dados.json, vale a versão alterada por último). Aposentada: ninguém mais conecta por aqui.
       Quem já estava ligado continua sincronizando até entrar na Conta FlowFire; ali os dados do Drive são juntados e ela desliga.
-   Android: GooglePlugin.java. Site: Google Identity Services (o token dura ~1 h). */
+   Autorização em js/google.js. */
 const Drive = {
-  WEB_CLIENT_ID: '108519751846-arnrsangld9cs837vk4u7vvp58c2gsdv.apps.googleusercontent.com',
-  SCOPE: 'https://www.googleapis.com/auth/drive.file',
+  ...GoogleAuth,
+  SERVICO: 'Google Drive',
+  ESCOPOS: ['https://www.googleapis.com/auth/drive.file'],
   FOLDER: 'Gestão de Rotina',
   FILE: 'gestao-rotina-dados.json',
   API: 'https://www.googleapis.com/drive/v3',
@@ -16,7 +17,7 @@ const Drive = {
   TOKEN_KEY: 'gr-drive-token',
   state: 'off',               // off | ok | syncing | needs-auth | error
   error: '',
-  token: null, tokenExp: 0, busy: false, again: false, timer: null, lastAuto: 0,
+  busy: false, again: false, timer: null, lastAuto: 0,
 
   supported() { return !Cloud.available() && (Native.available() || /^https?:/.test(location.protocol)); },
   info() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
@@ -26,59 +27,10 @@ const Drive = {
   pasta() { return this.FOLDER + (CANAL_TESTE ? ' (teste)' : ''); },
   device() { return Native.available() ? 'app Android' : 'navegador'; },
 
-  /* ---------- Token ---------- */
-  needsAuth() { const e = new Error('O Google pediu para autorizar de novo. Toque outra vez.'); e.needsAuth = true; return e; },
-  async getToken(interactive) {
-    if (this.token && Date.now() < this.tokenExp - 60000) return this.token;
-    if (Native.available()) {
-      const G = Native.P().Google;
-      if (!G) throw new Error('Atualize o app para usar o Google Drive.');
-      try {
-        const r = await G.autorizar({ escopos: [this.SCOPE], interativo: !!interactive });
-        this.token = r.accessToken; this.tokenExp = Date.now() + 50 * 60000;
-        return this.token;
-      } catch (e) {
-        if (/PRECISA_AUTORIZAR/.test(e.code || e.message)) throw this.needsAuth();
-        if (/CANCELADO/.test(e.code || e.message)) throw new Error('Autorização cancelada.');
-        throw new Error(e.message || 'Falha na autorização do Google.');
-      }
-    }
-    // Site: token guardado na sessão do navegador (vale ~1 h)
-    try { const t = JSON.parse(sessionStorage.getItem(this.TOKEN_KEY)); if (t && Date.now() < t.exp - 60000) { this.token = t.token; this.tokenExp = t.exp; return this.token; } } catch (e) { /* nada guardado */ }
-    if (!interactive) throw this.needsAuth();
-    await this.loadGIS();
-    return new Promise((resolve, reject) => {
-      const client = google.accounts.oauth2.initTokenClient({
-        client_id: this.WEB_CLIENT_ID, scope: this.SCOPE,
-        callback: resp => {
-          if (resp.error) { reject(new Error(resp.error === 'access_denied' ? 'Autorização negada.' : 'Google: ' + resp.error)); return; }
-          this.token = resp.access_token; this.tokenExp = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
-          try { sessionStorage.setItem(this.TOKEN_KEY, JSON.stringify({ token: this.token, exp: this.tokenExp })); } catch (e) { /* ok */ }
-          resolve(this.token);
-        },
-        error_callback: err => reject(new Error(err && err.type === 'popup_closed' ? 'A janela do Google foi fechada.' : 'Não foi possível abrir o login do Google (pop-up bloqueado?).')),
-      });
-      client.requestAccessToken({ prompt: '', ...(this.info().email ? { login_hint: this.info().email } : {}) });
-    });
-  },
-  loadGIS() {
-    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
-    return new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-      s.onload = () => res(); s.onerror = () => rej(new Error('Sem conexão com o Google.'));
-      document.head.appendChild(s);
-    });
-  },
-
   /* ---------- API do Drive ---------- */
-  async api(url, opts = {}, retry = true) {
-    const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + this.token } });
-    if (r.status === 401 && retry) {
-      this.token = null; try { sessionStorage.removeItem(this.TOKEN_KEY); } catch (e) { /* ok */ }
-      await this.getToken(false);
-      return this.api(url, opts, false);
-    }
+  dicaEmail() { return this.info().email; },
+  async api(url, opts = {}) {
+    const r = await this.pedir(url, opts);
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
       const msg = (d.error && d.error.message) || r.status;
