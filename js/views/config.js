@@ -1,5 +1,6 @@
 'use strict';
-/* Configurações — aparência, conta, IA, jornada, rotina, categorias, prioridades, status, equipe e dados */
+/* Configurações (issue #2, Fase 4): à vista só o essencial (Você, Aparência, Google, Lembretes e Dados).
+   O resto fica em "Outros ajustes": uma linha por recurso, com o estado atual, que abre ao tocar. Nada foi retirado. */
 Views.config = {
   title: 'Configurações', icon: 'settings', nav: 'Configurações',
   mount(root) {
@@ -12,15 +13,22 @@ Views.config = {
     const freqTxt = r => r.freq === 'mensal' ? `Mensal, dia ${r.monthDay}` : (r.days || []).length === 5 && [1, 2, 3, 4, 5].every(d => r.days.includes(d)) ? 'Seg a Sex' : (r.days || []).map(d => U.WD_SHORT[d]).join(', ') || '—';
     const routine = D.sortBlocks(S.routine);
     const sec = (id, title, desc, body) => `<section class="card cfg" id="cfg-${id}"><div class="card-h"><div><h3>${title}</h3>${desc ? `<p class="muted small">${desc}</p>` : ''}</div></div>${body}</section>`;
+    // Recurso recolhido: título e estado à vista; o conteúdo abre no lugar (App.ui.cfgOpen guarda o que está aberto)
+    const dob = estado => (id, title, desc, body) => { const on = !!(App.ui.cfgOpen || {})[id];
+      return `<section class="cfg cfg-dob" id="cfg-${id}"><h3><button type="button" data-act="cfgAbre" data-id="${id}" aria-expanded="${on}" aria-controls="cfg-${id}-c"><span>${title}<small>${estado}</small></span>${U.icon('down', 18)}</button></h3>
+        <div class="cfg-dob-c" id="cfg-${id}-c" ${on ? '' : 'hidden'}>${desc ? `<p class="muted small">${desc}</p>` : ''}${body}</div></section>`; };
+    // Os três usos do Google, juntos e com o que cada um faz (a pessoa procurava o Calendar em Conta)
+    const g = estado => (id, title, para, body) => `<div class="cfg-g" id="cfg-${id}"><div class="cfg-g-h"><h4>${title}</h4><span class="cfg-g-st ${/^Lig/.test(estado) ? 'on' : ''}">${estado}</span></div><p class="cfg-g-para">${para}</p>${body}</div>`;
+    const google = Fire.section(g) + Drive.section(g) + GCal.section(g);
     const lsSize = (() => { try { return Math.round((localStorage.getItem(STORAGE_KEY) || '').length / 1024); } catch (e) { return 0; } })();
 
     return `
-    <nav class="cfg-nav">${[['voce', 'Você'], ['aparencia', 'Aparência'], ...(Fire.supported() ? [['conta', 'Conta']] : []), ['drive', 'Google Drive'], ['lembretes', 'Lembretes'], ['ia', 'IA'], ['jornada', 'Jornada'], ['rotina', 'Rotina padrão'], ['categorias', 'Categorias'], ['prioridades', 'Prioridades e status'], ['tecnicos', 'Equipe'], ['dados', 'Dados']].map(([id, l]) => `<a href="#config" data-act="cfgJump" data-id="${id}">${l}</a>`).join('')}</nav>
+    <nav class="cfg-nav" aria-label="Seções">${[['voce', 'Você'], ['aparencia', 'Aparência'], ...(google ? [['google', 'Google']] : []), ['lembretes', 'Lembretes'], ['dados', 'Dados'], ['outros', 'Outros ajustes']].map(([id, l]) => `<a href="#config" data-act="cfgJump" data-id="${id}">${l}</a>`).join('')}</nav>
 
     ${sec('voce', 'Você', 'Seu nome aparece na saudação e é usado pela IA: quem fala nas gravações e no relatório do dia é você, e o que você disser que vai fazer entra na sua agenda.', `
       <label class="field cfg-usuario"><span class="lbl">Seu nome</span><input type="text" value="${U.esc(st.usuario || '')}" placeholder="Ex.: Paulo Júnior" data-change="cfgUsuario" maxlength="40" autocomplete="name"></label>`)}
 
-    ${sec('aparencia', 'Aparência', 'Escolha o visual do app e quais telas aparecem no menu.', `
+    ${sec('aparencia', 'Aparência', '', `
       <div class="theme-pick" role="radiogroup" aria-label="Tema">${[
         ['escuro', 'Escuro', 'Grafite e roxo'],
         ['claro', 'Claro', 'Fundo claro'],
@@ -28,15 +36,44 @@ Views.config = {
         ['sol', 'Sol forte', 'Contraste alto, para a rua'],
       ].map(([v, l, d]) => `<button class="theme-opt ${(st.theme || 'escuro') === v ? 'on' : ''}" role="radio" aria-checked="${(st.theme || 'escuro') === v}" data-act="themeSet" data-v="${v}">
           <span class="theme-prev tp-${v}"><i></i><i></i><i></i></span><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>
-      <label class="field cfg-empresa"><span class="lbl">Nome da empresa ou equipe <small class="muted">(opcional, aparece no menu)</small></span><input type="text" value="${U.esc(st.empresa || '')}" placeholder="Ex.: Equipe de manutenção" data-change="cfgEmpresa" maxlength="40"></label>`)}
+      <label class="field cfg-empresa"><span class="lbl">Nome da empresa ou equipe <small class="muted">(opcional, aparece no menu do computador)</small></span><input type="text" value="${U.esc(st.empresa || '')}" placeholder="Ex.: Equipe de manutenção" data-change="cfgEmpresa" maxlength="40"></label>`)}
 
-    ${Fire.section(sec)}
-
-    ${Drive.section(sec)}
+    ${google ? sec('google', 'Google', 'O app usa o Google para três coisas. Todas são opcionais, e um não depende do outro.', google) : ''}
 
     ${Reminders.section(sec)}
 
-    ${sec('ia', 'IA (Google Gemini)', IA.supported() ? 'Preenche o registro das reuniões a partir da gravação ou das suas anotações. Usa a sua própria chave do Google.' : '', !IA.supported() ? '<p class="muted small">A IA funciona no app Android e no site. No link do Claude ela não está disponível.</p>' : `
+    ${sec('dados', 'Dados e backup', `Seus dados ficam salvos ${Guide.whereData()} (~${lsSize} KB).${Fire.wanted() ? '' : Fire.supported() ? ' Para ter os mesmos dados em outro aparelho, entre na Conta FlowFire, em Google, logo acima.' : Cloud.available() ? ' <strong>Este link é uma cópia à parte</strong>: não conversa com o app nem com o site. Para levar os dados daqui, use o backup abaixo.' : ''}`, `
+      ${Outras.html()}
+      <h4>Cópias de segurança automáticas</h4>
+      <p class="muted small">O app guarda uma cópia por dia e outra antes de receber, juntar, restaurar ou apagar dados.</p>
+      <div class="row-actions wrap">
+        <button class="btn" data-act="cpVer">${U.icon('undo', 15)} Ver cópias</button>
+        <button class="btn" data-act="cpGuardar">${U.icon('check', 15)} Guardar cópia agora</button>
+      </div>
+      <h4>Backup fora do aparelho</h4>
+      <p class="muted small">Guarde um de vez em quando: serve se você perder o celular ou limpar o app.</p>
+      <div class="row-actions wrap">
+        <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar arquivo</button>
+        <label class="btn">${U.icon('upload', 15)} Importar arquivo<input type="file" data-change="dataImport" hidden></label>
+      </div>
+      ${Drive.supported() ? `<p class="small">Prefere o Google? <button class="link" data-act="cfgJump" data-id="drive">Backup no Google Drive</button></p>` : ''}
+      <details class="ia-help" ${Fire.supported() ? '' : 'open'}><summary>Enviar os dados como texto</summary>
+        <p class="muted small">Gera um <strong>código</strong> com todos os seus dados, para mandar pelo WhatsApp ou e-mail e colar em outro aparelho.</p>
+        <div class="row-actions wrap">
+          <button class="btn" data-act="xferOut">${U.icon('arrow', 15)} Enviar meus dados</button>
+          <button class="btn" data-act="xferIn">${U.icon('download', 15)} Receber dados</button>
+        </div>
+      </details>
+      <h4>Dados de demonstração</h4>
+      <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
+      <div class="row-actions wrap">
+        ${Store.hasDemo() ? `<button class="btn warn" data-act="demoRemove">${U.icon('trash', 15)} Remover dados de demonstração</button>` : `<button class="btn" data-act="demoLoad">${U.icon('plus', 15)} Carregar dados de demonstração</button>`}
+      </div>
+      <h4>Zona de risco</h4>
+      <div class="row-actions"><button class="btn danger" data-act="dataReset">${U.icon('trash', 15)} Apagar todos os dados</button></div>`)}
+
+    <section class="cfg-outros cfg" id="cfg-outros"><h2>Outros ajustes</h2><p class="muted small">Cada linha mostra como está hoje. Abra só se quiser mudar.</p>
+    ${dob(!IA.supported() ? 'Não disponível aqui' : IA.key() ? 'Chave cadastrada' : 'Sem chave')('ia', 'IA (Google Gemini)', IA.supported() ? 'Preenche o registro das reuniões a partir da gravação ou das suas anotações. Usa a sua própria chave do Google.' : '', !IA.supported() ? '<p class="muted small">A IA funciona no app Android e no site. No link do Claude ela não está disponível.</p>' : `
       ${IA.key() ? `<div class="lem-row ok">${U.icon('check', 16)}<span>Chave cadastrada (termina em <strong>${U.esc(IA.key().slice(-4))}</strong>)</span><button class="btn sm" data-act="iaTest">Testar</button><button class="btn sm ghost danger-text" data-act="iaRemove">Remover</button></div>` : ''}
       <form class="ia-key" data-submit="iaSave">
         <label for="ia-key">${IA.key() ? 'Trocar a chave' : 'Chave da API'}</label>
@@ -53,9 +90,9 @@ Views.config = {
         <li>Abra <strong>aistudio.google.com</strong> e entre com sua conta Google.</li>
         <li>Toque em <strong>Get API key</strong> e depois em <strong>Create API key</strong>.</li>
         <li>Copie a chave e cole no campo acima.</li></ol></details>
-      <p class="muted small mt">A chave fica guardada neste aparelho e na sua conta (FlowFire/Drive), mas <strong>não vai</strong> no arquivo de backup nem no código de transferência. O app só manda algo para a IA quando você grava, envia um áudio ou toca em “Preencher com IA”. No plano gratuito, o Google pode usar o conteúdo para treinar os modelos; para evitar, ative o faturamento no AI Studio.</p>`)}
+      <p class="muted small mt">A chave fica guardada neste aparelho e na sua conta FlowFire, mas <strong>não vai</strong> no arquivo de backup nem no código de transferência. O app só manda algo para a IA quando você grava, envia um áudio ou toca em “Preencher com IA”. No plano gratuito, o Google pode usar o conteúdo para treinar os modelos; para evitar, ative o faturamento no AI Studio.</p>`)}
 
-    ${sec('jornada', 'Jornada de trabalho', 'Horários usados para alertas de “fora do expediente” e para encaixar imprevistos.', `
+    ${dob(`${U.esc(st.workStart)} às ${U.esc(st.workEnd)}`)('jornada', 'Jornada de trabalho', 'Horários usados para alertas de “fora do expediente” e para encaixar imprevistos.', `
       <form class="form-grid cfg-form" data-submit="cfgJornada">
         <div class="field"><label>Entrada</label><input type="time" name="workStart" value="${st.workStart}" required></div>
         <div class="field"><label>Saída</label><input type="time" name="workEnd" value="${st.workEnd}" required></div>
@@ -69,7 +106,7 @@ Views.config = {
         <div class="full"><button class="btn primary">Salvar jornada</button></div>
       </form>`)}
 
-    ${sec('rotina', 'Rotina padrão (horários das atividades)', 'Modelo usado para montar a agenda de cada dia útil. Alterações valem para os dias que ainda não foram editados.', `
+    ${dob(routine.length ? U.plural(routine.length, 'atividade') : 'Em branco')('rotina', 'Rotina padrão', 'Modelo usado para montar a agenda de cada dia útil. Alterações valem para os dias que ainda não foram editados.', `
       <div class="table-wrap"><table class="table">
         <thead><tr><th>Horário</th><th>Atividade</th><th>Categoria</th><th>Prioridade</th><th>Frequência</th><th></th></tr></thead>
         <tbody>${routine.length ? '' : `<tr><td colspan="6" class="rt-empty">Sua rotina está em branco. Toque em <strong>Nova atividade recorrente</strong> para cadastrar o que se repete no seu dia (ex.: alinhamento com a equipe às 08:30).</td></tr>`}${routine.map(r => `<tr><td class="nowrap">${r.start}–${r.end}</td><td>${U.esc(r.title)}${r.fixed ? ' <span class="badge">fixo</span>' : ''}</td><td>${H.cat(r.category)}</td><td>${H.prio(r.priority)}</td><td>${freqTxt(r)}</td>
@@ -77,41 +114,21 @@ Views.config = {
       </table></div>
       <div class="row-actions"><button class="btn sm" data-act="rtNew">${U.icon('plus', 15)} Nova atividade recorrente</button>${routine.length ? `<button class="btn sm ghost danger-text" data-act="rtClear">${U.icon('trash', 15)} Limpar rotina</button>` : ''}</div>`)}
 
-    ${sec('categorias', 'Categorias de atividades', 'Usadas na agenda e nas tarefas. A cor identifica a categoria em todo o aplicativo.', `
+    ${dob(U.plural(st.categories.length, 'categoria'))('categorias', 'Categorias', 'Usadas na agenda e nas tarefas. A cor identifica a categoria em todo o aplicativo.', `
       <div class="cfg-list">${st.categories.map(c => `<div class="cfg-item"><input type="color" value="${c.color}" data-change="catColor" data-id="${c.id}" aria-label="Cor"><input type="text" value="${U.esc(c.name)}" data-change="catName" data-id="${c.id}" aria-label="Nome"><button class="icon-btn xs" data-act="catDel" data-id="${c.id}" title="Excluir">${U.icon('trash', 14)}</button></div>`).join('')}</div>
       <form class="inline-add" data-submit="catAdd"><input type="color" name="color" value="#0ea5e9"><input name="name" placeholder="Nova categoria…" required><button class="btn sm">${U.icon('plus', 15)} Adicionar</button></form>`)}
 
-    ${sec('prioridades', 'Prioridades e status', 'Você pode renomear e mudar as cores. Os quatro níveis são fixos porque orientam alertas e ordenação.', `
+    ${dob('Nomes e cores')('prioridades', 'Prioridades e status', 'Você pode renomear e mudar as cores. Os quatro níveis são fixos porque orientam alertas e ordenação.', `
       <div class="grid-2 tight">
         <div><h4>Prioridades</h4><div class="cfg-list">${['baixa', 'media', 'alta', 'urgente'].map(k => `<div class="cfg-item"><input type="color" value="${st.priorities[k].color}" data-change="prColor" data-k="${k}"><input type="text" value="${U.esc(st.priorities[k].label)}" data-change="prLabel" data-k="${k}"></div>`).join('')}</div></div>
         <div><h4>Status</h4><div class="cfg-list">${['pendente', 'andamento', 'concluida', 'cancelada'].map(k => `<div class="cfg-item"><input type="color" value="${st.statuses[k].color}" data-change="stColor" data-k="${k}"><input type="text" value="${U.esc(st.statuses[k].label)}" data-change="stLabel" data-k="${k}"></div>`).join('')}</div></div>
       </div>`)}
 
-    ${sec('tecnicos', 'Equipe', 'As pessoas da sua equipe: usadas como responsáveis, nos feedbacks e na produtividade individual.', `
+    ${dob(st.technicians.length ? U.plural(st.technicians.length, 'pessoa') : 'Ninguém cadastrado')('tecnicos', 'Equipe', 'As pessoas da sua equipe: usadas como responsáveis das tarefas e nos feedbacks.', `
       <div class="cfg-list">${st.technicians.length ? st.technicians.map(t => `<div class="cfg-item"><input type="text" value="${U.esc(t.name)}" data-change="tecName" data-id="${t.id}">${H.demo(t)}<button class="icon-btn xs" data-act="tecDel" data-id="${t.id}">${U.icon('trash', 14)}</button></div>`).join('') : '<p class="muted small">Ninguém cadastrado ainda.</p>'}</div>
       <form class="inline-add" data-submit="tecAdd"><input name="name" placeholder="Nome da pessoa…" required><button class="btn sm">${U.icon('plus', 15)} Adicionar</button></form>`)}
 
-    ${sec('dados', 'Dados e armazenamento', `Os dados ficam salvos ${Guide.whereData()} (~${lsSize} KB)${Drive.connected() ? ' e sincronizados com o seu Google Drive.' : '. Cada versão (app Android, site) guarda os seus próprios dados; conecte o Google Drive (acima) para deixá-los iguais.'}`, `
-      <h4>Levar dados para outra versão ou aparelho</h4>
-      <p class="muted small">Gera um <strong>código de texto</strong> com todos os seus dados. Mande para você mesmo (WhatsApp, e-mail, Keep) e cole na outra versão.</p>
-      <div class="row-actions wrap">
-        <button class="btn primary" data-act="xferOut">${U.icon('arrow', 15)} Enviar meus dados</button>
-        <button class="btn" data-act="xferIn">${U.icon('download', 15)} Receber dados</button>
-      </div>
-      <h4>Backup em arquivo</h4>
-      <div class="row-actions wrap">
-        <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar backup (arquivo)</button>
-        <label class="btn">${U.icon('upload', 15)} Importar backup<input type="file" data-change="dataImport" hidden></label>
-      </div>
-      <h4>Dados de demonstração</h4>
-      <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
-      <div class="row-actions wrap">
-        ${Store.hasDemo() ? `<button class="btn warn" data-act="demoRemove">${U.icon('trash', 15)} Remover dados de demonstração</button>` : `<button class="btn" data-act="demoLoad">${U.icon('plus', 15)} Carregar dados de demonstração</button>`}
-      </div>
-      <h4>Ajuda</h4>
-      <div class="row-actions wrap"><a class="btn" href="#guia">${U.icon('info', 15)} Abrir guia de uso</a></div>
-      <h4>Zona de risco</h4>
-      <div class="row-actions"><button class="btn danger" data-act="dataReset">${U.icon('trash', 15)} Apagar todos os dados</button></div>`)}`;
+    </section>`;
   },
 };
 
@@ -144,8 +161,15 @@ const Routine = {
 
 
 Object.assign(Actions, {
+  /* Abre e fecha um dos "Outros ajustes" sem redesenhar a tela (não perde o que estiver digitado nos outros) */
+  cfgAbre({ id }) {
+    const c = document.getElementById(`cfg-${id}-c`); if (!c) return;
+    c.hidden = !c.hidden; App.ui.cfgOpen = { ...App.ui.cfgOpen, [id]: !c.hidden };
+    document.querySelector(`#cfg-${id} [data-act=cfgAbre]`).setAttribute('aria-expanded', String(!c.hidden));
+  },
   cfgJump({ id }) {
-    if (App.route !== 'config') { App.ui.cfgJump = id; App.go('config'); return; }
+    if (App.route !== 'config') { App.ui.cfgOpen = { ...App.ui.cfgOpen, [id]: true }; App.ui.cfgJump = id; App.go('config'); return; }
+    if (document.querySelector(`#cfg-${id}-c[hidden]`)) Actions.cfgAbre({ id });
     document.getElementById('cfg-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
   async iaSave(_, form) {
@@ -191,7 +215,7 @@ Object.assign(Actions, {
     const n = S.routine.length, backup = S.routine;
     UI.confirm(`Tem certeza que quer apagar <strong>${U.plural(n, 'atividade', 'atividades')}</strong> da rotina padrão?<br><small class="muted">A agenda dos próximos dias fica vazia até você cadastrar a sua rotina. Os dias já editados não mudam.</small>`, () => {
       S.routine = []; commit();
-      UI.toast('Rotina limpa.', 'ok', { label: 'Desfazer', onClick: () => { S.routine = backup; commit(); UI.toast('Rotina restaurada.'); } });
+      UI.toast('Rotina limpa.', 'ok', { label: 'Desfazer limpeza', onClick: () => { S.routine = backup; commit(); UI.toast('Rotina restaurada.'); } });
     }, { danger: true, title: 'Limpar a rotina?', okLabel: 'Sim, limpar' });
   },
   catColor({ id }, el) { D.cat(id).color = el.value; commit(); },
@@ -209,7 +233,7 @@ Object.assign(Actions, {
   tecAdd(_, form) { const name = form.elements.name.value.trim(); if (D.techNames().includes(name)) return UI.toast('Essa pessoa já está cadastrada.', 'warn'); S.settings.technicians.push({ id: U.uid(), name }); commit(); },
   tecName({ id }, el) { const t = S.settings.technicians.find(x => x.id === id); if (el.value.trim()) { t.name = el.value.trim(); commit(); } },
   tecDel({ id }) { const t = S.settings.technicians.find(x => x.id === id); UI.confirm(`Remover <strong>${U.esc(t.name)}</strong>? Os lançamentos já feitos são mantidos.`, () => { S.settings.technicians = S.settings.technicians.filter(x => x.id !== id); commit(); }, { danger: true, okLabel: 'Remover' }); },
-  dataExport() { U.download(`backup-gestao-rotina_${U.today()}.json`, new Blob([JSON.stringify(Transfer.semChave(S), null, 2)], { type: 'application/json' })); UI.toast('Backup exportado.'); },
+  dataExport() { Transfer.baixar(S); UI.toast('Backup exportado.'); },
   dataImport(_, el) {
     const file = el.files[0]; if (!file) return;
     file.text().then(txt => Transfer.decode(txt)).then(data => Transfer.confirmImport(data)).catch(e => UI.toast(U.esc(e.message), 'error'));
@@ -223,5 +247,5 @@ Object.assign(Actions, {
   xferIn() { Transfer.openImport(); },
   demoLoad() { Store.loadDemo(); commit(); UI.toast('Dados de demonstração carregados (marcados como EXEMPLO).'); },
   demoRemove() { UI.confirm('Remover todos os dados de demonstração? Seus dados reais não serão afetados.', () => { Store.removeDemo(); commit(); UI.toast('Dados de demonstração removidos.'); }, { okLabel: 'Remover' }); },
-  dataReset() { UI.confirm('Apagar <strong>todos</strong> os dados e voltar às configurações iniciais? Essa ação não pode ser desfeita. Considere exportar um backup antes.', () => { Store.replace(Store.defaults()); App.render(); UI.toast('Dados apagados.'); }, { danger: true, okLabel: 'Apagar tudo' }); },
+  dataReset() { UI.confirm('Apagar <strong>todos</strong> os dados e voltar às configurações iniciais?' + (Fire.wanted() ? ' Como você usa a conta FlowFire, eles somem de <strong>todos os seus aparelhos</strong>.' : '') + '<br><br>Antes, o app guarda uma cópia neste aparelho. Para apagar também as cópias, abra <strong>Ver cópias</strong> depois.', () => Copias.antes('apagar', () => { Store.replace(Store.defaults()); App.render(); UI.toast('Dados apagados.'); }), { danger: true, okLabel: 'Apagar tudo' }); },
 });

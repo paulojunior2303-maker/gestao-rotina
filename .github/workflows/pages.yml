@@ -1,4 +1,4 @@
-# Publica o site (GitHub Pages) a cada mudança no main: app oficial na raiz, site de teste em /teste/, cópia enxuta em /enxuto/ e FlowFire Essencial em /essencial/.
+# Publica o site (GitHub Pages) a cada mudança no main: app oficial na raiz, site de teste em /teste/. /enxuto/ e /essencial/ só avisam que o app agora é um só.
 # Requer Settings → Pages → Source = "GitHub Actions".
 name: Site (GitHub Pages)
 

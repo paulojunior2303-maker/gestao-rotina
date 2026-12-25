@@ -19,7 +19,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { Store.loadDemo(); S.settings.usuario = 'Paulo'; commit(); });
 
   console.log('\n[1] Semana começa no domingo');
-  await go('dashboard');
+  await go('dashboard'); await p.tap('.in-tab[data-v=mes]'); await W();
   const wd = await p.locator('.cal-home .calx-wd span').allTextContents();
   check(wd[0] === 'Dom' && wd[6] === 'Sáb', 'cabeçalho do calendário: Dom … Sáb');
   const firstDay = await p.evaluate(() => Cal.range({ mode: 'month', anchor: U.today() }).cells[0]);
@@ -38,13 +38,13 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const tdec = await gv.locator('.blk-title').evaluate(e => getComputedStyle(e).textDecorationLine);
   check(tdec === 'none', 'título da gravação sem risco');
   // + discreto e que sai da frente ao rolar para baixo
-  check(await p.locator('#fab').evaluate(e => !getComputedStyle(e).backgroundImage.includes('gradient')), 'o + não é mais o botão roxo brilhante (o Gravar é o principal)');
+  const meio = await p.evaluate(() => { const f = document.querySelector('#fab').getBoundingClientRect(), n = document.querySelector('#bottom-nav').getBoundingClientRect(); return { dx: Math.abs((f.left + f.right) / 2 - (n.left + n.right) / 2), dentro: f.bottom <= n.bottom && f.top < n.top + 10, larg: f.width, sobre: [...document.querySelectorAll('#bottom-nav a')].some(a => { const r = a.getBoundingClientRect(); return r.left < f.right && f.left < r.right; }) }; });
+  check(meio.dx < 1 && meio.dentro && meio.larg >= 44 && !meio.sobre, 'o + fica no meio da barra de baixo, sem encostar nos outros botões');
   await go('tarefas'); await p.evaluate(() => { for (let i = 0; i < 12; i++) S.tasks.push({ id: 'x' + i, title: 'Tarefa ' + i, status: 'pendente', priority: 'media', category: 'administrativo', createdAt: new Date().toISOString() }); commit(); });
   await p.evaluate(() => window.scrollTo(0, 0)); await W(100);
   await p.mouse.wheel(0, 300); await p.evaluate(() => window.scrollBy(0, 300)); await W(400);
-  check(await p.evaluate(() => document.body.classList.contains('fab-off')), 'rolando para baixo, o + sai da frente');
+  check(await p.locator('#fab').evaluate(e => getComputedStyle(e).opacity) === '1', 'rolando para baixo, o + continua na barra');
   await p.evaluate(() => window.scrollBy(0, -200)); await W(400);
-  check(!(await p.evaluate(() => document.body.classList.contains('fab-off'))), 'rolando para cima, o + volta');
   await p.evaluate(() => window.scrollTo(0, 0)); await W(200);
   // botões de pelo menos 44 px no celular
   const peq = await p.evaluate(() => [...document.querySelectorAll('.topbar .icon-btn, .task .icon-btn')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()).filter(r => r.width < 44 || r.height < 44).length);
@@ -77,8 +77,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(at[0] === 'light' && at[1] === 'alto' && at[2] === 'rgb(255, 255, 255)' && at[3] === 'rgb(0, 0, 0)', 'Sol forte: fundo branco e texto preto');
   const lum = c => { const [r, g, bl] = c.match(/\d+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
   const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  for (const r of ['dashboard', 'agenda', 'tarefas', 'gravacoes', 'imprevistos']) {
-    await go(r);
+  for (const r of ['dashboard', 'dashboard:mes', 'agenda', 'tarefas', 'gravacoes', 'imprevistos']) {
+    if (r.startsWith('dashboard')) await p.evaluate(v => { App.ui.inicio = v; App.render(); }, r.endsWith('mes') ? 'mes' : 'hoje');
+    await go(r.split(':')[0]);
     const pares = await p.evaluate(() => {
       const bgOf = el => { while (el) { const c = getComputedStyle(el).backgroundColor; if (c && !c.startsWith('rgba(0, 0, 0, 0)') && c !== 'transparent') return c; el = el.parentElement; } return 'rgb(255, 255, 255)'; };
       return [...document.querySelectorAll('#view p, #view small, #view .muted, #view h2, #view h3, #view .tk-title, #view .blk-title')].filter(e => e.offsetParent && e.textContent.trim()).slice(0, 80).map(e => [getComputedStyle(e).color, bgOf(e), e.tagName + '.' + e.className]);
@@ -96,7 +97,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await go('tarefas');
   check(await p.getAttribute('.stat-chip.active', 'aria-pressed') === 'true' && await p.locator('.stat-chip[aria-pressed=false]').count() === 4, 'situação escolhida é anunciada (aria-pressed)');
   await go('dashboard');
-  check(await p.locator('.calx-mode .tab[aria-selected=true]').count() === 1, 'aba Semana/Mês escolhida é anunciada (aria-selected)');
+  check(await p.locator('.in-tab[aria-selected=true]').count() === 1 && await p.locator('.in-tab[aria-selected=false]').count() === 1, 'aba Hoje/Mês escolhida é anunciada (aria-selected)');
   check(await p.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom) === '120px', 'foco do teclado não fica escondido atrás da barra de baixo');
   await p.evaluate(() => { S.settings.theme = 'claro'; commit(); }); await W();
   const lum2 = c => { const [r, g, bl] = c.match(/\d+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };

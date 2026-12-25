@@ -92,26 +92,34 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[1] Dashboard e navegação');
   check((await p.textContent('#storage-status')).includes('aparelho'), 'status "Dados salvos neste aparelho"');
   await overflow('01-dashboard');
-  check(await p.locator('#bottom-nav a').count() === 4 && await p.locator('#bottom-nav [data-act=openMenu]').count() === 0 && await p.locator('#bottom-nav a[href="#agenda"]').count() === 0, 'barra de baixo com Calendário, Gravações, Tarefas e Imprevistos (sem o botão Agenda)');
-  check(await p.locator('#bottom-nav .bn-rec').count() === 1, 'botão Gravar no meio da barra de baixo');
+  check((await p.$$eval('#bottom-nav a', as => as.map(a => a.getAttribute('href')))).join(' ') === '#dashboard #tarefas #agenda #mais' && await p.locator('#bottom-nav .bn-rec').count() === 0, 'barra de baixo: Hoje, Tarefas, Agenda e Mais (sem o Gravar)');
   await tap('#bottom-nav a[href="#tarefas"]');
   check(await p.textContent('#page-title') === 'Tarefas' && await p.locator('.ag-modos').count() === 0 && await p.locator('.tk-oc').count() === 0, 'barra de baixo → Tarefas (só a lista)');
-  await go('agenda'); check(await p.locator('#bottom-nav a.active[href="#dashboard"]').count() === 1, 'a agenda do dia (aberta pelo Calendário) acende o Calendário');
+  await tap('#bottom-nav a[href="#agenda"]'); check(await p.textContent('#page-title') === 'Agenda' && await p.locator('#bottom-nav a.active[href="#agenda"]').count() === 1, 'barra de baixo → Agenda, com o botão aceso');
   await tap('#bottom-nav a[href="#dashboard"]');
-  check(await p.locator('.cal-home .calx-grid').count() === 1, 'calendário em destaque na tela inicial');
-  await tap('#menu-btn'); await W(300);
-  check(await p.evaluate(() => document.body.classList.contains('menu-open')), '☰ abre o menu lateral');
-  await overflow('01b-menu');
-  check(await p.locator('#nav a[href="#tarefas"]').isHidden() && await p.locator('#nav a[href="#config"]').isVisible(), 'menu lateral não repete o que está na barra de baixo');
-  await tap('#nav a[href="#guia"]'); await W(300);
-  check(!(await p.evaluate(() => document.body.classList.contains('menu-open'))) && (await p.evaluate(() => location.hash)) === '#guia', 'item do menu navega e fecha o menu');
+  check(await p.locator('.in-tab.active[data-v=hoje]').count() === 1 && await p.locator('.cal-home').count() === 0, 'a tela inicial abre na aba Hoje, sem o calendário');
+  await tap('.in-tab[data-v=mes]');
+  check(await p.locator('.cal-home .calx-grid').count() === 1, 'aba Mês: o calendário');
+  check(await p.locator('#menu-btn').count() === 0 && !(await p.locator('#sidebar').isVisible()), 'no celular não há mais ☰ nem menu lateral');
+  await tap('#bottom-nav a[href="#mais"]'); await W(300);
+  check((await p.$$eval('.mais-it', as => as.map(a => a.getAttribute('href')))).join(' ') === '#imprevistos #gravacoes #config #guia', '"Mais": Imprevistos, Gravações, Configurações e Guia de uso');
+  check((await p.textContent('#mais-dados')).includes('neste aparelho'), '"Mais" diz onde os dados estão salvos');
+  await overflow('01b-mais');
+  await tap('.mais-it[href="#guia"]'); await W(300);
+  check((await p.evaluate(() => location.hash)) === '#guia' && await p.locator('#bottom-nav a.active[href="#mais"]').count() === 1, 'item de "Mais" abre a tela e o botão Mais continua aceso');
+  await p.evaluate(() => __fire('backButton')); await W(300); check(await p.evaluate(() => location.hash) === '#mais', 'voltar do Android: da tela para "Mais"');
+  await p.evaluate(() => __fire('backButton')); await W(300); check(await p.evaluate(() => location.hash) === '#dashboard', 'voltar de novo: de "Mais" para a tela inicial');
   check(await p.locator('#nav a[href="#semanal"], #nav a[href="#mensal"]').count() === 0, 'planejamento semanal e mensal não são mais telas separadas');
 
   console.log('\n[2] Agenda (Dia) — concluir atividades (problema relatado)');
   // Instalação nova: só uma atividade de exemplo na rotina; "Limpar rotina" deixa em branco
   await go('config');
   check((await st()).routine.length === 1, 'instalação nova: rotina com uma atividade de exemplo só');
+  check(await p.locator('.cfg-nav a').count() === 6 && await p.locator('.cfg-dob-c:visible').count() === 0 && await p.locator('.cfg-dob').count() === 6, 'Configurações: 5 seções à vista e 6 recolhidas em "Outros ajustes"');
+  await tap('#cfg-rotina [data-act=cfgAbre]');
+  check(await p.locator('#cfg-rotina table').isVisible() && await p.locator('.cfg-dob-c:visible').count() === 1, 'tocar na linha abre só aquele ajuste');
   await tap('[data-act=rtClear]'); await tap(`${M} [data-yes]`);
+  check(await p.locator('#cfg-rotina .rt-empty').isVisible() && (await p.textContent('#cfg-rotina h3 small')) === 'Em branco', 'o ajuste continua aberto depois de mudar, e a linha mostra o estado novo');
   await go('agenda');
   check(await p.locator('.timeline .blk').count() === 0 && (await p.textContent('.timeline')).includes('Rotina padrão'), 'rotina em branco: a Agenda mostra o caminho para cadastrar');
   await useRoutine12(p); await go('dashboard');
@@ -192,17 +200,19 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[4] Tarefas');
   await go('tarefas');
   await p.evaluate(() => Tasks.form(null)); await W(); await fill('title', 'Cobrar relatório'); await fill('responsible', 'Carlos'); await fill('dueDate', today); await fill('dueTime', '16:00'); await save();
-  await p.evaluate(() => Tasks.form(null)); await W(); await fill('title', 'Conferir estoque'); await save();
-  check(await p.locator(`${M} .form-error:not([hidden]), ${M} :invalid`).count() > 0 || await p.locator(M).count() === 1, 'tarefa sem horário não é salva (horário obrigatório)');
+  await p.evaluate(() => Tasks.form(null)); await W(); await fill('title', 'Conferir estoque');
+  // Dia e horário deixaram de ser obrigatórios (issue #2, Fase 1): antes daqui verificava que o formulário recusava salvar
+  check(await p.locator(`${M} :invalid`).count() === 0, 'só com o título o formulário já pode ser salvo (dia e horário opcionais)');
   await fill('dueDate', await p.evaluate(() => U.addDays(U.today(), 1))); await W(200);   // o teste roda à noite: hoje já passou do expediente
   check(await p.locator(`${M} .tk-livres [data-livre]`).count() > 0, 'o formulário mostra horários livres');
   await p.locator(`${M} .tk-livres [data-livre]`).first().tap(); await W(200);
   check((await p.inputValue(`${M} [name=dueTime]`)).length === 5, 'tocar num horário livre preenche o horário');
   await save();
   await overflow('05-tarefas');
-  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet]').tap(); await W(300);   // ▶ começa
-  check((await st()).tasks.find(t => t.title === 'Cobrar relatório').status === 'andamento', 'botão único: o primeiro toque começa a tarefa');
-  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').tap(); await W(300);   // ✓ conclui
+  // Fase 3 (issue #2): antes o primeiro toque no botão único só começava a tarefa; agora o círculo conclui direto e o ▶ é outro botão, afastado
+  const dist = await p.locator('.task', { hasText: 'Cobrar relatório' }).evaluate(e => { const c = e.querySelector('.tk-ck').getBoundingClientRect(), i = e.querySelector('.tk-ini').getBoundingClientRect(); return { vao: Math.round(i.left - c.right), ini: Math.round(i.width) + 8 }; });
+  check(dist.vao > 100 && dist.ini >= 44, `▶ na outra ponta da linha (${dist.vao} px do círculo), com área de toque de ${dist.ini} px`);
+  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('.tk-ck').tap(); await W(300);   // conclui sem começar
   s = await st(); check(s.tasks.find(t => t.title === 'Cobrar relatório').status === 'concluida', 'botão ✓ conclui a tarefa');
   check((await p.locator('.stat-chip', { hasText: 'Concluídas' }).textContent()).includes('1'), 'contador "Concluídas" atualiza na hora');
   check(await p.locator('.task', { hasText: 'Cobrar relatório' }).count() === 0, 'tarefa concluída sai da lista de abertas');
@@ -213,9 +223,10 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkSet][data-s=andamento]').tap(); await W(300);
   s = await st(); check(s.tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', 'botão ▶ marca em execução');
   await p.evaluate(() => { S.tasks.push({ id: 'outra', title: 'Outra tarefa', status: 'pendente', priority: 'media', category: 'administrativo', createdAt: '' }); commit(); }); await W(300);
-  check(await p.locator('.task', { hasText: 'Outra tarefa' }).locator('.tk-ck.bloq').count() === 1, 'com uma tarefa em execução, o ▶ das outras fica apagado');
-  await p.locator('.task', { hasText: 'Outra tarefa' }).locator('[data-act=tkSet]').tap(); await W(300);
-  check((await st()).tasks.find(t => t.id === 'outra').status === 'pendente' && (await p.locator('.toast').last().textContent()).includes('Uma tarefa por vez'), 'não deixa começar duas tarefas ao mesmo tempo');
+  // Fase 3: antes o ▶ das outras ficava apagado e "Uma tarefa por vez" barrava a segunda
+  await p.locator('.task', { hasText: 'Outra tarefa' }).locator('.tk-ini').tap(); await W(300);
+  check((await st()).tasks.filter(t => t.status === 'andamento').length === 2 && await p.locator('.task.andamento').count() === 2, 'duas tarefas em execução ao mesmo tempo, as duas destacadas');
+  await overflow('15-duas-em-execucao');
   await p.evaluate(() => { S.tasks = S.tasks.filter(t => t.id !== 'outra'); commit(); }); await W(300);
   const run = p.locator('.task.andamento', { hasText: 'Conferir estoque' });
   check(await run.count() === 1 && (await run.textContent()).includes('em execução') && (await p.locator('.tk-grp').first().textContent()).includes('Em execução') && await run.evaluate(e => getComputedStyle(e).boxShadow.includes('inset')), 'tarefa em execução fica destacada, no topo da lista');
@@ -223,7 +234,11 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   check(await run.locator('.tk-pausa').isVisible(), 'botão "Pausar" à vista na tarefa em execução');
   await run.locator('.tk-pausa').tap(); await W(300);
   check((await st()).tasks.find(t => t.title === 'Conferir estoque').status === 'pendente' && (await p.locator('.toast').last().textContent()).includes('Reagendar'), 'um toque em Pausar para a tarefa (e o aviso oferece Reagendar)');
-  await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkSet][data-s=andamento]').tap(); await W(300);
+  const pau = p.locator('.task', { hasText: 'Conferir estoque' });
+  check((await pau.locator('.tk-retoma').textContent()).trim() === 'Retomar' && (await pau.locator('.tk-meta').textContent()).includes('pausada'), 'tarefa pausada mostra "pausada" e o botão "Retomar" em palavra');
+  await overflow('16-pausada');
+  await pau.locator('.tk-retoma').tap(); await W(300);
+  check((await st()).tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', '"Retomar" volta a executar');
   await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
   check(await p.locator('.sheet-item:has-text("Cancelar")').count() === 0 && await p.locator('.sheet-item:has-text("Pausar ou reagendar")').count() === 1, '⋯ não tem mais Cancelar: tem "Pausar ou reagendar"');
   await tap('.sheet-item:has-text("Pausar ou reagendar")'); await W(300);
@@ -232,7 +247,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await tap(`${M} .rg-op:has-text("Amanhã")`); await W(300);
   s = await st(); const re = s.tasks.find(t => t.title === 'Conferir estoque');
   check(re.status === 'pendente' && re.dueDate === (await p.evaluate(() => U.addDays(U.today(), 1))), '"Amanhã" pausa e passa a tarefa para amanhã (ela continua na lista)');
-  await tap('.toast .link'); await W(300);
+  await tap('.toast:has-text("Reagendada") .link'); await W(300);
   check((await st()).tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', '"Desfazer" volta como estava');
   await p.locator('.task', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
   await p.keyboard.press('Escape'); await W(300);
@@ -244,11 +259,11 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[5] Calendário (Início) e botão +');
   await go('semanal'); check((await p.textContent('#page-title')) === 'Agenda', 'endereço antigo #semanal abre a Agenda');
   await go('dashboard');
-  await p.locator('.calx-d.today').first().tap(); await W(300);
+  await tap('.in-tab[data-v=mes]'); await p.locator('.calx-d.today').first().tap(); await W(300);
   check(await p.locator('.calx-day h2').count() === 1, 'tocar no dia mostra a lista do dia');
   await p.evaluate(() => window.scrollTo(0, 0)); await W(300);   // o + sai da frente ao rolar para baixo
-  await fab(); await p.locator(`${M} #cap-t`).fill('Reunião com fornecedor às 10h'); await tap(`${M} [data-save]`);
-  check((await st()).tasks.some(x => x.title === 'Reunião com fornecedor às 10h' && x.dueTime === '10:00') && await p.locator('.calx-day .calx-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'o + do Início cria tarefa com horário e ela aparece na lista do dia');
+  await fab(); await p.locator(`${M} #cap-t`).fill('Reunião com fornecedor hoje às 11h'); await tap(`${M} [data-save]`);
+  check((await st()).tasks.some(x => x.title === 'Reunião com fornecedor' && x.dueTime === '11:00') && await p.locator('.calx-day .calx-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'o + do Início cria tarefa com horário e ela aparece na lista do dia');
   await overflow('07-inicio-calendario');
   await go('agenda');
   check(await p.locator('.timeline .blk-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'Agenda: o compromisso entra na lista do dia, junto com a rotina');
@@ -262,6 +277,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[8] Configurações');
   await go('config');
   await overflow('11-config');
+  await tap('#cfg-tecnicos [data-act=cfgAbre]');
   await p.fill('form[data-submit=tecAdd] input', 'Carlos'); await p.locator('form[data-submit=tecAdd] button').tap(); await W();
   check((await st()).settings.technicians.length === 1, 'cadastrar técnico');
   await tap('[data-act=demoLoad]'); check(await p.locator('.demo-banner').count() === 1, 'carregar demonstração');
@@ -277,6 +293,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await tap('.update-banner [data-act=updLater]'); check(await p.locator('.update-banner').count() === 0, '"Depois" esconde o aviso desta versão');
   await go('config');
   check(await p.locator('#cfg-lembretes [data-change=lemOn]').count() === 1, 'Configurações → Lembretes');
+  check((await p.textContent('#cfg-lembretes')).includes('toque em Concluir') && !(await p.textContent('#cfg-lembretes')).includes('Feito'), 'o texto cita o botão que existe no aviso: Concluir');
   check(calls.some(c => c[0] === 'reqPerm') && (await st()).settings.lembretes.on && await p.locator('#cfg-lembretes .switch').first().isChecked(), 'lembretes já vêm ligados e o app pede a permissão de notificações sozinho');
   await W(400);
   const stTxt = await p.locator('#lem-status').textContent();
@@ -290,15 +307,27 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await W(1600);
   let sch = calls.filter(c => c[0] === 'schedule').pop();
   const tAviso = sch && sch[1].find(n => n.body.includes('Entregar relatório'));
-  check(!!tAviso && tAviso.action === 'TAREFA' && (await p.evaluate(t => new Date(t).toTimeString().slice(0, 5), tAviso.at)) === '09:45', 'tarefa com horário → aviso 15 min antes (09:45) com botão Começar');
+  check(!!tAviso && tAviso.action === 'TAREFA' && (await p.evaluate(t => new Date(t).toTimeString().slice(0, 5), tAviso.at)) === '09:45', 'tarefa com horário → aviso 15 min antes (09:45), do tipo TAREFA');
   check(sch[1].filter(n => n.body.includes('Entregar relatório')).length === 5, 'repetição a cada 30 min depois do prazo (até 2 h)');
   const tid = (await st()).tasks.find(t => t.title === 'Entregar relatório').id;
+  check(await p.evaluate(async () => { let t; const LN = Reminders.LN(), de = LN.registerActionTypes; LN.registerActionTypes = o => { t = o.types; return Promise.resolve(); }; await Reminders.initNative(); LN.registerActionTypes = de; return t.find(y => y.id === 'TAREFA').actions.map(a => a.title).join(); }) === 'Concluir,Começar,Parar de avisar', 'botões do aviso: Concluir, Começar e Parar de avisar');
   await p.evaluate(x => __fire('localNotificationActionPerformed', { actionId: 'comecar', notification: { extra: x } }), tAviso.extra); await W(800);
   check((await st()).tasks.find(t => t.id === tid).status === 'andamento', '"Começar" na notificação começa a tarefa');
   await p.evaluate(x => __fire('localNotificationActionPerformed', { actionId: 'feito', notification: { extra: x } }), tAviso.extra); await W(1600);
   check((await st()).tasks.find(t => t.id === tid).status === 'concluida', '"Concluir" na notificação conclui a tarefa em execução');
   sch = calls.filter(c => c[0] === 'schedule').pop();
   check(!sch || !sch[1].some(n => n.body.includes('Entregar relatório')), 'tarefa concluída sai dos avisos');
+  // Fase 3: Concluir pelo aviso sem ter começado, e só a ocorrência atual da que se repete
+  const rep = await p.evaluate(() => { S.tasks.push({ id: 'rp1', title: 'Backup semanal', status: 'pendente', priority: 'media', category: 'administrativo', dueDate: U.addDays(U.today(), 1), dueTime: '11:00', dur: 30, repeat: 'semanal', createdAt: '' }); commit(); return Reminders.list().find(a => a.id === 'rp1'); });
+  await p.evaluate(a => __fire('localNotificationActionPerformed', { actionId: 'feito', notification: { extra: { k: a.k, kind: a.kind, id: a.id } } }), rep); await W(400);
+  let bk = (await st()).tasks.filter(t => t.title === 'Backup semanal');
+  const sem = await p.evaluate(() => U.addDays(U.today(), 8));
+  check(bk.length === 2 && bk.find(t => t.id === 'rp1').status === 'concluida' && bk.some(t => t.status === 'pendente' && t.repeat === 'semanal' && t.dueDate === sem), '"Concluir" no aviso, em tarefa que se repete e nunca começada: conclui só a de agora e a próxima semana continua');
+  // "Parar de avisar": silêncio definitivo naquele dia e horário; reagendou, volta a avisar
+  const cal = await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Backup semanal' && t.status === 'pendente'); x.dueDate = U.addDays(U.today(), 1); commit(); const q = () => Reminders.list().filter(a => a.id === x.id).length, a = Reminders.list().find(a => a.id === x.id), r = [q()];
+    __fire('localNotificationActionPerformed', { actionId: 'ciente', notification: { extra: { k: a.k, kind: a.kind, id: a.id } } }); r.push(q(), x.status); x.dueTime = '15:00'; commit(); r.push(q()); return r; });
+  check(cal.join() === '5,0,pendente,5', '"Parar de avisar" cala todos os avisos daquele dia e horário, a tarefa continua aberta e, se for reagendada, volta a avisar');
+  await p.evaluate(() => { S.tasks = S.tasks.filter(t => t.title !== 'Backup semanal'); commit(); }); await W(300);
   console.log('\n[8c] Feedbacks');
   await p.evaluate(() => { S.settings.ia.key = 'CHAVE-DE-TESTE-1234'; S.settings.ia.agente = 'MEU AGENTE DE TESTE: escreva atas no padrão Wi-Bicam.'; S.settings.ia.nivel = 'detalhada'; commit(); });
   await go('feedbacks');
@@ -323,7 +352,9 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[9] Botão voltar, persistência e recuperação');
   await go('tarefas'); await tap('#fab'); await p.evaluate(() => __fire('backButton')); await W(300);
   check(await p.locator('.modal-wrap').count() === 0, 'voltar fecha formulário');
-  await p.evaluate(() => __fire('backButton')); await W(300); check(await p.evaluate(() => location.hash) === '#dashboard', 'voltar → Início');
+  await p.evaluate(() => __fire('backButton')); await W(300); check(await p.evaluate(() => location.hash) === '#dashboard', 'voltar → tela inicial');
+  await tap('.in-tab[data-v=mes]'); await p.evaluate(() => __fire('backButton')); await W(300);
+  check(await p.locator('.in-tab.active[data-v=hoje]').count() === 1, 'voltar na aba Mês → aba Hoje (só depois sai do app)');
   await go('agenda'); const progBefore = (await dayProgressText()).replace(/\s+/g, ' ').trim();
   await p.reload(); await W(600); await go('tarefas');
   check(await p.locator('.task', { hasText: 'Cobrar relatório' }).count() === 1, 'dados preservados ao reabrir o app');

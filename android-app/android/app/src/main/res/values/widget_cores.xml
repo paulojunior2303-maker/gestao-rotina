@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cores dos widgets: iguais às variáveis de css/styles.css (tests/widget.test.js confere). A ordem é a de WidgetTema. -->
+<resources>
+    <color name="widget_escuro_fundo">#16131d</color><!-- var surface -->
+    <color name="widget_escuro_borda">#272131</color><!-- var border -->
+    <color name="widget_escuro_texto">#f2eff8</color><!-- var text -->
+    <color name="widget_escuro_apagado">#9d96ae</color><!-- var muted -->
+    <color name="widget_escuro_ponteiro">#9461f5</color><!-- var accent -->
+    <color name="widget_escuro_dia">#e8a54a</color><!-- var clk-dia -->
+    <color name="widget_escuro_noite">#6f9bf5</color><!-- var clk-noite -->
+    <color name="widget_escuro_agenda">#e29cf5</color><!-- var clk-agenda -->
+    <color name="widget_escuro_tarefa">#9461f5</color><!-- var clk-tarefa -->
+    <color name="widget_escuro_destaque">#c4a8ff</color><!-- var tinta-roxa -->
+    <color name="widget_escuro_primaria">#7b3fe4</color><!-- var primary -->
+    <color name="widget_escuro_vermelho">#f0566a</color><!-- var red -->
+    <color name="widget_escuro_evento">#c4a8ff</color><!-- var t-evento -->
+    <color name="widget_escuro_gravacao">#3fb5a8</color><!-- var t-gravacao -->
+    <color name="widget_escuro_google">#6fb0ea</color><!-- var t-google -->
+    <color name="widget_escuro_linha">#201b29</color><!-- var line -->
+    <integer-array name="widget_escuro">
+        <item>@color/widget_escuro_fundo</item>
+        <item>@color/widget_escuro_borda</item>
+        <item>@color/widget_escuro_texto</item>
+        <item>@color/widget_escuro_apagado</item>
+        <item>@color/widget_escuro_ponteiro</item>
+        <item>@color/widget_escuro_dia</item>
+        <item>@color/widget_escuro_noite</item>
+        <item>@color/widget_escuro_agenda</item>
+        <item>@color/widget_escuro_tarefa</item>
+        <item>@color/widget_escuro_destaque</item>
+        <item>@color/widget_escuro_primaria</item>
+        <item>@color/widget_escuro_vermelho</item>
+        <item>@color/widget_escuro_evento</item>
+        <item>@color/widget_escuro_gravacao</item>
+        <item>@color/widget_escuro_google</item>
+        <item>@color/widget_escuro_linha</item>
+    </integer-array>
+    <color name="widget_claro_fundo">#ffffff</color><!-- var surface -->
+    <color name="widget_claro_borda">#e4deed</color><!-- var border -->
+    <color name="widget_claro_texto">#17131f</color><!-- var text -->
+    <color name="widget_claro_apagado">#696279</color><!-- var muted -->
+    <color name="widget_claro_ponteiro">#7b3fe4</color><!-- var accent -->
+    <color name="widget_claro_dia">#a8650a</color><!-- var clk-dia -->
+    <color name="widget_claro_noite">#2f5bbf</color><!-- var clk-noite -->
+    <color name="widget_claro_agenda">#c77deb</color><!-- var clk-agenda -->
+    <color name="widget_claro_tarefa">#6b2fd9</color><!-- var clk-tarefa -->
+    <color name="widget_claro_destaque">#6b2fd9</color><!-- var tinta-roxa -->
+    <color name="widget_claro_primaria">#6b2fd9</color><!-- var primary -->
+    <color name="widget_claro_vermelho">#c42d45</color><!-- var red -->
+    <color name="widget_claro_evento">#a985f2</color><!-- var t-evento -->
+    <color name="widget_claro_gravacao">#2a8f84</color><!-- var t-gravacao -->
+    <color name="widget_claro_google">#2f74b8</color><!-- var t-google -->
+    <color name="widget_claro_linha">#eee9f4</color><!-- var line -->
+    <integer-array name="widget_claro">
+        <item>@color/widget_claro_fundo</item>
+        <item>@color/widget_claro_borda</item>
+        <item>@color/widget_claro_texto</item>
+        <item>@color/widget_claro_apagado</item>
+        <item>@color/widget_claro_ponteiro</item>
+        <item>@color/widget_claro_dia</item>
+        <item>@color/widget_claro_noite</item>
+        <item>@color/widget_claro_agenda</item>
+        <item>@color/widget_claro_tarefa</item>
+        <item>@color/widget_claro_destaque</item>
+        <item>@color/widget_claro_primaria</item>
+        <item>@color/widget_claro_vermelho</item>
+        <item>@color/widget_claro_evento</item>
+        <item>@color/widget_claro_gravacao</item>
+        <item>@color/widget_claro_google</item>
+        <item>@color/widget_claro_linha</item>
+    </integer-array>
+    <color name="widget_sol_fundo">#ffffff</color><!-- var surface -->
+    <color name="widget_sol_borda">#b9aecb</color><!-- var border -->
+    <color name="widget_sol_texto">#000000</color><!-- var text -->
+    <color name="widget_sol_apagado">#3f3850</color><!-- var muted -->
+    <color name="widget_sol_ponteiro">#5a1fd0</color><!-- var accent -->
+    <color name="widget_sol_dia">#7a4700</color><!-- var clk-dia -->
+    <color name="widget_sol_noite">#1d3f8f</color><!-- var clk-noite -->
+    <color name="widget_sol_agenda">#8a2bb0</color><!-- var clk-agenda -->
+    <color name="widget_sol_tarefa">#4a12b0</color><!-- var clk-tarefa -->
+    <color name="widget_sol_destaque">#4a12b0</color><!-- var tinta-roxa -->
+    <color name="widget_sol_primaria">#4a12b0</color><!-- var primary -->
+    <color name="widget_sol_vermelho">#b0122d</color><!-- var red -->
+    <color name="widget_sol_evento">#6c3fd6</color><!-- var t-evento -->
+    <color name="widget_sol_gravacao">#0b6b62</color><!-- var t-gravacao -->
+    <color name="widget_sol_google">#1f5a96</color><!-- var t-google -->
+    <color name="widget_sol_linha">#cfc6de</color><!-- var line -->
+    <integer-array name="widget_sol">
+        <item>@color/widget_sol_fundo</item>
+        <item>@color/widget_sol_borda</item>
+        <item>@color/widget_sol_texto</item>
+        <item>@color/widget_sol_apagado</item>
+        <item>@color/widget_sol_ponteiro</item>
+        <item>@color/widget_sol_dia</item>
+        <item>@color/widget_sol_noite</item>
+        <item>@color/widget_sol_agenda</item>
+        <item>@color/widget_sol_tarefa</item>
+        <item>@color/widget_sol_destaque</item>
+        <item>@color/widget_sol_primaria</item>
+        <item>@color/widget_sol_vermelho</item>
+        <item>@color/widget_sol_evento</item>
+        <item>@color/widget_sol_gravacao</item>
+        <item>@color/widget_sol_google</item>
+        <item>@color/widget_sol_linha</item>
+    </integer-array>
+</resources>

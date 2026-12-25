@@ -1,4 +1,5 @@
-// Google Drive: conectar no app Android e no site, sincronizar nos dois sentidos, conflito na 1ª conexão, reconectar e desconectar.
+// Google Drive: (1) backup manual no Android, no site e no site de teste; (2) sincronização antiga de quem já estava ligado,
+// até entrar na Conta FlowFire, quando os dados do Drive são juntados e ela desliga.
 // O Google é simulado: um "Drive falso" em memória atende às mesmas chamadas da API real.
 const OUT = require('path').join(__dirname, 'output'); require('fs').mkdirSync(OUT, { recursive: true });
 const { chromium } = require('playwright');
@@ -21,9 +22,9 @@ async function fakeGoogle(route) {
   if (p === '/drive/v3/about') return route.fulfill({ json: { user: { emailAddress: 'lider@exemplo.com' } } });
   if (p === '/drive/v3/files' && req.method() === 'GET') {
     const q = url.searchParams.get('q');
-    const name = q.match(/name='([^']+)'/)[1], parent = (q.match(/'([^']+)' in parents/) || [])[1];
-    const files = Object.values(drive.files).filter(f => f.name === name && !f.trashed && (!parent || f.parents.includes(parent)));
-    return route.fulfill({ json: { files: files.map(f => ({ id: f.id, appProperties: f.appProperties })) } });
+    const name = (q.match(/name='([^']+)'/) || [])[1], parent = (q.match(/'([^']+)' in parents/) || [])[1];
+    const files = Object.values(drive.files).filter(f => (!name || f.name === name) && !f.trashed && (!parent || f.parents.includes(parent)));
+    return route.fulfill({ json: { files: files.map(f => ({ id: f.id, name: f.name, modifiedTime: new Date().toISOString(), appProperties: f.appProperties })) } });
   }
   if (p === '/drive/v3/files' && req.method() === 'POST') {
     const m = JSON.parse(req.postData()); const id = 'f' + (++drive.n);
@@ -46,6 +47,7 @@ async function fakeGoogle(route) {
   }
   return route.fulfill({ status: 400, json: { error: { message: 'rota não simulada ' + p } } });
 }
+const F = require('./fake-fire');
 const remoteState = () => { const f = Object.values(drive.files).find(x => x.name === 'gestao-rotina-dados.json'); return f && JSON.parse(f.content); };
 
 (async () => {
@@ -79,18 +81,19 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   });
   const a = await actx.newPage(); const errs = []; a.on('pageerror', e => errs.push('android: ' + e.message));
   await a.goto('http://localhost:8765/android-app/www/index.html'); await skipTour(a);
-  console.log('\n[1] Conectar no app Android');
+  console.log('\n[1] Sincronização antiga no app Android');
+  // Aparelho que já estava ligado antes desta versão: a conexão está guardada nele
+  const ligar = async p => { await p.evaluate(() => { Drive.setInfo({ email: 'lider@exemplo.com' }); Drive.lastAuto = 0; return Drive.sync({ interactive: true }); }); await W(p, 1200); };
   await addTask(a, 'Tarefa criada no celular');
-  await a.evaluate(() => location.hash = '#config'); await W(a);
-  check(await a.locator('#cfg-drive [data-act=driveConnect]').count() === 1, 'Configurações → Google Drive: botão "Conectar com o Google"');
-  await a.screenshot({ path: OUT + '/drive-1-desconectado.png' });
-  await a.locator('#cfg-drive [data-act=driveConnect]').tap(); await W(a, 1200);
-  check(await a.evaluate(() => window.__authCalls) >= 1 && (await a.textContent('#cfg-drive')).includes('lider@exemplo.com'), 'autoriza a conta e mostra o e-mail conectado');
+  await ligar(a);
+  await a.evaluate(() => Actions.cfgJump({ id: 'conta' })); await W(a);
+  check((await a.textContent('#cfg-drive-antigo')).includes('sincronização antiga') && (await a.textContent('#cfg-drive-antigo')).includes('lider@exemplo.com'), 'Configurações → Conta explica que o aparelho ainda usa a sincronização antiga');
+  check(await a.locator('[data-act=driveConnect], #cfg-outros #cfg-drive').count() === 0, 'ninguém novo se liga por aqui: o ajuste do Drive saiu');
+  await a.screenshot({ path: OUT + '/drive-1-antigo.png' });
   let r = remoteState();
-  check(r && r.state.tasks.some(t => t.title === 'Tarefa criada no celular') && r.device === 'app Android', 'dados do celular enviados para a pasta do Drive');
+  check(r && r.state.tasks.some(t => t.title === 'Tarefa criada no celular') && r.device === 'app Android', 'quem já estava ligado continua sincronizando');
   check(Object.values(drive.files).some(f => f.name === 'Gestão de Rotina' && f.mimeType === 'application/vnd.google-apps.folder'), 'cria a pasta "Gestão de Rotina" no Drive');
   check((await a.textContent('#storage-status')).includes('Google Drive'), 'menu lateral: "Sincronizado com o Google Drive"');
-  await a.screenshot({ path: OUT + '/drive-2-conectado.png' });
   await addTask(a, 'Segunda tarefa do celular'); await W(a, 3200);
   check(remoteState().state.tasks.some(t => t.title === 'Segunda tarefa do celular'), 'alteração no celular sobe sozinha para o Drive (alguns segundos depois)');
 
@@ -102,16 +105,10 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   });
   const w = await wctx.newPage(); w.on('pageerror', e => errs.push('web: ' + e.message));
   await w.goto('http://localhost:8765/index.html'); await skipTour(w);
-  console.log('\n[2] Site: já tem dados → escolher qual versão vale');
-  await addTask(w, 'Tarefa antiga do navegador');
-  await w.evaluate(() => location.hash = '#config'); await W(w);
-  await w.locator('#cfg-drive [data-act=driveConnect]').click(); await W(w, 1200);
-  check(await w.locator('.modal-wrap.open [data-remote]').count() === 1 && (await w.textContent('.modal-wrap.open')).includes('app Android'), 'os dois lados têm dados: pergunta qual versão usar (mostra que veio do app Android)');
-  await w.screenshot({ path: OUT + '/drive-3-escolha.png' });
-  await w.locator('.modal-wrap.open [data-remote]').click(); await W(w, 800);
+  console.log('\n[2] Site ligado antes: recebe do Drive');
+  await ligar(w);
   let ws = await st(w);
-  check(ws.tasks.some(t => t.title === 'Segunda tarefa do celular') && !ws.tasks.some(t => t.title === 'Tarefa antiga do navegador'), '"Usar os do Drive": site fica igual ao celular');
-  check((await w.evaluate(() => window.__gisCalls))[0].prompt === 'consent', 'site usa o login do Google (1ª vez com consentimento)');
+  check(ws.tasks.some(t => t.title === 'Segunda tarefa do celular'), 'site fica igual ao celular');
 
   console.log('\n[3] Site → celular');
   await addTask(w, 'Tarefa feita no computador'); await W(w, 3200);
@@ -130,10 +127,10 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   console.log('\n[5] Site com a conexão do Google vencida');
   await w.evaluate(() => { sessionStorage.removeItem('gr-drive-token'); Drive.token = null; Drive.lastAuto = 0; });
   await w.reload(); await W(w, 1500);
-  check(await w.locator('.drive-banner').count() === 1, 'conexão vencida: aviso "Reconecte o Google Drive" com botão Sincronizar');
+  check(await w.locator('.drive-banner [data-act=cfgJump]').count() === 1, 'conexão vencida: aviso leva para a Conta FlowFire e ainda deixa reconectar');
   await w.screenshot({ path: OUT + '/drive-4-reconectar.png' });
   await w.locator('.drive-banner [data-act=driveSync]').click(); await W(w, 1200);
-  check(await w.locator('.drive-banner').count() === 0 && (await w.evaluate(() => Drive.state)) === 'ok', 'tocar em Sincronizar reconecta e o aviso some');
+  check(await w.locator('.drive-banner').count() === 0 && (await w.evaluate(() => Drive.state)) === 'ok', 'Reconectar o Drive reconecta e o aviso some');
   const last = (await w.evaluate(() => window.__gisCalls)).pop();
   check(last.prompt === '' && last.login_hint === 'lider@exemplo.com', 'reconexão não pede consentimento de novo (mesma conta)');
 
@@ -147,10 +144,52 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   check((await a.evaluate(() => Drive.state)) === 'ok', 'volta a sincronizar sozinho quando o Google aceita de novo');
 
   console.log('\n[7] Desconectar');
-  await a.evaluate(() => location.hash = '#config'); await W(a);
-  await a.locator('#cfg-drive [data-act=driveOff]').tap(); await W(a); await a.locator('.modal-wrap.open [data-yes]').tap(); await W(a, 500);
-  check(await a.locator('#cfg-drive [data-act=driveConnect]').count() === 1 && (await st(a)).tasks.length >= 3, 'desconectar mantém os dados no celular e volta a oferecer "Conectar"');
+  await a.evaluate(() => Actions.cfgJump({ id: 'conta' })); await W(a);
+  await a.locator('#cfg-drive-antigo [data-act=driveOff]').tap(); await W(a); await a.locator('.modal-wrap.open [data-yes]').tap(); await W(a, 500);
+  check(await a.locator('#cfg-drive-antigo').count() === 0 && (await st(a)).tasks.length >= 3, 'desligar mantém os dados no celular');
   check(drive.calls.some(c => c.includes('/revoke')), 'desconectar revoga o acesso no Google');
+
+  console.log('\n[8] Backup manual no Drive');
+  const novoB = () => Object.values(drive.files).filter(f => /^flowfire-backup_/.test(f.name));
+  await a.evaluate(() => { S.settings.ia.key = 'CHAVE-SECRETA'; commit(); location.hash = '#config'; }); await W(a);
+  await a.locator('[data-act=driveGuardar]').tap(); await W(a, 1200);
+  check(novoB().length === 1 && /^flowfire-backup_\d{4}-\d\d-\d\d_\d\dh\d\d\.json$/.test(novoB()[0].name), 'celular: "Guardar no Google Drive" cria um arquivo com data e hora');
+  check(!novoB()[0].content.includes('CHAVE-SECRETA') && remoteState().state.tasks.length > 0, 'sem a chave da IA, e o arquivo antigo não é mexido');
+  const n8 = (await st(a)).tasks.length;
+  await a.evaluate(() => { S.tasks = []; commit(); }); await W(a);
+  await a.locator('[data-act=driveBuscar]').tap(); await W(a, 1000);
+  check(await a.locator('.modal-wrap.open .cp-lista li').count() === 2 && (await a.textContent('.modal-wrap.open')).includes('Sincronização antiga'), '"Buscar no Drive" lista os backups e o arquivo antigo');
+  await a.screenshot({ path: OUT + '/drive-2-backups.png' });
+  await a.locator('.modal-wrap.open .cp-lista li:not(:has-text("Sincronização antiga")) button').tap(); await W(a, 800);
+  await a.locator('.modal-wrap.open [data-yes]').tap(); await W(a, 700);
+  check((await st(a)).tasks.length === n8 && (await a.evaluate(() => S.settings.ia.key)) === 'CHAVE-SECRETA', 'restaura as tarefas e mantém a chave da IA do aparelho');
+  const t = await wctx.newPage(); t.on('pageerror', e => errs.push('teste: ' + e.message));
+  await t.goto('http://localhost:8765/dist/gestao-rotina-teste.html'); await W(t, 700);
+  await t.evaluate(() => { S.tasks.push({ id: 'tt', title: 'Do teste', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() }); commit(); location.hash = '#config'; }); await W(t);
+  check(!(await t.evaluate(() => Drive.connected())), 'site de teste não usa a conexão antiga do app oficial');
+  await t.locator('[data-act=driveGuardar]').click(); await W(t, 1200);
+  const pt = Object.values(drive.files).find(f => f.name === 'Gestão de Rotina (teste)');
+  check(pt && novoB().some(f => f.parents.includes(pt.id) && f.content.includes('Do teste')) && novoB().filter(f => !f.parents.includes(pt.id)).length === 1, 'no site de teste o backup vai para outra pasta, separado do real');
+  await t.close();
+
+  console.log('\n[9] Entrar na Conta FlowFire: junta o que está no Drive e desliga a sincronização antiga');
+  const c = await F.device(b, { uid: 'd1', email: 'lider@exemplo.com', name: 'Líder' });
+  c.on('pageerror', e => errs.push('conta: ' + e.message));
+  await c.context().route(/googleapis\.com|accounts\.google\.com/, fakeGoogle);
+  const tk = (id, title) => ({ id, title, status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() });
+  await c.evaluate(t => { sessionStorage.setItem('gr-drive-token', JSON.stringify({ token: 'tok-web', exp: Date.now() + 3e6 })); Drive.setInfo({ email: 'lider@exemplo.com' }); return Drive.sync(); }, 0); await W(c, 800);
+  const doDrive = await c.evaluate(() => S.tasks.length);
+  const f9 = Object.values(drive.files).find(x => x.name === 'gestao-rotina-dados.json' && !x.trashed);   // outro aparelho gravou no Drive depois
+  const d9 = JSON.parse(f9.content); d9.state.tasks.push(tk('od', 'Feita em outro aparelho')); d9.updatedAt = Date.now() + 5000; d9.state.meta.updatedAt = d9.updatedAt; f9.content = JSON.stringify(d9); f9.appProperties.updatedAt = String(d9.updatedAt);
+  await c.evaluate(t => { clearTimeout(Drive.timer); S.tasks.push(t); Store.save(); clearTimeout(Drive.timer); location.hash = '#config'; }, tk('aq', 'Feita só aqui')); await W(c);
+  const antes9 = f9.content;
+  await c.click('[data-act=fireEntrar]'); await W(c, 1500);
+  const tc = await c.evaluate(() => S.tasks.map(x => x.title));
+  check(doDrive > 0 && tc.length === doDrive + 2 && tc.includes('Feita em outro aparelho') && tc.includes('Feita só aqui'), 'ficam as tarefas daqui e as que outro aparelho deixou no Drive');
+  check(F.nuvem.d1 && F.nuvem.d1.tasks.v.includes('Feita em outro aparelho'), 'tudo sobe para a conta');
+  check(!(await c.evaluate(() => Drive.connected())) && await c.locator('#cfg-drive-antigo').count() === 0, 'a sincronização antiga desliga sozinha');
+  await c.evaluate(t => { S.tasks.push(t); commit(); }, tk('dp', 'Depois da conta')); await W(c, 3500);
+  check(f9.content === antes9 && F.nuvem.d1.tasks.v.includes('Depois da conta'), 'daí em diante só a conta recebe; o arquivo do Drive fica como estava');
 
   check(!errs.length, 'sem erros de JavaScript ' + errs.join(' | '));
   console.log(`\nRESULTADO: ${pass} ok, ${fail} falhas`);

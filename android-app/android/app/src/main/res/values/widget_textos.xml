@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_nome">Relógio da agenda</string>
+    <string name="widget_descricao">O seu expediente num relógio e o que falta hoje. Toque para abrir a Agenda.</string>
+    <string name="widget_descricao_relogio">Relógio do expediente, das %1$s às %2$s. %3$s</string>
+    <string name="widget_sem_dados">Abra o FlowFire para ver o seu dia aqui.</string>
+    <string name="widget_nada">Nada com horário hoje.</string>
+    <string name="widget_nada_mais">Nada mais com horário hoje.</string>
+    <string name="widget_agora">agora</string>
+    <string name="widget_mais">mais %1$d</string>
+    <plurals name="widget_faltam">
+        <item quantity="one">Falta %1$d item hoje.</item>
+        <item quantity="many">Faltam %1$d itens hoje.</item>
+        <item quantity="other">Faltam %1$d itens hoje.</item>
+    </plurals>
+    <plurals name="widget_sem_horario">
+        <item quantity="one">%1$d sem horário</item>
+        <item quantity="many">%1$d sem horário</item>
+        <item quantity="other">%1$d sem horário</item>
+    </plurals>
+    <string name="widget_mes_nome">Mês</string>
+    <string name="widget_mes_descricao">O mês inteiro do FlowFire, com as tarefas que têm só o dia. Toque num dia para abrir.</string>
+    <string name="widget_mes_antes">Mês anterior</string>
+    <string name="widget_mes_depois">Próximo mês</string>
+    <plurals name="widget_itens">
+        <item quantity="one">%1$d item</item>
+        <item quantity="many">%1$d itens</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
+</resources>

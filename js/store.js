@@ -1,9 +1,10 @@
 'use strict';
 /* Estado, persistência (LocalStorage) e regras de domínio */
-/* Canal de teste (site …/teste/): dados guardados à parte, para nunca misturar com os reais */
-const CANAL_ENXUTO = typeof window !== 'undefined' && window.APP_CHANNEL === 'enxuto';   // cópia enxuta (calendário + gravar)
-const CANAL_TESTE = typeof window !== 'undefined' && (window.APP_CHANNEL === 'teste' || CANAL_ENXUTO);
-const STORAGE_KEY = 'gestao-rotina-wibicam:v1' + (CANAL_ENXUTO ? ':enxuto' : CANAL_TESTE ? ':teste' : '');
+/* Um app só. O site de teste (…/teste/) é o mesmo código antes de ir para o oficial, com os dados guardados à parte
+   para nunca mexer nos reais. As antigas cópias "enxuto" e "essencial" acabaram: os dados delas entram por Outras (js/copias.js). */
+const CANAL_TESTE = typeof window !== 'undefined' && window.APP_CHANNEL === 'teste';
+const CANAL_SUF = CANAL_TESTE ? ':teste' : '';
+const STORAGE_KEY = 'gestao-rotina-wibicam:v1' + CANAL_SUF;
 
 /* Indicadores lançados por dia. As chaves são fixas (dados guardados); os nomes podem ser trocados em
    Configurações → Metas (settings.metricNames). Os nomes padrão são genéricos, para qualquer equipe. */
@@ -225,7 +226,7 @@ const Store = {
     if (touch) this.marcarApagados(); else if (this.state) this._ids = this.idsAtuais();
     if (touch && this.state) { this.state.meta = this.state.meta || {}; this.state.meta.updatedAt = Date.now(); }
     if (this.persistent) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); this.lastSaved = new Date(); }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); this.lastSaved = new Date(); this.cheio = false; }
       catch (e) {
         // Memória do navegador cheia (limite ~5 MB): continua tentando nas próximas gravações e avisa uma vez, com o que fazer
         let ok = false; try { localStorage.setItem('__teste__', '1'); localStorage.removeItem('__teste__'); ok = true; } catch (x) { /* sem armazenamento */ }
@@ -237,7 +238,10 @@ const Store = {
     if (typeof Reminders !== 'undefined') Reminders.schedule();
     if (touch && typeof Drive !== 'undefined') Drive.schedule();
     if (touch && typeof Fire !== 'undefined') Fire.schedule();
+    if (typeof GCal !== 'undefined') GCal.schedule();
+    if (typeof Widget !== 'undefined') Widget.agendar();
     if (Native.available()) Native.persist();
+    if (typeof App !== 'undefined') App.pintarStatus();
     if (!this.persistent && Cloud.state !== 'on' && Cloud.state !== 'connecting' && !this.warned) {
       this.warned = true;
       UI.toast('Não foi possível salvar os dados neste navegador.', 'error');
@@ -246,9 +250,44 @@ const Store = {
   /* Há onde guardar os dados de forma duradoura? */
   isPersistent() { return Cloud.state === 'on' || (this.persistent && !Cloud.available()); },
 
+  /* Há algo anotado? (instalação nova e rotina de exemplo não contam) */
+  temDados(st) {
+    return !!st && (['tasks', 'projects', 'occurrences', 'events', 'indicators', 'feedbacks', 'gravacoes', 'missoes', 'checks'].some(k => (st[k] || []).length)
+      || Object.keys(st.days || {}).length > 0 || !!(st.weekly && st.weekly.focus && st.weekly.focus.length)
+      || (st.routine || []).some(r => !/\(exemplo\)$/.test(r.title || '')) || !!(st.settings && (st.settings.technicians || []).length));
+  },
+
+  /* Junta dois conjuntos de dados sem perder itens: o que só existe em um lado entra; no mesmo item vale o de "a".
+     Configurações e rotina vêm de "cfg" ("a" ou "b"); o que ele não tem (pessoa, categoria, nome) é completado pelo outro.
+     O que foi apagado em qualquer um dos lados continua apagado. Não altera "a" nem "b". */
+  juntar(a, b, cfg = a) {
+    const copia = x => JSON.parse(JSON.stringify(x || {}));
+    const o = copia(a), B = copia(b), C = copia(cfg), D2 = copia(cfg === a ? b : a);
+    const mais = (x, y, chave = 'id') => { const tem = new Set((x || []).map(i => i && i[chave])); return [...(x || []), ...(y || []).filter(i => i && !tem.has(i[chave]))]; };
+    const apagados = { ...((B.meta || {}).apagados || {}), ...((o.meta || {}).apagados || {}) };
+    for (const k of this.LISTAS) o[k] = mais(o[k], B[k]).filter(i => i && !apagados[i.id]);
+    for (const k of ['missoes', 'equipes', 'checklists']) o[k] = mais(o[k], B[k]);
+    o.days = { ...(B.days || {}), ...(o.days || {}) };
+    o.diario = { ...(B.diario || {}), ...(o.diario || {}) };
+    const soExemplo = r => (r || []).every(x => /\(exemplo\)$/.test(x.title || ''));
+    o.routine = soExemplo(C.routine) && !soExemplo(D2.routine) ? D2.routine : C.routine;
+    o.weekly = C.weekly; o.monthly = C.monthly;
+    const st = C.settings || {}, so = D2.settings || {};
+    st.technicians = mais(st.technicians, so.technicians, 'name');
+    st.categories = mais(st.categories, so.categories);
+    st.goals = mais(st.goals, so.goals);
+    for (const k of ['usuario', 'empresa']) if (!st[k] && so[k]) st[k] = so[k];
+    st.ia = { ...(so.ia || {}), ...(st.ia || {}) };
+    for (const k of ['key', 'agente']) if (!st.ia[k] && so.ia && so.ia[k]) st.ia[k] = so.ia[k];
+    o.settings = st;
+    o.meta = { ...(o.meta || {}), apagados };
+    return o;
+  },
+
   replace(newState, { fromCloud = false, fromDrive = false } = {}) {
     this.state = this.migrate(newState);
     S = this.state;
+    if (typeof Gravador !== 'undefined') Gravador.religar();
     this._ids = this.idsAtuais();   // trocar os dados inteiros (backup, nuvem) não conta como "apagar" os itens que saíram
     this.save({ cloud: !fromCloud, touch: !fromCloud && !fromDrive });
   },
@@ -303,7 +342,7 @@ let S = null;
 const D = {
   cat(id) { return S.settings.categories.find(c => c.id === id) || { id: '', name: 'Sem categoria', color: '#8e87a3' }; },
   prio(p) { return S.settings.priorities[p] || { label: '—', color: '#8e87a3' }; },
-  status(s) { return S.settings.statuses[s] || { label: '—', color: '#8e87a3' }; },
+  status(s) { return S.settings.statuses[s] || (s === 'arquivada' && { label: 'Arquivada', color: '#8e87a3' }) || { label: '—', color: '#8e87a3' }; },
   techNames() { return S.settings.technicians.map(t => t.name); },
 
   isWorkday(k) { return S.settings.workDays.includes(U.weekday(k)); },
@@ -325,9 +364,11 @@ const D = {
 
   /* Intervalo: não conta no progresso nem como atraso. "Horário fixo" só impede o deslocamento automático. */
   isBreak(b) { return b.category === 'intervalo'; },
+  /* Atividade de exemplo da instalação nova: aparece na Agenda com o selo, mas não conta em nada (atrasos, totais, conflitos) */
+  exemplo(b) { return /\(exemplo\)$/.test(b.title || ''); },
   blockDone(b) { return b.status === 'concluida' || b.status === 'cancelada'; },
   blockLate(b, k) {
-    if (D.isBreak(b) || D.blockDone(b)) return false;
+    if (D.isBreak(b) || D.blockDone(b) || D.exemplo(b)) return false;
     const t = U.today();
     if (k < t) return true;
     return k === t && U.toMin(b.end) <= U.nowMin();
@@ -337,13 +378,13 @@ const D = {
     const ids = new Set();
     for (let i = 0; i < blocks.length; i++) for (let j = i + 1; j < blocks.length; j++) {
       const a = blocks[i], b = blocks[j];
-      if (a.status === 'cancelada' || b.status === 'cancelada') continue;
+      if (a.status === 'cancelada' || b.status === 'cancelada' || D.exemplo(a) || D.exemplo(b)) continue;
       if (U.toMin(a.start) < U.toMin(b.end) && U.toMin(b.start) < U.toMin(a.end)) { ids.add(a.id); ids.add(b.id); }
     }
     return ids;
   },
   progress(k) {
-    const bl = D.dayBlocks(k).filter(b => !D.isBreak(b) && b.status !== 'cancelada');
+    const bl = D.dayBlocks(k).filter(b => !D.isBreak(b) && !D.exemplo(b) && b.status !== 'cancelada');
     const done = bl.filter(b => b.status === 'concluida').length;
     return { done, total: bl.length, pct: bl.length ? Math.round(done / bl.length * 100) : null };
   },
@@ -372,7 +413,7 @@ const D = {
     }
     return moved;
   },
-  overflowCount(k) { const end = U.toMin(S.settings.workEnd); return D.dayBlocks(k).filter(b => !D.blockDone(b) && U.toMin(b.end) > end).length; },
+  overflowCount(k) { const end = U.toMin(S.settings.workEnd); return D.dayBlocks(k).filter(b => !D.blockDone(b) && !D.exemplo(b) && U.toMin(b.end) > end).length; },
   moveBlock(fromK, id, toK, start) {
     const src = D.ensureDay(fromK);
     const i = src.findIndex(b => b.id === id);

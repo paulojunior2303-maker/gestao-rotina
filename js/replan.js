@@ -11,8 +11,8 @@ const Replan = {
     let cursor = from ?? (k === t ? nowR : U.toMin(S.settings.workStart));
     const run = day.find(b => b.status === 'andamento' && !D.isBreak(b));
     if (run && k === t) cursor = Math.max(cursor, U.toMin(run.end));
-    // Não se mexe em: horário fixo, intervalo e as tarefas com horário e duração marcadas para o dia (a rotina desvia delas)
-    const fixed = [...day.filter(b => (b.fixed || D.isBreak(b)) && b.status !== 'cancelada'), ...Cal.ocupados(k)];
+    // Não se mexe em: horário fixo, intervalo e as tarefas com horário e duração e os eventos do Google do dia (a rotina desvia delas)
+    const fixed = [...day.filter(b => (b.fixed || D.isBreak(b)) && b.status !== 'cancelada'), ...Cal.ocupados(k), ...GCal.ocupados(k)];
     const movable = day.filter(b => !b.fixed && !D.isBreak(b) && !D.blockDone(b) && b.status !== 'andamento'
       && (includeLate || U.toMin(b.start) >= cursor || k !== t));
     const end = U.toMin(S.settings.workEnd);
@@ -55,7 +55,7 @@ const Replan = {
     const plan = Replan.plan(k, { includeLate: false });
     const r = Replan.apply(k, plan, 'fica');
     commit();
-    if (!quiet) UI.toast(r.moved ? `${U.plural(r.moved, 'atividade adiantada', 'atividades adiantadas')}.` : 'Nada para adiantar.', 'ok', r.moved ? { label: 'Desfazer', onClick: () => { r.undo(); commit(); } } : undefined);
+    if (!quiet) UI.toast(r.moved ? `${U.plural(r.moved, 'atividade adiantada', 'atividades adiantadas')}.` : 'Nada para adiantar.', 'ok', r.moved ? { label: 'Desfazer adiantamento', onClick: () => { r.undo(); commit(); }, feito: 'Desfeito: os horários voltaram.' } : undefined);
     return r;
   },
 
@@ -92,7 +92,7 @@ const Replan = {
       const r = Replan.apply(k, plan, overflow);
       commit(); m.close();
       const msg = r.moved || r.sent ? [r.moved ? `${U.plural(r.moved, 'atividade reorganizada', 'atividades reorganizadas')}` : '', r.sent ? `${r.sent} para ${U.fmtShort(r.to)}` : ''].filter(Boolean).join(' · ') + '.' : 'O dia já estava em ordem.';
-      UI.toast(msg, 'ok', (r.moved || r.sent) ? { label: 'Desfazer', onClick: () => { r.undo(); commit(); UI.toast('Desfeito.'); } } : undefined);
+      UI.toast(msg, 'ok', (r.moved || r.sent) ? { label: 'Desfazer reorganização', onClick: () => { r.undo(); commit(); }, feito: 'Desfeito: os horários voltaram.' } : undefined);
     };
   },
 };

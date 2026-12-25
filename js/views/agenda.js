@@ -38,7 +38,7 @@ Views.agenda = {
       return `<div class="blk st-${b.status} ${isLate ? 'late' : ''} ${isNow ? 'now' : ''} ${b.occurrenceId && OPEN(b.status) ? 'blk-occ' : ''}" style="--c:${c.color};${alto(U.toMin(b.start), U.toMin(b.end))}">${isNow ? linhaAgora(U.toMin(b.start), U.toMin(b.end)) : ''}
         <div class="blk-time"><strong>${b.start}</strong><span>${b.end}</span></div>
         <div class="blk-body" data-act="agEdit" data-id="${b.id}">
-          <div class="blk-head"><span class="blk-title">${U.esc(b.title)}</span>${badges}</div>
+          <div class="blk-head"><span class="blk-title">${U.esc(b.title)}${H.demo({ demo: D.exemplo(b) })}</span>${badges}</div>
           ${b.notes ? `<p class="blk-notes">${U.esc(b.notes)}</p>` : ''}
         </div>
         <div class="blk-actions">
@@ -50,10 +50,10 @@ Views.agenda = {
       </div>`;
     };
     // Reuniões, compromissos e prazos entram na mesma lista, pela hora
-    const semHora = i => i.semData === 'atrasada' ? ['Era', i.era] : i.semData === 'sem' ? ['Sem', 'data'] : i.type === 'reuniao' || i.type === 'evento' ? ['Dia', 'todo'] : ['Sem', 'hora'];
-    const item = i => `<div class="blk blk-it t-${i.type} ${Cal.feito(i) === 'done' ? 'st-concluida' : Cal.feito(i) === 'ok' ? 'blk-ok' : ''} ${i.late ? 'late' : ''} ${i.run ? 'run' : ''}" style="--c:var(--t-${i.type});${i.time && i.end ? alto(U.toMin(i.time), U.toMin(i.end)) : ''}" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}">
+    const semHora = i => i.semData === 'atrasada' ? ['Era', i.era] : i.semData === 'sem' ? ['Sem', 'data'] : ['reuniao', 'evento', 'google'].includes(i.type) ? ['Dia', 'todo'] : ['Sem', 'hora'];
+    const item = i => `<div class="blk blk-it t-${i.type} ${Cal.feito(i) === 'done' ? 'st-concluida' : Cal.feito(i) === 'ok' ? 'blk-ok' : ''} ${i.late ? 'late' : ''} ${i.run ? 'run' : ''}" style="--c:var(--t-${i.type});${i.time && i.end ? alto(U.toMin(i.time), U.toMin(i.end)) : ''}" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}" data-k="${k}">
         <div class="blk-time"><strong>${i.time || semHora(i)[0]}</strong>${i.time ? (i.end ? `<span>${i.end}</span>` : '') : `<span>${semHora(i)[1]}</span>`}</div>
-        <div class="blk-body"><div class="blk-head"><span class="blk-title">${U.esc(i.label)}${H.demo(i)}</span>${i.task && (bate.get(i.id) || []).length ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>
+        <div class="blk-body"><div class="blk-head"><span class="blk-title">${U.esc(i.label)}${H.demo(i)}</span>${(i.task || i.prevista) && (bate.get(i.id) || []).length ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>
           <small class="blk-kind">${Cal.sub(i, true)}</small></div>
         <div class="blk-actions">${i.task ? Cal.check(i) : U.icon('right', 16)}</div></div>`;
     // Com horário: em ordem, com o tempo livre entre um e outro proporcional; sem horário: num grupo compacto em cima
@@ -74,13 +74,14 @@ Views.agenda = {
     const listaSem = semHoraL.length ? `<div class="ag-semhora"><div class="ag-semhora-h">${U.plural(semHoraL.length, 'item sem horário', 'itens sem horário')}${nAtr ? ` · <span class="c-red">${U.plural(nAtr, 'atrasado', 'atrasados')}</span>` : ''}</div>${semHoraL.map(item).join('')}</div>` : '';
     const list = [listaSem, ...partes, Cal.semDataLinha(k)].filter(Boolean);
     const breakOk = (S.settings.breakMode || 'fixo') === 'flexivel' && k >= t && !blocks.some(b => D.isBreak(b) && b.status !== 'cancelada');
-    const summary = !blocks.length ? (D.isWorkday(k) ? 'Nenhuma atividade na rotina deste dia' : 'Dia de folga')
-      : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}${late.length ? ` · <span class="c-red">${late.length} atrasada${late.length > 1 ? 's' : ''}</span>` : ''}`
-    const abertas = items.filter(i => i.task && !i.done).length;
-    const resumo = `${summary}${abertas ? ` · ${U.plural(abertas, 'tarefa a fazer', 'tarefas a fazer')}` : ''}`;
+    const summary = !prog.total ? (blocks.some(D.exemplo) ? 'Na rotina, só a atividade de exemplo' : D.isWorkday(k) ? 'Nenhuma atividade na rotina deste dia' : items.length ? '' : 'Dia de folga')
+      : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`
+    const abertas = items.filter(i => (i.task || i.prevista) && !i.done).length;
+    const resumo = [summary, abertas && U.plural(abertas, 'tarefa a fazer', 'tarefas a fazer')].filter(Boolean).join(' · ');
 
     return `
     ${Occ.painel()}
+    ${GCal.aviso()}
     <section class="card cal-card ag-cal">${Cal.render('agenda')}</section>
 
     <section class="ag-day">
@@ -96,8 +97,7 @@ Views.agenda = {
           ${blocks.length ? `<button class="btn sm ghost" data-act="agMenu" aria-label="Reorganizar o dia">${U.icon('more', 16)} Reorganizar</button>` : ''}
         </div>
       </div>
-      ${blocks.length ? H.dayRail(k, { link: false }) : ''}
-      ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. Use <strong>Reorganizar</strong> para remanejar.</span></div>` : ''}
+      ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. <button class="link" data-act="replanOpen">Reorganizar</button></span></div>` : ''}
       ${nBate && k >= t ? `<div class="alert a-yellow ag-bate">${U.icon('clock')} <span>${U.plural(nBate, 'tarefa com horário bate', 'tarefas com horário batem')} com a rotina. <button class="link" data-act="replanOpen">Reorganizar</button> abre espaço: a rotina desvia do horário da tarefa.</span></div>` : ''}
       <div class="timeline">
         ${list.length ? list.join('') : H.vazio(D.isWorkday(k) ? 'Dia livre.' : 'Dia de folga.', D.isWorkday(k) ? 'Nada marcado.' : 'Descanse.', `Toque em <strong>+</strong> para adicionar uma tarefa neste dia.${S.routine.length ? '' : ' Para a agenda se montar sozinha todo dia, cadastre sua rotina em <a class="link" href="#config" data-act="cfgJump" data-id="rotina">Configurações → Rotina padrão</a>.'}`)}
@@ -121,8 +121,9 @@ const Agenda = {
     if (k === t) ini = Math.max(ini, Math.ceil(U.nowMin() / passo) * passo);
     const seg = (a, b) => ({ a, b });
     const duros = [
-      ...S.tasks.filter(x => x.id !== ignorar && OPEN(x.status) && x.dueDate === k && x.dueTime).map(x => seg(U.toMin(x.dueTime), U.toMin(x.dueTime) + (Number(x.dur) || 30))),
+      ...[...S.tasks.filter(x => OPEN(x.status) && x.dueDate === k), ...Tasks.previstas(k)].filter(x => x.id !== ignorar && x.dueTime).map(x => seg(U.toMin(x.dueTime), U.toMin(x.dueTime) + (Number(x.dur) || 30))),
       ...S.events.filter(e => e.date === k && e.time).map(e => seg(U.toMin(e.time), U.toMin(e.time) + 60)),
+      ...GCal.ocupados(k).map(o => seg(U.toMin(o.start), U.toMin(o.end))),
       ...D.dayBlocks(k).filter(b => b.status !== 'cancelada' && (b.fixed || D.isBreak(b))).map(b => seg(U.toMin(b.start), U.toMin(b.end))),
     ];
     const rotina = D.dayBlocks(k).filter(b => b.status !== 'cancelada' && !b.fixed && !D.isBreak(b) && !D.blockDone(b));
@@ -186,11 +187,9 @@ const Agenda = {
         const b = { id: U.uid(), start: v.start, end: U.fromMin(U.toMin(v.start) + v.duration), title: 'Imprevisto: ' + occ.title, category: 'imprevistos', priority: occ.priority, status: 'pendente', notes: occ.description || '', fixed: false, occurrenceId: occ.id, demo: occ.demo || undefined };
         day.push(b);
         occ.scheduled = { date: v.date, blockId: b.id };
-        let moved = 0;
-        if (v.mode === 'deslocar') moved = D.reflow(v.date, b.id);
+        const r = v.mode === 'deslocar' ? Capture.empurrar(v.date, U.toMin(b.start), U.toMin(b.end), b.id) : null;
         commit();
-        Agenda.afterReflow(v.date, moved);
-        UI.toast(`Encaixado em ${U.fmtShort(v.date)} às ${v.start}.`, 'ok', { label: 'Ver agenda', onClick: () => { App.ui.agendaDate = v.date; location.hash = '#agenda'; App.render(); } });
+        UI.toast(`Encaixado em ${U.fmtShort(v.date)} às ${v.start}.${r ? ' ' + r.texto : ''}`, 'ok', { label: 'Ver agenda', onClick: () => { App.ui.agendaDate = v.date; location.hash = '#agenda'; App.render(); } });
       },
     });
   },
@@ -272,7 +271,7 @@ Object.assign(Actions, {
       const [removed] = arr.splice(i, 1);
       if (removed.occurrenceId) { const o = S.occurrences.find(x => x.id === removed.occurrenceId); if (o) o.scheduled = null; }
       commit();
-      UI.toast('Atividade excluída.', 'ok', { label: 'Desfazer', onClick: () => { D.ensureDay(k).push(removed); if (removed.occurrenceId) { const o = S.occurrences.find(x => x.id === removed.occurrenceId); if (o) o.scheduled = { date: k, blockId: removed.id }; } commit(); } });
+      UI.toast('Atividade excluída.', 'ok', { label: 'Desfazer exclusão', feito: `Desfeito: “${b.title}” voltou para o dia.`, onClick: () => { D.ensureDay(k).push(removed); if (removed.occurrenceId) { const o = S.occurrences.find(x => x.id === removed.occurrenceId); if (o) o.scheduled = { date: k, blockId: removed.id }; } commit(); } });
     }, { danger: true, okLabel: 'Excluir' });
   },
   agMore({ id }) {

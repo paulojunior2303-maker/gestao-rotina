@@ -28,7 +28,7 @@ const phone = { viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, 
   const snapA = await a.evaluate(() => JSON.stringify(S));
   console.log('[APK → Enviar meus dados]');
   await a.evaluate(() => location.hash = '#config'); await a.waitForTimeout(300);
-  await a.locator('[data-act=xferOut]').tap(); await a.waitForTimeout(700);
+  await a.locator('#cfg-dados summary').click(); await a.locator('[data-act=xferOut]').tap(); await a.waitForTimeout(700);
   const code = await a.locator('.modal-wrap.open .code-box').inputValue();
   const kb = Math.round(code.length / 1024);
   check(code.startsWith('GR1:'), `código comprimido gerado (${kb} KB para ${Math.round(snapA.length / 1024)} KB de dados)`);
@@ -45,7 +45,7 @@ const phone = { viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, 
   const w = await ctxW.newPage(); await w.clock.install({ time: new Date('2026-11-11T10:02:00-03:00') }); w.on('pageerror', e => errs.push('WEB: ' + e.message));
   await w.goto('http://localhost:8765/index.html'); await w.waitForTimeout(700);
   await w.evaluate(() => location.hash = '#config'); await w.waitForTimeout(300);
-  await w.locator('[data-act=xferIn]').click(); await w.waitForTimeout(300);
+  await w.locator('#cfg-dados summary').click(); await w.locator('[data-act=xferIn]').click(); await w.waitForTimeout(300);
   await w.fill('.modal-wrap.open .code-box', code.slice(0, code.length - 200)); await w.locator('.modal-wrap.open [data-go]').click(); await w.waitForTimeout(400);
   check((await w.locator('.modal-wrap.open .form-error').textContent()).includes('incompleto'), 'código cortado → mensagem clara de "incompleto"');
   // simula código colado com quebras de linha e texto ao redor (como vem do WhatsApp)

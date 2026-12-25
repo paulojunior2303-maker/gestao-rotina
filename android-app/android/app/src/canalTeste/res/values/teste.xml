@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Só no APK de teste: nome e cor do ícone diferentes, para não confundir com o app oficial -->
+<resources>
+    <string name="app_name">FlowFire TESTE</string>
+    <string name="title_activity_main">FlowFire TESTE</string>
+    <string name="widget_nome">Relógio da agenda (TESTE)</string>
+    <string name="widget_mes_nome">Mês (TESTE)</string>
+    <color name="ic_launcher_background">#7A4700</color>
+</resources>

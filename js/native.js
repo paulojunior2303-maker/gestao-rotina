@@ -28,15 +28,19 @@ const Native = {
   init() {
     const { App: CapApp } = this.P();
     if (!CapApp) return;
-    // Botão "voltar": fecha janela/menu, depois volta ao Início e só então sai do app
+    // Botão "voltar": fecha a janela; das telas de "Mais" volta para "Mais"; depois, tela inicial (aba Hoje); só então sai do app
     CapApp.addListener('backButton', () => {
       if (document.querySelector('.modal-wrap')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
-      if (document.body.classList.contains('menu-open')) { App.closeMenu(); return; }
+      if (MAIS.includes(App.route)) { location.replace('#mais'); return; }
       if (App.route !== 'dashboard') { location.replace('#dashboard'); return; }
+      if (Views.dashboard.aba() === 'mes') { Actions.inTab({ v: 'hoje' }); return; }
       CapApp.exitApp();
     });
     // Ao voltar ao app, atualiza horários e atrasos
-    CapApp.addListener('resume', () => { if (!document.querySelector('.modal-wrap')) App.render(); Reminders.schedule(); Drive.auto(); });
+    CapApp.addListener('resume', () => { if (!document.querySelector('.modal-wrap')) App.render(); Reminders.schedule(); Copias.diaria(); Drive.auto(); Fire.retomar(); Widget.agendar(); });
+    // Widget: ao sair do app, entrega o que faltava; o toque nele abre a Agenda (com o app aberto ou fechado)
+    CapApp.addListener('pause', () => Widget.descarregar());
+    CapApp.addListener('appUrlOpen', e => Widget.abrir(e && e.url));
   },
 
   blobToBase64(blob) {

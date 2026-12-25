@@ -63,28 +63,30 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const R = await p.evaluate(() => [Capture.parse('conferir backup dos gravadores toda segunda'), Capture.parse('relatório todo dia 5'), Capture.parse('checar e-mails todo dia'), Capture.parse('reunião a cada 2 semanas')]);
   check(R[0].repeat === 'semanal' && R[0].date === '2026-11-16', '"toda segunda" → toda semana, começando segunda');
   check(R[1].repeat === 'mensal' && R[1].date === '2026-12-05', '"todo dia 5" → todo mês, dia 5');
-  check(R[2].repeat === 'diaria', '"todo dia" → todo dia útil');
+  check(R[2].repeat === 'todo', '"todo dia" → todo dia, inclusive fim de semana (antes virava dia útil sem avisar)');
   check(R[3].repeat === 'quinzenal', '"a cada 2 semanas"');
   await go('dashboard'); await tap('#fab');
   await p.locator(`${M} #cap-t`).fill('Conferir backup dos gravadores toda segunda'); await W(150);
-  check(await p.locator(`${M} [data-type=tarefa].active`).count() === 1 && (await p.inputValue(`${M} #cap-rep`)) === 'semanal', 'anotação rápida entende a repetição');
-  await p.fill(`${M} #cap-time`, '09:00'); await tap(`${M} [data-save]`);
+  check((await p.textContent(`${M} .cap-lido`)).includes('segunda-feira, 16 de novembro') && (await p.textContent(`${M} .cap-lido`)).includes('toda semana'), 'anotação rápida entende a repetição');   // o campo "Repetir" saiu do "+" (issue #2, Fase 1): a linha mostra o que foi entendido
+  await tap(`${M} [data-save]`);
   s = await st(); const rt = s.tasks.find(x => x.title.startsWith('Conferir backup'));
   check(rt && rt.repeat === 'semanal' && rt.dueDate === '2026-11-16', 'tarefa salva com repetição semanal');
+  check(await p.locator('.toast .link', { hasText: 'Desfazer' }).count() === 1 && await p.locator('.toast-chip').count() === 0, 'tarefa que se repete: só "Desfazer" (trocar o dia mudaria todas as próximas)');
   await go('tarefas');
-  check((await p.locator('.task', { hasText: 'Conferir backup' }).textContent()).includes('Toda semana'), 'a lista mostra que ela se repete');
-  await p.locator('.task', { hasText: 'Conferir backup' }).locator('[data-act=tkSet][data-s=andamento]').tap(); await W();   // começa
-  await p.locator('.task', { hasText: 'Conferir backup' }).locator('[data-act=tkSet][data-s=concluida]').tap(); await W();   // conclui
+  check((await p.locator('.task', { hasText: 'Conferir backup' }).textContent()).includes('toda segunda'), 'a lista mostra que ela se repete');
+  await p.locator('.task', { hasText: 'Conferir backup' }).locator('[data-act=tkSet][data-s=concluida]').tap(); await W();   // Fase 3: conclui direto (antes precisava começar)
   s = await st();
   let reps = s.tasks.filter(x => x.title.startsWith('Conferir backup'));
   check(reps.length === 2 && reps.some(x => x.status === 'pendente' && x.dueDate === '2026-11-23'), 'ao concluir, nasce a próxima (23/11)');
   check((await p.locator('.toast', { hasText: 'próxima' }).last().textContent()).includes('23/11'), 'o aviso diz quando é a próxima');
   await p.locator('.toast', { hasText: 'próxima' }).last().locator('.link').tap(); await W();
   s = await st(); reps = s.tasks.filter(x => x.title.startsWith('Conferir backup'));
-  check(reps.length === 1 && reps[0].status === 'andamento', '"Desfazer" volta (em execução, como estava) e apaga a próxima');
+  check(reps.length === 1 && reps[0].status === 'pendente', '"Desfazer" volta (sem começar, como estava) e apaga a próxima');
   const nd = await p.evaluate(() => [Tasks.nextDue({ repeat: 'mensal', dueDate: '2026-01-31' }), Tasks.nextDue({ repeat: 'semanal', dueDate: '2026-10-01' }), Tasks.nextDue({ repeat: 'diaria', dueDate: '2026-11-11' })]);
   check(nd[0] === '2026-11-30' && nd[1] === '2026-11-12' && nd[2] === '2026-11-12', `próximos prazos certos (fim de mês, atrasada, dia útil): ${nd.join(', ')}`);
-  await tap('#fab');
+  const nr = await p.evaluate(() => [Tasks.nextDue({ repeat: 'todo', dueDate: '2026-11-13' }), Tasks.nextDue({ repeat: 'todo', dueDate: '2026-11-01' }), Tasks.nextDue({ repeat: 'dias', repeatDias: [1, 3], dueDate: '2026-11-11' }), Tasks.nextDue({ repeat: 'dias', repeatDias: [0, 6], dueDate: '2026-11-14' })]);
+  check(nr.join() === '2026-11-14,2026-11-12,2026-11-16,2026-11-15', `todo dia inclui sábado, e dias escolhidos pulam para o próximo: ${nr.join(', ')}`);
+  await p.evaluate(() => Tasks.form(S.tasks.find(x => x.title.startsWith('Conferir backup')))); await W();   // "Repetir" agora só no formulário de editar
   check(await p.locator(`${M} [name=repeat]`).count() === 1, 'campo "Repetir" no formulário da tarefa');
   await p.keyboard.press('Escape'); await W();
 
@@ -98,9 +100,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await shot('8-form-curto'); await fits('Formulário de tarefa');
   await p.locator(`${M} [name=title]`).fill('Tarefa com descrição'); await p.locator(`${M} [name=description]`).fill('Detalhe importante');
   await tap(`${M} [data-submit]`);
-  check(await p.locator(M).count() === 1 && (await st()).tasks.every(t => t.title !== 'Tarefa com descrição'), 'sem horário o formulário não salva (dia e horário obrigatórios)');
-  await p.locator(`${M} .tk-livres [data-livre]`).first().tap(); await W(200);
-  await tap(`${M} [data-submit]`);
+  // Antes o formulário recusava salvar sem horário; dia e horário deixaram de ser obrigatórios (issue #2, Fase 1)
+  check(await p.locator(M).count() === 0 && (await st()).tasks.some(t => t.title === 'Tarefa com descrição' && !t.dueDate && !t.dueTime), 'sem dia e horário o formulário salva (fica em "Sem data")');
   await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Tarefa com descrição'); x.notes = 'Nota antiga'; x.category = 'campo'; commit(); });
   await p.locator('.task', { hasText: 'Tarefa com descrição' }).locator('.tk-body').tap(); await W();
   check((await p.inputValue(`${M} [name=description]`)) === 'Detalhe importante\nNota antiga', 'ao editar, descrição e observações antigas aparecem juntas em "Observação"');

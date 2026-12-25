@@ -101,7 +101,7 @@ const Cloud = {
       setTimeout(() => { this.warned = false; }, 60000);
     } finally {
       this.flushing = false;
-      if (this.again) { this.again = false; this.flush(); }
+      if (this.again) { this.again = false; this.flush(); } else App.pintarStatus();
     }
   },
   async write(fn) {

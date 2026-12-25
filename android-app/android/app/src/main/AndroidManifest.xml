@@ -43,6 +43,36 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- Widget "Relógio da agenda" (tela inicial do celular) -->
+        <receiver
+            android:name=".RelogioWidget"
+            android:label="@string/widget_nome"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_relogio" />
+        </receiver>
+
+        <!-- Widget "Mês" (tela inicial do celular) -->
+        <receiver
+            android:name=".MesWidget"
+            android:label="@string/widget_mes_nome"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mes" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

@@ -1,10 +1,10 @@
 'use strict';
 /* Lembretes: avisos de prazos de tarefas e imprevistos, compromissos e resumo do dia.
-   App Android: notificações locais (tocam com o app fechado), com botão "Feito"/"Ciente".
+   App Android: notificações locais (tocam com o app fechado), com botões (tarefa: "Concluir").
    Navegador: avisos enquanto o site estiver aberto (em qualquer aba).
    Os avisos são recalculados a cada alteração dos dados: nada fica "preso" no aparelho. */
 const Reminders = {
-  REPEAT_MIN: 30,     // repetição enquanto não marcar Feito
+  REPEAT_MIN: 30,     // repetição enquanto não concluir
   REPEATS: 4,         // até 2 h depois do prazo
   MAX: 60,            // o Android limita alarmes: agenda os 60 mais próximos (o resto entra quando o app abrir)
   DAYS: 14,
@@ -88,7 +88,7 @@ const Reminders = {
     try {
       await LN.createChannel({ id: 'lembretes', name: 'Lembretes', description: 'Prazos, compromissos e resumo do dia', importance: 5, visibility: 1, vibration: true });
       await LN.registerActionTypes({ types: [
-        { id: 'TAREFA', actions: [{ id: 'comecar', title: 'Começar' }, { id: 'ciente', title: 'Parar de avisar' }] },
+        { id: 'TAREFA', actions: [{ id: 'feito', title: 'Concluir' }, { id: 'comecar', title: 'Começar' }, { id: 'ciente', title: 'Parar de avisar' }] },
         { id: 'TAREFA_RUN', actions: [{ id: 'feito', title: 'Concluir' }, { id: 'ciente', title: 'Parar de avisar' }] },
         { id: 'AVISO', actions: [{ id: 'ciente', title: 'Ciente' }] },
       ] });
@@ -113,18 +113,17 @@ const Reminders = {
   },
 
   onAction(actionId, x) {
-    // Mesma regra do app: o aviso de tarefa parada tem "Começar"; o da tarefa em execução tem "Concluir"
-    if (actionId === 'comecar' && x.kind === 'tarefa') {
-      const t = S.tasks.find(t => t.id === x.id);
-      if (t && t.status === 'pendente' && Tasks.pode(t, 'andamento')) { Tasks.setStatus(t, 'andamento'); commit(); UI.toast('Tarefa em execução.'); }
+    // Mesma regra do app (sem travas): "Concluir" vale também para a tarefa que nunca foi começada; "Começar" é opcional
+    if ((actionId === 'comecar' || actionId === 'feito') && x.kind === 'tarefa') {
+      const t = S.tasks.find(t => t.id === x.id); if (!t) return;
+      if (actionId === 'comecar') { if (t.status === 'pendente') { Tasks.setStatus(t, 'andamento'); commit(); Tasks.avisoComecar(); } return; }
+      if (!OPEN(t.status)) return;
+      const { prox, desfazer } = Tasks.mudar(t, 'concluida'); commit();   // tarefa que se repete: conclui só esta e cria a próxima
+      UI.toast(prox ? `“${t.title}” concluída pelo aviso. A próxima fica para ${U.fmtShort(prox.dueDate)}.` : `“${t.title}” concluída pelo aviso.`, 'ok', { label: 'Desfazer conclusão', onClick: desfazer, feito: `Desfeito: “${t.title}” voltou para a lista.` });
       return;
     }
-    if (actionId === 'feito' && x.kind === 'tarefa') {
-      const t = S.tasks.find(t => t.id === x.id);
-      if (t && t.status === 'pendente') { if (Tasks.pode(t, 'andamento')) { Tasks.setStatus(t, 'andamento'); commit(); UI.toast('Tarefa em execução.'); } return; }   // aviso antigo ("Feito") numa tarefa parada: começa
-      if (t && OPEN(t.status)) { const nx = Tasks.setStatus(t, 'concluida'); commit(); UI.toast(nx ? `Tarefa concluída pelo aviso. A próxima fica para ${U.fmtShort(nx.dueDate)}.` : 'Tarefa concluída pelo aviso.'); }   // setStatus: tarefa que se repete cria a próxima
-      return;
-    }
+    // "Parar de avisar"/"Ciente": silêncio definitivo para esta tarefa neste dia e horário (a chave tem os dois). Não é soneca.
+    // A tarefa continua aberta; se for reagendada, a chave muda e ela volta a avisar.
     if (actionId === 'ciente' || actionId === 'feito') {
       S.meta.ciente = S.meta.ciente || {};
       S.meta.ciente[x.k] = true;
@@ -133,6 +132,7 @@ const Reminders = {
     }
     // Toque no aviso: abre a tela relacionada
     const go = { tarefa: 'tarefas', imprevisto: 'imprevistos', resumo: 'dashboard' }[x.kind];
+    if (x.kind === 'resumo') App.ui.inicio = 'hoje';   // "Seu dia" abre na aba Hoje
     if (go) App.go(go);
     else if (x.kind === 'evento') { const e = S.events.find(e => e.id === x.id); if (e) { App.go('mensal'); setTimeout(() => Events.view(e), 200); } }
   },
@@ -192,7 +192,7 @@ Object.assign(Reminders, {
       ${sw('lemOn', c.on, 'Receber lembretes', 'Prazos com horário de tarefas e imprevistos, compromissos e um resumo no início do expediente.', 'first')}
       ${c.on ? `
         <div class="field lem-antes"><label for="lem-antes">Avisar com antecedência</label><select id="lem-antes" data-change="lemAntes">${UI.opts([[0, 'Na hora'], [5, '5 min antes'], [10, '10 min antes'], [15, '15 min antes'], [30, '30 min antes'], [60, '1 h antes']], c.antes)}</select></div>
-        ${sw('lemRepetir', c.repetir, 'Repetir até marcar Feito', 'Se uma tarefa ou imprevisto passar do prazo, o aviso volta a cada 30 min, por até 2 h. No aviso, toque em Feito para concluir a tarefa.')}
+        ${sw('lemRepetir', c.repetir, 'Repetir até concluir', 'Se uma tarefa ou imprevisto passar do prazo, o aviso volta a cada 30 min, por até 2 h. No aviso da tarefa, toque em Concluir.')}
         ${sw('lemResumo', c.resumo, 'Resumo do dia', `Às ${S.settings.workStart} dos dias úteis em que houver prazos, compromissos ou atrasos.`)}
         ${nat ? '<div id="lem-status" class="lem-status"><p class="muted small">Conferindo as permissões do celular…</p></div>' : ''}
         <div class="row-actions wrap"><button class="btn sm" data-act="lemTest">${U.icon('clock', 15)} Enviar aviso de teste</button></div>
@@ -240,7 +240,7 @@ const Updater = {
   info: null,
   newer(a, b) { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d > 0; } return false; },
   async check() {
-    if (!Native.available()) return;
+    if (!Native.available() || CANAL_TESTE) return;   // o APK de teste não oferece o oficial como atualização
     try {
       const cur = (await Native.P().App.getInfo()).version;
       const r = await fetch(`https://api.github.com/repos/${this.REPO}/releases/latest`, { cache: 'no-store' });

@@ -26,6 +26,7 @@ const UI = (() => {
     api.setBody(body); api.setFooter(footer);
     el.addEventListener('mousedown', e => { if (e.target === el) api.tryClose(); });
     el.querySelector('[data-close]').addEventListener('click', () => api.tryClose());
+    limparAvisos();
     root().appendChild(el);
     stack.push(api);
     requestAnimationFrame(() => el.classList.add('open'));
@@ -139,20 +140,34 @@ const UI = (() => {
     m.el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.close(); actions[Number(b.dataset.i)].onClick(); });
   }
 
-  function toast(msg, type = 'ok', action) {
+  /* Avisos: um por vez. Os que têm botão (Desfazer, Hoje…) somem quando os dados mudam de novo (commit) ou quando uma janela abre:
+     assim nenhum botão age sobre a tarefa errada nem desfaz algo que já mudou. */
+  function limparAvisos(todos = false) { document.querySelectorAll('#toast-root .toast').forEach(t => { if (todos || t.querySelector('button')) t.remove(); }); }
+
+  /* action: um botão de texto; em "Desfazer", o label diz o quê ("Desfazer conclusão") e "feito" é o que aparece depois. chips: botões rápidos opcionais embaixo, [{ label, on, onClick }] (on = o que já vale agora) */
+  function toast(msg, type = 'ok', action, chips = []) {
     const el = document.createElement('div');
     el.className = `toast ${type}`;
     // Segurança: o aviso é sempre texto puro (nome de arquivo recebido, título vindo da IA etc. nunca viram HTML)
     const txt = String(msg ?? '').replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
     el.innerHTML = `<span></span>${action ? '<button class="link"></button>' : ''}`;
     el.firstChild.textContent = txt;
+    if (action && txt.length > 90) el.classList.add('longo');   // aviso comprido usa a largura da tela e fica mais tempo
     if (action) el.querySelector('button').textContent = action.label;
-    if (action) el.querySelector('button').onclick = () => { action.onClick(); el.remove(); };
+    if (action) el.querySelector('button').onclick = () => { el.remove(); action.onClick(); if (action.feito) toast(action.feito); };
+    if (chips.length) {
+      const cx = document.createElement('div'), desde = Date.now(); cx.className = 'toast-chips';
+      el.classList.add('com-chips');
+      chips.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-chip' + (c.on ? ' on' : ''); b.textContent = c.label; if (c.on !== undefined) b.setAttribute('aria-pressed', !!c.on); if (!c.on) b.onclick = () => { el.remove(); c.onClick(); }; cx.appendChild(b); });
+      el.appendChild(cx);
+      // Toque duplo no Salvar: o segundo toque cairia num destes botões, que aparecem no mesmo lugar
+      el.addEventListener('click', e => { if (Date.now() - desde < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+    }
     const rootEl = document.getElementById('toast-root');
-    while (rootEl.children.length >= 2) rootEl.firstChild.remove();   // no máximo 2 avisos na tela
+    limparAvisos(true);
     rootEl.appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));
-    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, action ? 6000 : 3200);
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, chips.length || (action && txt.length > 90) ? 9000 : action ? 6000 : 3200);
   }
 
   /* --- Pequenos componentes HTML --- */
@@ -165,24 +180,6 @@ const UI = (() => {
     pstatus: s => { const x = PROJECT_STATUS[s] || PROJECT_STATUS.planejamento; return chip(x.label, x.color, 'dot'); },
     deadline: info => info ? `<span class="dl dl-${info.level}">${U.icon(info.level === 'late' ? 'alert' : 'clock', 13)} ${U.esc(info.label)}</span>` : '',
     bar: (pct, color, cls = '') => `<div class="bar ${cls}"><span style="width:${pct ?? 0}%;${color ? `background:${color}` : ''}"></span></div>`,
-    /* Régua do dia: os blocos da agenda numa linha do tempo, com o "agora" marcado */
-    dayRail(k, { link = true } = {}) {
-      const bl = D.dayBlocks(k).filter(b => b.status !== 'cancelada');
-      let a = U.toMin(S.settings.workStart), z = U.toMin(S.settings.workEnd);
-      bl.forEach(b => { a = Math.min(a, U.toMin(b.start)); z = Math.max(z, U.toMin(b.end)); });
-      if (!(z > a)) return '';
-      const pos = m => ((m - a) / (z - a) * 100).toFixed(2);
-      const t = U.today(), now = U.nowMin();
-      const segs = bl.map(b => {
-        const cls = D.isBreak(b) ? 's-break' : b.status === 'concluida' ? 's-done' : D.blockNow(b, k) ? 's-now' : D.blockLate(b, k) ? 's-late' : b.status === 'andamento' ? 's-run' : 's-pend';
-        return `<span class="seg ${cls}" style="left:${pos(U.toMin(b.start))}%;width:calc(${(pos(U.toMin(b.end)) - pos(U.toMin(b.start))).toFixed(2)}% - 2px)" title="${b.start}–${b.end} ${U.esc(b.title)}"></span>`;
-      }).join('');
-      const ticks = [];
-      for (let h = Math.ceil(a / 60); h * 60 <= z; h += (z - a) > 600 ? 2 : 1) ticks.push(`<span style="left:${pos(h * 60)}%">${U.pad(h)}h</span>`);
-      const nowM = k === t && now >= a && now <= z ? `<span class="rail-now" style="left:${pos(now)}%"></span>` : '';
-      const tag = link ? `a href="#agenda" data-act="goAgenda" data-d="${k}"` : 'div';
-      return `<${tag} class="rail" aria-label="Linha do tempo do dia"><span class="rail-track">${segs}${nowM}</span><span class="rail-ticks">${ticks.join('')}</span></${link ? 'a' : 'div'}>`;
-    },
     /* Tela vazia com a voz do app (sugestão de design 6): frase grande, o que fazer em seguida e um rodapé opcional */
     vazio: (linha1, linha2, texto, dicas = [], rodape = '') => `<div class="vazio"><div class="vazio-t">${linha1}<br><span>${linha2}</span></div>${texto ? `<p>${texto}</p>` : ''}
       ${dicas.length ? `<div class="vazio-dicas">${dicas.map(([ic, t]) => `<div><i>${U.icon(ic, 15)}</i>${t}</div>`).join('')}</div>` : ''}${rodape ? `<small>${rodape}</small>` : ''}</div>`,
@@ -194,7 +191,7 @@ const UI = (() => {
     techOptions: (cur) => { const names = D.techNames(); if (cur && !names.includes(cur)) names.push(cur); return [['', '— Não definido —'], ...names.map(n => [n, n])]; },
   };
 
-  return { modal, form, confirm, sheet, toast, H, opts };
+  return { modal, form, confirm, sheet, toast, limparAvisos, H, opts };
 })();
 const H = UI.H;
 

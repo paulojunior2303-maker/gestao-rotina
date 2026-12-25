@@ -24,6 +24,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   assert(!(await p.locator('#bottom-nav').isVisible()), 'no computador a barra de baixo fica escondida (menu lateral fixo)');
   await go('config');
   assert(await p.locator('#cfg-rotina tbody tr').count() === 1 && (await p.textContent('#cfg-rotina')).includes('(exemplo)'), 'instalação nova: rotina com uma atividade de exemplo só');
+  await p.click('#cfg-rotina [data-act=cfgAbre]');
   await p.click('[data-act=rtClear]'); await p.waitForTimeout(200); await p.click('.modal-wrap.open [data-yes]'); await p.waitForTimeout(250);
   assert((await state()).routine.length === 0 && await p.locator('#cfg-rotina .rt-empty').count() === 1, '"Limpar rotina" deixa em branco');
   await p.click('.toast .link'); await p.waitForTimeout(250);
@@ -113,10 +114,13 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await p.fill('[data-input=tkSearch]', 'planilha'); await p.waitForTimeout(500);
   assert(await p.locator('.task').count() === 1 && await p.evaluate(() => document.activeElement.dataset.input) === 'tkSearch', 'busca filtra e mantém o foco');
   await p.fill('[data-input=tkSearch]', ''); await p.waitForTimeout(500);
-  assert(await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').count() === 0, 'tarefa parada não tem botão de concluir: primeiro começa');
-  await p.evaluate(() => Actions.tkSet({ id: S.tasks.find(t => t.title === 'Cobrar relatório do técnico').id, s: 'concluida' })); await p.waitForTimeout(200);
-  assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status !== 'concluida' && (await p.locator('.toast').last().textContent()).includes('Comece a tarefa'), 'não conclui uma tarefa que não foi começada');
+  // Fase 3 (issue #2): antes daqui verificava que a tarefa parada não tinha botão de concluir ("Comece a tarefa")
+  await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200);
+  assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'concluida', 'um clique no círculo conclui uma tarefa que nunca foi começada');
+  await p.locator('.toast', { hasText: 'Tarefa concluída' }).last().locator('.link').click(); await p.waitForTimeout(200);
+  assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'pendente', '"Desfazer" volta como estava: sem começar');
   await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=andamento]').click(); await p.waitForTimeout(200);
+  assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'andamento', '▶ continua existindo para quem quer começar');
   await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200);
   s = await state();
   assert(s.tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'concluida' && s.tasks.find(t => t.title === 'Cobrar relatório do técnico').completedAt, 'concluir tarefa registra data de conclusão');
@@ -132,21 +136,20 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await go('mensal');
   assert(await p.textContent('#page-title') === 'Agenda', 'endereço antigo #mensal abre a Agenda');
   await go('jornada');
-  assert(await p.locator('.cal-home').count() === 1, 'telas retiradas (Jornada etc.) voltam para o Calendário');
-  await go('dashboard');
+  assert(await p.locator('.in-tabs').count() === 1, 'telas retiradas (Jornada etc.) voltam para a tela inicial');
+  await go('dashboard'); await p.click('.in-tab[data-v=mes]');
   await p.evaluate(() => Events.form(null, U.today())); await p.waitForTimeout(250);   // compromisso: o + agora só cria tarefa/imprevisto
   await fill('title', 'Reunião com fornecedor'); await fill('date', '2026-11-20'); await fill('time', '10:00'); await submit();
-  assert(await p.locator('.cal-home .calx-chip.t-evento', { hasText: 'Reunião com fornecedor' }).count() === 1, 'compromisso aparece no calendário (com título no computador)');
+  assert(await p.locator('.cal-home .calx-d[data-k="2026-11-20"] .calx-dots i.t-evento').count() === 1, 'compromisso aparece no calendário');
   await p.click('.cal-home .calx-d[data-k="2026-11-20"]'); await p.waitForTimeout(200);
   assert(await p.locator('.calx-day .calx-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'tocar no dia mostra a lista do dia ao lado');
   await go('agenda'); await p.evaluate(() => { App.ui.agendaDate = '2026-11-20'; App.render(); });
   assert(await p.locator('.timeline .blk-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'na Agenda, o compromisso entra na lista do dia, pela hora');
   await go('dashboard');
-  assert(await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'calendário do mês na tela inicial');
-  await p.click('.cal-home [data-act=calMode][data-v=week]'); await p.waitForTimeout(200);
-  assert(await p.locator('.cal-home .calx-grid .calx-d').count() === 7, 'calendário encolhe para a semana');
+  assert(await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'calendário do mês inteiro na aba Mês');
+  assert(await p.locator('.cal-home [data-act=calMode]').count() === 0, 'aba Mês sem o botão Semana (a semana fica na Agenda)');
   await p.click('.cal-home [data-act=calNav][data-n="1"]'); await p.waitForTimeout(200);
-  assert(await p.locator('.cal-home [data-act=calToday]').count() === 1, 'fora da semana atual aparece "Hoje"');
+  assert(await p.locator('.cal-home [data-act=calToday]').count() === 1, 'fora do mês atual aparece "Hoje"');
   await p.click('.cal-home [data-act=calToday]'); await p.waitForTimeout(200);
   assert(await p.locator('.cal-home .calx-d.today.sel').count() === 1, '"Hoje" volta e seleciona o dia atual');
 
@@ -173,6 +176,9 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
 
   // ---- Configurações
   await go('config');
+  await p.click('#cfg-ia [data-act=cfgAbre]'); await p.fill('#ia-agent', 'texto sem salvar');
+  for (const id of ['jornada', 'tecnicos', 'categorias']) await p.click(`#cfg-${id} [data-act=cfgAbre]`);
+  assert(await p.inputValue('#ia-agent') === 'texto sem salvar', 'abrir outro ajuste não apaga o que estava sendo digitado');
   await p.fill('form[data-submit=cfgJornada] [name=workEnd]', '17:30'); await p.click('form[data-submit=cfgJornada] button'); await p.waitForTimeout(150);
   assert((await state()).settings.workEnd === '17:30', 'jornada editável');
   await p.fill('form[data-submit=tecAdd] input', 'Carlos'); await p.click('form[data-submit=tecAdd] button'); await p.waitForTimeout(150);
