@@ -1976,6 +1976,7 @@ const Store = {
     if (touch && typeof Drive !== 'undefined') Drive.schedule();
     if (touch && typeof Fire !== 'undefined') Fire.schedule();
     if (typeof GCal !== 'undefined') GCal.schedule();
+    if (typeof Widget !== 'undefined') Widget.agendar();
     if (Native.available()) Native.persist();
     if (typeof App !== 'undefined') App.pintarStatus();
     if (!this.persistent && Cloud.state !== 'on' && Cloud.state !== 'connecting' && !this.warned) {
@@ -2594,7 +2595,10 @@ const Native = {
       CapApp.exitApp();
     });
     // Ao voltar ao app, atualiza horários e atrasos
-    CapApp.addListener('resume', () => { if (!document.querySelector('.modal-wrap')) App.render(); Reminders.schedule(); Copias.diaria(); Drive.auto(); Fire.retomar(); });
+    CapApp.addListener('resume', () => { if (!document.querySelector('.modal-wrap')) App.render(); Reminders.schedule(); Copias.diaria(); Drive.auto(); Fire.retomar(); Widget.agendar(); });
+    // Widget: ao sair do app, entrega o que faltava; o toque nele abre a Agenda (com o app aberto ou fechado)
+    CapApp.addListener('pause', () => Widget.descarregar());
+    CapApp.addListener('appUrlOpen', e => Widget.abrir(e && e.url));
   },
 
   blobToBase64(blob) {
@@ -3022,7 +3026,7 @@ const Updater = {
   info: null,
   newer(a, b) { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d > 0; } return false; },
   async check() {
-    if (!Native.available()) return;
+    if (!Native.available() || CANAL_TESTE) return;   // o APK de teste não oferece o oficial como atualização
     try {
       const cur = (await Native.P().App.getInfo()).version;
       const r = await fetch(`https://api.github.com/repos/${this.REPO}/releases/latest`, { cache: 'no-store' });
@@ -4455,6 +4459,7 @@ const GCal = {
     if (novo === antes) return;
     this._lidos = l; this.dias = null;
     try { localStorage.setItem(this.LIDOS, novo); } catch (e) { try { localStorage.removeItem(this.LIDOS); } catch (x) { /* ok */ } }   // memória cheia: o espaço é dos dados do app
+    Widget.agendar();
     if (['dashboard', 'agenda'].includes(App.route) && this.livre()) App.render();
   },
   lidos() { if (!this._lidos) { try { this._lidos = JSON.parse(localStorage.getItem(this.LIDOS)) || []; } catch (e) { this._lidos = []; } } return this._lidos; },
@@ -4564,7 +4569,7 @@ const GCal = {
       clearTimeout(this.timer); this.esquecerToken();
       try { localStorage.removeItem(this.KEY); localStorage.removeItem(this.LIDOS); } catch (e) { /* ok */ }
       this._lidos = null; this.dias = null; this.lidoEm = 0;
-      this.erro = ''; this.espera = false; this.falhas = 0; this.state = 'off'; App.render();
+      this.erro = ''; this.espera = false; this.falhas = 0; this.state = 'off'; Widget.agendar(); App.render();
       UI.toast(apagar ? 'Google Calendar desligado e calendário apagado.' : 'Google Calendar desligado.');
     };
   },
@@ -4952,6 +4957,73 @@ Object.assign(Actions, {
     UI.toast(nx ? `Tarefa feita. A próxima fica para ${U.fmtShort(nx.dueDate)}.` : 'Tarefa feita.', 'ok', { label: 'Desfazer', onClick: desfazer });
   },
 });
+
+</script>
+  <script>/* js/widget.js */
+'use strict';
+/* Widgets do Android (issue #2, Fase 7): "Relógio da agenda" (RelogioWidget.java) e "Mês" (MesWidget.java). Quem desenha é o
+   Android, com o app fechado; aqui o app só entrega um resumo, a partir das mesmas contas do relógio da Agenda (Relogio.itens) e do calendário (Cal.itemsOn).
+   O resumo fica só no aparelho, fora dos dados do app (S), da conta e do backup. Sem efeito no navegador. */
+const Widget = {
+  DIAS: 14,      // sem abrir o app por mais tempo que isso, o widget pede para abrir
+  MESES: [-1, 2],   // widget do mês: do mês passado até dois à frente (o Google é lido até 92 dias à frente)
+  POR_DIA: 6,       // títulos por dia no widget do mês; o resto vira "+N"
+  timer: null,
+
+  plugin() { return Native.available() ? Native.P().Widget : null; },
+
+  /* Resumo enviado (puro: fácil de testar). s/e em minutos do dia; f = o fim foi definido pela pessoa; ok = já feito */
+  dados(hoje = U.today()) {
+    const dias = [];
+    for (let i = 0; i < this.DIAS; i++) {
+      const d = U.addDays(hoje, i);
+      dias.push({
+        d, util: D.isWorkday(d),
+        sem: S.tasks.filter(x => OPEN(x.status) && x.dueDate === d && !x.dueTime).length,   // tarefas do dia sem horário
+        it: Relogio.itens(d).map(x => ({ t: String(x.title || '').replace(/\s+/g, ' ').trim().slice(0, 120), tp: x.tipo, s: x.s, e: x.e, f: x.fim, ok: x.done })),
+      });
+    }
+    return { v: 1, tema: S.settings.theme || 'escuro', exp: Relogio.exp(), dias, mes: this.mes(hoje) };
+  },
+  /* Dias com algo marcado, inclusive tarefa só com o dia. As atrasadas ficam no dia delas (o widget pinta de vermelho) */
+  mes(hoje) {
+    const m = U.monthKey(hoje), de = U.addMonths(m, this.MESES[0]), ate = U.addMonths(m, this.MESES[1]), dias = {};
+    const fim = U.addDays(Cal.inicioSemana(U.monthEnd(ate)), 6);
+    for (let k = Cal.inicioSemana(U.monthStart(de)); k <= fim; k = U.addDays(k, 1)) {
+      const l = Cal.itemsOn(k).filter(i => !i.semData);
+      if (l.length) dias[k] = { n: l.length, it: l.slice(0, this.POR_DIA).map(i => ({ t: String(i.label || '').replace(/\s+/g, ' ').trim().slice(0, 40), tp: i.type, ok: Cal.feito(i) === 'done', ab: !i.done && ['tarefa', 'imprevisto'].includes(i.type) })) };
+    }
+    return { de, ate, dias };
+  },
+
+  /* Chamado a cada gravação (espera curta para juntar várias mudanças) */
+  agendar() {
+    if (!this.plugin()) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.enviar(), 400);
+  },
+  enviar() {
+    clearTimeout(this.timer); this.timer = null;
+    const P = this.plugin(); if (!P) return;
+    try { Promise.resolve(P.salvar({ dados: JSON.stringify(this.dados()) })).catch(e => console.warn('widget', e)); } catch (e) { console.warn('widget', e); }
+  },
+  /* O app foi para o fundo: manda já o que estava esperando, porque a pessoa vai olhar o widget agora */
+  descarregar() { if (this.timer) this.enviar(); },
+
+  /* Toque no widget: o relógio abre a Agenda de hoje; o mês abre a aba Mês no dia tocado (não tira a pessoa de uma janela aberta) */
+  abrir(url) {
+    const dia = /^flowfire:\/\/dia\/(\d{4}-\d{2}-\d{2})$/.exec(String(url || ''));
+    if ((!dia && !/^flowfire:\/\/agenda\/?$/.test(String(url || ''))) || document.querySelector('.modal-wrap')) return;
+    if (dia) {
+      if (U.key(U.parse(dia[1])) !== dia[1]) return;
+      const s = Cal.st('home'); s.sel = s.anchor = dia[1];
+      App.ui.inicio = 'mes'; App.go('dashboard');
+      return;
+    }
+    App.ui.agendaDate = U.today();
+    App.go('agenda');
+  },
+};
 
 </script>
   <script>/* js/views/dashboard.js */
@@ -7393,6 +7465,12 @@ Views.guia = {
       'Imprevisto aberto fica num quadro vermelho no topo de Tarefas e da Agenda; o número também aparece em <strong>Mais</strong>, na barra de baixo. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
       'Se o dia atrasou, toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
     ]))}
+    ${sec('widget', 'clock', 'Widgets na tela inicial do Android', li([
+      'O app instalado tem dois widgets: <strong>Relógio da agenda</strong>, com o que falta hoje, e <strong>Mês</strong>, com o calendário. Segure um espaço vazio da tela inicial, toque em <strong>Widgets</strong>, procure <strong>FlowFire</strong> e arraste o que quiser.',
+      'Para mudar o tamanho, segure o widget e puxe as bordas. O relógio maior mostra também a lista; o mês mais alto mostra os títulos no lugar dos pontinhos.',
+      'Celular Xiaomi: se o widget parar no tempo, ative a <strong>Inicialização automática</strong> do FlowFire (<strong>Configurações → Lembretes</strong>).',
+      'Tocar no relógio abre a Agenda. No mês, as setas trocam de mês e tocar num dia abre aquele dia no app.',
+    ]))}
     ${sec('iphone', 'info', 'No iPhone', li([
       'Abra o link do FlowFire no <strong>Safari</strong>, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>. Ele abre como app, em tela cheia.',
       'Entre com a mesma <strong>conta FlowFire</strong> do Android para ver as mesmas tarefas nos dois aparelhos.',
@@ -8017,7 +8095,11 @@ const App = {
     document.body.classList.add('intro');
     this.render();
     setTimeout(() => document.body.classList.remove('intro'), 1600);
-    if (Native.available()) { Reminders.initNative(); Updater.check(); } else Reminders.webLoop();
+    if (Native.available()) {
+      Reminders.initNative(); Updater.check(); Widget.agendar();
+      const { App: CapApp } = Native.P();
+      if (CapApp && CapApp.getLaunchUrl) CapApp.getLaunchUrl().then(r => Widget.abrir(r && r.url)).catch(() => {});
+    } else Reminders.webLoop();
     Drive.auto();
     Fire.init();
     GCal.init();
