@@ -164,25 +164,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 36px 14px; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--line); }
 .topbar h1 { font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
 .top-clock { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.icon-btn.menu-btn { display: none; position: relative; }
 .bottom-nav { display: none; }
-/* Botão flutuante "+" (cria o item da tela atual) */
-/* O "+" é a ação secundária (o Gravar, no meio da barra, é a principal): superfície com ícone roxo, sem brilho colorido */
+/* Botão "+" (cria o item da tela atual). Computador: flutuante e discreto. Celular: no meio da barra de baixo, é a ação principal */
 .fab { position: fixed; right: 32px; bottom: 32px; z-index: 31; width: 58px; height: 58px; border-radius: 50%; border: 1px solid var(--border-strong); display: grid; place-items: center; cursor: pointer; color: var(--accent); background: var(--surface-3); box-shadow: 0 8px 18px rgba(0, 0, 0, .28); transition: transform .22s var(--ease), opacity .22s, box-shadow .2s; }
-.fab[hidden] { display: none; }
+@media (min-width: 901px) { .fab.so-barra { display: none; } }
 .fab:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(0, 0, 0, .3); }
-body.fab-off .fab { transform: translateY(24px) scale(.7); opacity: 0; pointer-events: none; }
+@media (min-width: 901px) { body.fab-off .fab { transform: translateY(24px) scale(.7); opacity: 0; pointer-events: none; } }
 .fab:active { transform: scale(.92); }
 .fab:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 3px; }
-body.menu-open .fab { display: none; }
 /* Canal de teste */
 .teste-tag { order: 10; font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 3px 9px; border-radius: 99px; background: #e3a043; color: #2a1a04; }
 body.canal-teste .topbar { box-shadow: inset 0 3px 0 #e3a043; }
-.menu-btn.has-badge::after { content: ""; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #f0566a; box-shadow: 0 0 0 2px var(--bg); }
 .view { padding: 28px 36px 110px; display: flex; flex-direction: column; gap: 20px; max-width: 1360px; width: 100%; }
 .view.enter { animation: viewIn .26s var(--ease); }
 @keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.backdrop { display: none; }
 
 /* ---------- Componentes básicos ---------- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 18px 20px; box-shadow: var(--shadow); min-width: 0; }
@@ -508,6 +503,18 @@ label.check.radio input:checked + span, .cfg-form label.check input:checked + sp
 .cfg-nav a:hover { border-color: var(--accent); color: var(--link); }
 .cfg { scroll-margin-top: 80px; }
 .cfg .card-h h3 { font-size: 17px; }
+.cfg-outros { display: flex; flex-direction: column; }
+.cfg-outros h2 { font-size: 17px; margin-bottom: 4px; }
+.cfg-outros > p { margin-bottom: 8px; }
+.cfg-dob { border-top: 1px solid var(--line); }
+.cfg-dob:last-child { border-bottom: 1px solid var(--line); }
+.cfg-dob h3 button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; background: none; color: var(--text); text-align: left; font-family: var(--font); font-size: 15px; font-weight: 600; letter-spacing: 0; cursor: pointer; }
+.cfg-dob h3 span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cfg-dob h3 small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.cfg-dob h3 .ic { color: var(--muted); transition: transform .2s var(--ease); }
+.cfg-dob h3 [aria-expanded=true] .ic { transform: rotate(180deg); }
+.cfg-dob-c { padding: 4px 0 22px; }
+.cfg-dob-c[hidden] { display: none; }
 .cfg-list { display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
 .cfg-item { display: flex; gap: 8px; align-items: center; }
 .cfg-item input[type=text] { flex: 1; min-width: 0; min-height: 36px; padding: 7px 11px; border: 1px solid var(--input-border); border-radius: 10px; background: var(--surface-2); }
@@ -662,14 +669,13 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
   .cycles { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 900px) {
-  .sidebar { transform: translateX(-100%); box-shadow: none; }
-  body.menu-open .sidebar { transform: none; box-shadow: 0 0 60px rgba(0, 0, 0, .5); }
-  body.menu-open .backdrop { display: block; position: fixed; inset: 0; background: rgba(9, 6, 15, .5); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); z-index: 35; }
+  .sidebar { display: none; }   /* no celular: barra de baixo e tela "Mais" */
   .main { margin-left: 0; }
-  .icon-btn.menu-btn { display: inline-grid; margin-left: -6px; }
   .topbar { padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
   .view { padding: 18px 16px calc(232px + env(safe-area-inset-bottom)); gap: 16px; }
-  .fab { right: 18px; bottom: calc(92px + env(safe-area-inset-bottom)); width: 56px; height: 56px; }
+  .fab { right: auto; left: calc(50% - 28px); bottom: calc(23px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border: 0; color: #fff; background: var(--primary); box-shadow: 0 0 0 4px var(--side-bg); }
+  .fab:hover { transform: none; box-shadow: 0 0 0 4px var(--side-bg); }
+  .fab:active { transform: scale(.94); }
   .grid-2, .grid-3 { grid-template-columns: 1fr; }
   .bottom-nav { display: flex; position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30; padding: 6px; gap: 2px; border-radius: 22px; background: color-mix(in srgb, var(--side-bg) 90%, transparent); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); border: 1px solid rgba(255, 255, 255, .07); box-shadow: 0 12px 34px rgba(0, 0, 0, .35); }
   .bottom-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px 3px; font-size: 11px; color: #a49db6; position: relative; border-radius: 16px; transition: color .2s; }
@@ -678,8 +684,8 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
   .bottom-nav .active .bn-ic { background: rgba(148, 97, 245, .26); color: #e2d6ff; }
   .bottom-nav a:active .bn-ic { transform: scale(.92); }
   .bottom-nav .nav-badge { position: absolute; top: 0; right: calc(50% - 28px); font-size: 10px; padding: 0 5px; line-height: 16px; border: 2px solid var(--side-bg); }
-  /* Avisos ao lado do "+" e acima do botão Gravar, nunca por cima: a margem direita é o espaço dele (18 + 56) e 10 px de folga */
-  #toast-root { bottom: calc(100px + env(safe-area-inset-bottom)); left: 16px; right: 84px; transform: none; align-items: flex-start; }
+  /* Avisos acima da barra e do "+" (que sobe até 83 px), nunca por cima */
+  #toast-root { bottom: calc(94px + env(safe-area-inset-bottom)); left: 16px; right: 16px; transform: none; align-items: center; }
   .toast { max-width: 100%; }
   /* Aviso mais alto (bate com a rotina, com Reorganizar): o fim da lista ainda rola para cima dele */
   body:has(.toast.com-chips.warn) .view { padding-bottom: calc(308px + env(safe-area-inset-bottom)); }
@@ -1045,12 +1051,11 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .calx-dots i.t-gravacao, i.t-gravacao, .legend i.t-gravacao { background: var(--t-gravacao); }
 .calx-chip.t-gravacao { border-color: var(--t-gravacao) !important; border-left-style: solid; }
 .calx-it.t-gravacao::before { background: var(--t-gravacao); }
-.gv-rec-big { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; border-radius: 18px; border: 0; cursor: pointer; font: inherit; color: #fff;
-  background: linear-gradient(120deg, var(--primary), color-mix(in srgb, var(--primary) 55%, var(--red))); box-shadow: 0 10px 28px color-mix(in srgb, var(--primary) 35%, transparent); }
+.gv-rec-big { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; border-radius: 18px; border: 0; cursor: pointer; font: inherit; color: #fff; background: var(--primary); }
 .gv-rec-big strong { display: block; font-family: var(--font-d); font-size: 17px; }
-.gv-rec-big small { display: block; opacity: .85; font-size: 12.5px; }
+.gv-rec-big small { display: block; font-size: 12.5px; }
 .gv-rec-ic { flex: none; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .18); }
-.gv-rec-big.on { background: linear-gradient(120deg, #c4243d, var(--red)); }
+.gv-rec-big.on { background: #b3203a; }
 .gv-rec-big.on .gv-rec-ic { animation: gvPulse 1.4s ease-in-out infinite; }
 @keyframes gvPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .35); } 50% { box-shadow: 0 0 0 10px rgba(255, 255, 255, 0); } }
 .gv-bar { display: flex; align-items: center; gap: 9px; width: 100%; margin-bottom: 10px; padding: 9px 14px; border-radius: 14px; border: 1px solid var(--red-border); background: var(--red-bg); color: var(--red-text); font: inherit; cursor: pointer; }
@@ -1085,21 +1090,21 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .gv-part { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .gv-part audio { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 36px; }
 .gv-part .icon-btn { grid-column: 2; grid-row: 1; }
-@media (max-width: 900px) {
-  .bottom-nav .bn-rec { flex: 1.1; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; font: inherit; font-size: 11px; color: #fff; font-weight: 600; cursor: pointer; padding: 0 2px 3px; margin-top: -18px; }
-  .bn-rec-c { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 50%, var(--red))); box-shadow: 0 8px 20px rgba(0, 0, 0, .4), 0 0 0 4px var(--side-bg); }
-  .bn-rec.on .bn-rec-c { background: var(--red); animation: gvPulse 1.4s ease-in-out infinite; }
-  .bn-rec-t { font-variant-numeric: tabular-nums; }
-}
-.bn-rec { display: none; }
-@media (max-width: 900px) { .bottom-nav .bn-rec { display: flex; } }
+/* Gravando: a barra vermelha acompanha a rolagem (é por ela que se volta à gravação) */
+.gv-bar { position: sticky; top: calc(66px + env(safe-area-inset-top)); z-index: 15; }
 
-/* Celular: o menu lateral não repete o que já está na barra de baixo; o botão grande de gravar fica só no computador */
-@media (max-width: 900px) {
-  .nav a.in-bottom { display: none; }
-  .nav-group:not(:has(a:not(.in-bottom))) { display: none; }
-  .gv-rec-big { display: none; }
-}
+/* Barra de baixo: o espaço do "+" e a tela "Mais" */
+.bn-vao { flex: 1; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mais-lista { display: flex; flex-direction: column; max-width: 560px; }
+.mais-it { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.mais-it > .ic { color: var(--muted); }
+.mais-it > span:not(.nav-badge) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mais-it strong { font-size: 16px; font-weight: 600; }
+.mais-it small { font-size: 13px; color: var(--muted); }
+.mais-it .nav-badge { margin: 0; }
+.mais-it:active { opacity: .72; }
+.mais-dados { margin: 0; }
 
 /* Relatório do dia */
 .gv-rel-btn { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 13px 15px; margin-bottom: 10px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: linear-gradient(120deg, color-mix(in srgb, var(--primary) 22%, var(--surface)), var(--surface)); color: var(--text); font: inherit; cursor: pointer; }
@@ -1533,7 +1538,6 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .in-dia { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .in-dia b { font-family: var(--font-d); font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
 .in-dia small { font-size: 13px; color: var(--muted); }
-.in-ag { min-height: 44px; flex: none; }
 .in-carga { display: flex; flex-wrap: wrap; column-gap: 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0 2px; }
 .in-carga button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
 .in-carga b { font-family: var(--font-d); font-size: 18px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -1564,7 +1568,7 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 @media (min-width: 901px) {
   .in-topo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 32px; }
   .in-tabs { grid-column: 1 / -1; width: 300px; }
-  .in-data { gap: 16px; } .in-dia { flex: none; } .in-ag { margin-left: 12px; }
+  .in-data { gap: 16px; } .in-dia { flex: none; }
   .in-carga { border: 0; column-gap: 28px; }
   .hj { max-width: 760px; }
   .hj.duas { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; align-items: start; }
@@ -1583,10 +1587,8 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
       <nav id="nav" class="nav"></nav>
       <div class="sidebar-foot" id="storage-status"></div>
     </aside>
-    <div class="backdrop" id="backdrop"></div>
     <div class="main">
       <header class="topbar">
-        <button class="icon-btn menu-btn" id="menu-btn" aria-label="Abrir menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
         <h1 id="page-title">Dashboard</h1>
         <span class="grow"></span>
         <span id="top-clock" class="top-clock"></span>
@@ -2513,10 +2515,10 @@ const Native = {
   init() {
     const { App: CapApp } = this.P();
     if (!CapApp) return;
-    // Botão "voltar": fecha janela/menu, depois volta à tela inicial (aba Hoje) e só então sai do app
+    // Botão "voltar": fecha a janela; das telas de "Mais" volta para "Mais"; depois, tela inicial (aba Hoje); só então sai do app
     CapApp.addListener('backButton', () => {
       if (document.querySelector('.modal-wrap')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
-      if (document.body.classList.contains('menu-open')) { App.closeMenu(); return; }
+      if (MAIS.includes(App.route)) { location.replace('#mais'); return; }
       if (App.route !== 'dashboard') { location.replace('#dashboard'); return; }
       if (Views.dashboard.aba() === 'mes') { Actions.inTab({ v: 'hoje' }); return; }
       CapApp.exitApp();
@@ -2969,7 +2971,7 @@ Actions.updLater = () => { if (Updater.info) localStorage.setItem('gr-update-lat
 </script>
   <script>/* js/ia.js */
 'use strict';
-/* IA (Google Gemini) com a chave do próprio usuário (Configurações → IA).
+/* IA (Google Gemini) com a chave do próprio usuário (Configurações → Outros ajustes → IA).
    O app chama o Gemini direto, sem servidor. Nada é enviado sem o usuário tocar em "Preencher com IA". */
 const IA = {
   // Ordem de tentativa: se um modelo estiver sobrecarregado (503/429) ou indisponível, tenta o próximo.
@@ -2983,7 +2985,7 @@ const IA = {
 
   /* Chamada genérica. schema = JSON Schema da resposta (devolve o objeto já lido). */
   async call({ system, parts, schema, timeout = 60000, models }) {
-    if (!this.key()) throw new Error('Cadastre a chave da IA em Configurações → IA.');
+    if (!this.key()) throw new Error('Cadastre a chave da IA em Configurações → Outros ajustes → IA.');
     const body = { contents: [{ role: 'user', parts }], ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
       generationConfig: { temperature: 0.2, ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}) } };
     let last = null;
@@ -3012,8 +3014,8 @@ const IA = {
   },
   explain(status, d) {
     const msg = (d && d.error && d.error.message) || '';
-    if (status === 400 && /api key/i.test(msg)) return 'Chave da IA inválida. Confira em Configurações → IA.';
-    if (status === 401 || status === 403) return 'A chave da IA foi recusada. Confira em Configurações → IA ou crie outra no AI Studio.';
+    if (status === 400 && /api key/i.test(msg)) return 'Chave da IA inválida. Confira em Configurações → Outros ajustes → IA.';
+    if (status === 401 || status === 403) return 'A chave da IA foi recusada. Confira em Configurações → Outros ajustes → IA ou crie outra no AI Studio.';
     if (status === 429) return 'Limite de uso da IA atingido por agora. Tente daqui a alguns minutos.';
     if (status >= 500) return 'A IA está sobrecarregada no momento. Tente de novo em instantes.';
     return 'Erro da IA: ' + (msg || status);
@@ -3031,7 +3033,7 @@ const IA = {
 
   async test() { const t = await this.call({ parts: [{ text: 'Responda apenas: ok' }], timeout: 30000 }); return /ok/i.test(t); },
 
-  /* Instruções do agente do usuário (Configurações → IA). Sem elas, um estilo padrão enxuto. */
+  /* Instruções do agente do usuário (Configurações → Outros ajustes → IA). Sem elas, um estilo padrão enxuto. */
   agent() { return ((S.settings.ia && S.settings.ia.agente) || '').trim(); },
   level() { return (S.settings.ia && S.settings.ia.nivel) || 'detalhada'; },
   LEVELS: { detalhada: 'ATA detalhada: registre os assuntos com contexto, problemas identificados, propostas, decisões e encaminhamentos', compacta: 'ATA compacta: mantenha apenas os principais assuntos, decisões e orientações', resumida: 'ATA resumida: apresente uma síntese geral da reunião, sem perder informações essenciais' },
@@ -4318,8 +4320,7 @@ Views.dashboard = {
     const tab = (v, l) => `<button class="in-tab ${aba === v ? 'active' : ''}" id="in-tab-${v}" role="tab" aria-selected="${aba === v}" aria-controls="in-painel" data-act="inTab" data-v="${v}">${l}</button>`;
     return `<section class="in-topo">
       <div class="in-tabs" role="tablist" aria-label="Tela inicial">${tab('hoje', 'Hoje')}${tab('mes', 'Mês')}</div>
-      <div class="in-data"><span class="in-n">${d.getDate()}</span><span class="in-dia"><b>${U.WD[U.weekday(t)].toLowerCase()}</b><small>${U.MONTHS[d.getMonth()].toLowerCase()} de ${d.getFullYear()}</small></span>
-        <button class="btn ghost in-ag" data-act="goAgenda" data-d="${t}" aria-label="Agenda de hoje, com o relógio">${U.icon('clock', 17)} Agenda</button></div>
+      <div class="in-data"><span class="in-n">${d.getDate()}</span><span class="in-dia"><b>${U.WD[U.weekday(t)].toLowerCase()}</b><small>${U.MONTHS[d.getMonth()].toLowerCase()} de ${d.getFullYear()}</small></span></div>
       <div class="in-carga">
         <button data-act="goTasks" data-status="abertas" data-period="hoje"><b>${c.hoje}</b> ${c.hoje === 1 ? 'tarefa hoje' : 'tarefas hoje'}</button>
         <button data-act="goTasks" data-status="abertas" data-period="semana"><b>${c.semana}</b> na semana</button>
@@ -4971,7 +4972,7 @@ const Events = {
       const f = m.el.querySelector('form'), tema = f.elements.pautaTema.value.trim();
       const usePend = f.elements.pautaPend ? f.elements.pautaPend.checked : false;
       if (!tema && !usePend) { UI.toast('Escreva o tema da reunião.', 'warn'); f.elements.pautaTema.focus(); return; }
-      if (!IA.key()) { UI.toast('Cole a sua chave da IA em Configurações → IA.', 'warn'); return; }
+      if (!IA.key()) { UI.toast('Cole a sua chave da IA em Configurações → Outros ajustes → IA.', 'warn'); return; }
       gen.disabled = true; gen.innerHTML = '<span class="spinner"></span>';
       try {
         const itens = await IA.pauta({ title: f.elements.title.value, tema: tema || 'Retomar os assuntos pendentes.', pendencias: usePend ? pend : [] });
@@ -5634,7 +5635,7 @@ const Gravador = {
     for (const p of g.partes) {
       if (!['pend', 'erro'].includes(p.st)) continue;
       if (!navigator.onLine) { this.espera(g, 'Sem internet. A transcrição continua sozinha quando a conexão voltar.'); return false; }
-      if (!IA.ready()) { this.espera(g, 'Falta a chave da IA (Configurações → IA). O áudio está guardado.'); return false; }
+      if (!IA.ready()) { this.espera(g, 'Falta a chave da IA (Configurações → Outros ajustes → IA). O áudio está guardado.'); return false; }
       const a = await AudioDB.get('partes', [g.id, p.n]);
       if (!a || !a.blob) { p.st = 'perdida'; continue; }
       try {
@@ -5762,7 +5763,6 @@ const Gravador = {
   },
   paintBar() {
     const b = document.querySelector('.gv-bar-t'); if (b) b.textContent = this.fmt(this.elapsed());
-    const r = document.querySelector('.bn-rec-t'); if (r) r.textContent = this.cur ? this.fmt(this.elapsed()) : 'Gravar';
   },
   tela() {
     if (this.telaM) return;
@@ -5880,12 +5880,12 @@ Views.gravacoes = {
       ${pend.length ? `<div class="alert a-yellow">${U.icon('clock')} <span>${U.plural(pend.length, 'gravação esperando', 'gravações esperando')} para transcrever: ${U.esc(pend[0].motivo || '')}</span> <button class="link" data-act="gvRetry">Tentar agora</button></div>` : ''}
       <button class="gv-rec-big ${Gravador.recording() ? 'on' : ''}" data-act="${Gravador.recording() ? 'gvTela' : 'gvRec'}">
         <span class="gv-rec-ic">${U.icon(Gravador.recording() ? 'stop' : 'mic', 26)}</span>
-        <span><strong>${Gravador.recording() ? 'Gravando… toque para abrir' : 'Gravar reunião ou feedback'}</strong><small>${Gravador.recording() ? 'A gravação continua enquanto você usa o app' : 'Um toque para começar. Você descreve depois.'}</small></span>
+        <span><strong>${Gravador.recording() ? 'Gravando… toque para abrir' : 'Gravar reunião ou feedback'}</strong><small>${Gravador.recording() ? 'A gravação continua enquanto você usa o app' : 'Escolha o tipo e fale. Você descreve depois.'}</small></span>
       </button>
       ${Gravador.recording() ? '' : `<button class="gv-rel-btn" data-act="gvRec" data-tipo="relatorio">${U.icon('spark', 20)}<span><strong>Gravar o relatório do dia</strong><small>Fale o que fez hoje e o que vem amanhã: o app escreve o relatório e anota na agenda.</small></span>${U.icon('right', 16)}</button>`}
       ${`<button class="gv-rel-btn gv-arq-btn" data-act="gvArq">${U.icon('upload', 20)}<span><strong>Áudio ou texto</strong><small>Envie áudios (do WhatsApp ou outros) e/ou um texto: a IA resume e anota na agenda.</small></span>${U.icon('right', 16)}</button>`}
       ${semDesc.length ? `<p class="muted small">${U.plural(semDesc.length, 'gravação sem descrição', 'gravações sem descrição')}. Toque para dizer se foi reunião, feedback ou relatório.</p>` : ''}
-      ${all.length ? `<div class="gv-list">${all.map(card).join('')}</div>` : '<div class="vazio-menor">' + H.vazio('Nenhuma gravação.', 'É só apertar e falar.', 'Grave uma reunião, um feedback ou o relatório do dia. A IA escreve o resumo e anota o que for combinado.', [['mic', 'Toque em <strong>Gravar</strong>, na barra de baixo'], ['upload', 'Ou envie um áudio do WhatsApp']]) + '</div>'}`;
+      ${all.length ? `<div class="gv-list">${all.map(card).join('')}</div>` : '<div class="vazio-menor">' + H.vazio('Nenhuma gravação.', 'É só apertar e falar.', 'Grave uma reunião, um feedback ou o relatório do dia. A IA escreve o resumo e anota o que for combinado.', [['mic', 'Toque em <strong>Gravar reunião ou feedback</strong>, aqui em cima'], ['upload', 'Ou envie um áudio do WhatsApp']]) + '</div>'}`;
   },
   chip(x) {
     const ok = x.partes.filter(p => p.st === 'ok').length, tot = x.partes.length;
@@ -6382,7 +6382,8 @@ Object.assign(Actions, {
 </script>
   <script>/* js/views/config.js */
 'use strict';
-/* Configurações — aparência, conta, IA, jornada, rotina, categorias, prioridades, status, equipe e dados */
+/* Configurações (issue #2, Fase 4): à vista só o essencial (Você, Aparência, Conta, Lembretes e Dados).
+   O resto fica em "Outros ajustes": uma linha por recurso, com o estado atual, que abre ao tocar. Nada foi retirado. */
 Views.config = {
   title: 'Configurações', icon: 'settings', nav: 'Configurações',
   mount(root) {
@@ -6395,15 +6396,19 @@ Views.config = {
     const freqTxt = r => r.freq === 'mensal' ? `Mensal, dia ${r.monthDay}` : (r.days || []).length === 5 && [1, 2, 3, 4, 5].every(d => r.days.includes(d)) ? 'Seg a Sex' : (r.days || []).map(d => U.WD_SHORT[d]).join(', ') || '—';
     const routine = D.sortBlocks(S.routine);
     const sec = (id, title, desc, body) => `<section class="card cfg" id="cfg-${id}"><div class="card-h"><div><h3>${title}</h3>${desc ? `<p class="muted small">${desc}</p>` : ''}</div></div>${body}</section>`;
+    // Recurso recolhido: título e estado à vista; o conteúdo abre no lugar (App.ui.cfgOpen guarda o que está aberto)
+    const dob = estado => (id, title, desc, body) => { const on = !!(App.ui.cfgOpen || {})[id];
+      return `<section class="cfg cfg-dob" id="cfg-${id}"><h3><button type="button" data-act="cfgAbre" data-id="${id}" aria-expanded="${on}" aria-controls="cfg-${id}-c"><span>${title}<small>${estado}</small></span>${U.icon('down', 18)}</button></h3>
+        <div class="cfg-dob-c" id="cfg-${id}-c" ${on ? '' : 'hidden'}>${desc ? `<p class="muted small">${desc}</p>` : ''}${body}</div></section>`; };
     const lsSize = (() => { try { return Math.round((localStorage.getItem(STORAGE_KEY) || '').length / 1024); } catch (e) { return 0; } })();
 
     return `
-    <nav class="cfg-nav">${[['voce', 'Você'], ['aparencia', 'Aparência'], ...(Fire.supported() ? [['conta', 'Conta']] : []), ['drive', 'Google Drive'], ['lembretes', 'Lembretes'], ['ia', 'IA'], ['jornada', 'Jornada'], ['rotina', 'Rotina padrão'], ['categorias', 'Categorias'], ['prioridades', 'Prioridades e status'], ['tecnicos', 'Equipe'], ['dados', 'Dados']].map(([id, l]) => `<a href="#config" data-act="cfgJump" data-id="${id}">${l}</a>`).join('')}</nav>
+    <nav class="cfg-nav" aria-label="Seções">${[['voce', 'Você'], ['aparencia', 'Aparência'], ...(Fire.supported() ? [['conta', 'Conta']] : []), ['lembretes', 'Lembretes'], ['dados', 'Dados'], ['outros', 'Outros ajustes']].map(([id, l]) => `<a href="#config" data-act="cfgJump" data-id="${id}">${l}</a>`).join('')}</nav>
 
     ${sec('voce', 'Você', 'Seu nome aparece na saudação e é usado pela IA: quem fala nas gravações e no relatório do dia é você, e o que você disser que vai fazer entra na sua agenda.', `
       <label class="field cfg-usuario"><span class="lbl">Seu nome</span><input type="text" value="${U.esc(st.usuario || '')}" placeholder="Ex.: Paulo Júnior" data-change="cfgUsuario" maxlength="40" autocomplete="name"></label>`)}
 
-    ${sec('aparencia', 'Aparência', 'Escolha o visual do app e quais telas aparecem no menu.', `
+    ${sec('aparencia', 'Aparência', '', `
       <div class="theme-pick" role="radiogroup" aria-label="Tema">${[
         ['escuro', 'Escuro', 'Grafite e roxo'],
         ['claro', 'Claro', 'Fundo claro'],
@@ -6411,15 +6416,34 @@ Views.config = {
         ['sol', 'Sol forte', 'Contraste alto, para a rua'],
       ].map(([v, l, d]) => `<button class="theme-opt ${(st.theme || 'escuro') === v ? 'on' : ''}" role="radio" aria-checked="${(st.theme || 'escuro') === v}" data-act="themeSet" data-v="${v}">
           <span class="theme-prev tp-${v}"><i></i><i></i><i></i></span><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>
-      <label class="field cfg-empresa"><span class="lbl">Nome da empresa ou equipe <small class="muted">(opcional, aparece no menu)</small></span><input type="text" value="${U.esc(st.empresa || '')}" placeholder="Ex.: Equipe de manutenção" data-change="cfgEmpresa" maxlength="40"></label>`)}
+      <label class="field cfg-empresa"><span class="lbl">Nome da empresa ou equipe <small class="muted">(opcional, aparece no menu do computador)</small></span><input type="text" value="${U.esc(st.empresa || '')}" placeholder="Ex.: Equipe de manutenção" data-change="cfgEmpresa" maxlength="40"></label>`)}
 
     ${Fire.section(sec)}
 
-    ${Drive.section(sec)}
-
     ${Reminders.section(sec)}
 
-    ${sec('ia', 'IA (Google Gemini)', IA.supported() ? 'Preenche o registro das reuniões a partir da gravação ou das suas anotações. Usa a sua própria chave do Google.' : '', !IA.supported() ? '<p class="muted small">A IA funciona no app Android e no site. No link do Claude ela não está disponível.</p>' : `
+    ${sec('dados', 'Dados e armazenamento', `Os dados ficam salvos ${Guide.whereData()} (~${lsSize} KB)${Drive.connected() ? ' e sincronizados com o seu Google Drive.' : `. Cada versão (app Android, site) guarda os seus próprios dados${Fire.supported() ? '; entre na Conta FlowFire (acima) para deixá-los iguais' : ''}.`}`, `
+      <h4>Levar dados para outra versão ou aparelho</h4>
+      <p class="muted small">Gera um <strong>código de texto</strong> com todos os seus dados. Mande para você mesmo (WhatsApp, e-mail, Keep) e cole na outra versão.</p>
+      <div class="row-actions wrap">
+        <button class="btn primary" data-act="xferOut">${U.icon('arrow', 15)} Enviar meus dados</button>
+        <button class="btn" data-act="xferIn">${U.icon('download', 15)} Receber dados</button>
+      </div>
+      <h4>Backup em arquivo</h4>
+      <div class="row-actions wrap">
+        <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar backup (arquivo)</button>
+        <label class="btn">${U.icon('upload', 15)} Importar backup<input type="file" data-change="dataImport" hidden></label>
+      </div>
+      <h4>Dados de demonstração</h4>
+      <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
+      <div class="row-actions wrap">
+        ${Store.hasDemo() ? `<button class="btn warn" data-act="demoRemove">${U.icon('trash', 15)} Remover dados de demonstração</button>` : `<button class="btn" data-act="demoLoad">${U.icon('plus', 15)} Carregar dados de demonstração</button>`}
+      </div>
+      <h4>Zona de risco</h4>
+      <div class="row-actions"><button class="btn danger" data-act="dataReset">${U.icon('trash', 15)} Apagar todos os dados</button></div>`)}
+
+    <section class="cfg-outros cfg" id="cfg-outros"><h2>Outros ajustes</h2><p class="muted small">Cada linha mostra como está hoje. Abra só se quiser mudar.</p>
+    ${dob(!IA.supported() ? 'Não disponível aqui' : IA.key() ? 'Chave cadastrada' : 'Sem chave')('ia', 'IA (Google Gemini)', IA.supported() ? 'Preenche o registro das reuniões a partir da gravação ou das suas anotações. Usa a sua própria chave do Google.' : '', !IA.supported() ? '<p class="muted small">A IA funciona no app Android e no site. No link do Claude ela não está disponível.</p>' : `
       ${IA.key() ? `<div class="lem-row ok">${U.icon('check', 16)}<span>Chave cadastrada (termina em <strong>${U.esc(IA.key().slice(-4))}</strong>)</span><button class="btn sm" data-act="iaTest">Testar</button><button class="btn sm ghost danger-text" data-act="iaRemove">Remover</button></div>` : ''}
       <form class="ia-key" data-submit="iaSave">
         <label for="ia-key">${IA.key() ? 'Trocar a chave' : 'Chave da API'}</label>
@@ -6438,7 +6462,7 @@ Views.config = {
         <li>Copie a chave e cole no campo acima.</li></ol></details>
       <p class="muted small mt">A chave fica guardada neste aparelho e na sua conta (FlowFire/Drive), mas <strong>não vai</strong> no arquivo de backup nem no código de transferência. O app só manda algo para a IA quando você grava, envia um áudio ou toca em “Preencher com IA”. No plano gratuito, o Google pode usar o conteúdo para treinar os modelos; para evitar, ative o faturamento no AI Studio.</p>`)}
 
-    ${sec('jornada', 'Jornada de trabalho', 'Horários usados para alertas de “fora do expediente” e para encaixar imprevistos.', `
+    ${dob(`${U.esc(st.workStart)} às ${U.esc(st.workEnd)}`)('jornada', 'Jornada de trabalho', 'Horários usados para alertas de “fora do expediente” e para encaixar imprevistos.', `
       <form class="form-grid cfg-form" data-submit="cfgJornada">
         <div class="field"><label>Entrada</label><input type="time" name="workStart" value="${st.workStart}" required></div>
         <div class="field"><label>Saída</label><input type="time" name="workEnd" value="${st.workEnd}" required></div>
@@ -6452,7 +6476,7 @@ Views.config = {
         <div class="full"><button class="btn primary">Salvar jornada</button></div>
       </form>`)}
 
-    ${sec('rotina', 'Rotina padrão (horários das atividades)', 'Modelo usado para montar a agenda de cada dia útil. Alterações valem para os dias que ainda não foram editados.', `
+    ${dob(routine.length ? U.plural(routine.length, 'atividade') : 'Em branco')('rotina', 'Rotina padrão', 'Modelo usado para montar a agenda de cada dia útil. Alterações valem para os dias que ainda não foram editados.', `
       <div class="table-wrap"><table class="table">
         <thead><tr><th>Horário</th><th>Atividade</th><th>Categoria</th><th>Prioridade</th><th>Frequência</th><th></th></tr></thead>
         <tbody>${routine.length ? '' : `<tr><td colspan="6" class="rt-empty">Sua rotina está em branco. Toque em <strong>Nova atividade recorrente</strong> para cadastrar o que se repete no seu dia (ex.: alinhamento com a equipe às 08:30).</td></tr>`}${routine.map(r => `<tr><td class="nowrap">${r.start}–${r.end}</td><td>${U.esc(r.title)}${r.fixed ? ' <span class="badge">fixo</span>' : ''}</td><td>${H.cat(r.category)}</td><td>${H.prio(r.priority)}</td><td>${freqTxt(r)}</td>
@@ -6460,41 +6484,22 @@ Views.config = {
       </table></div>
       <div class="row-actions"><button class="btn sm" data-act="rtNew">${U.icon('plus', 15)} Nova atividade recorrente</button>${routine.length ? `<button class="btn sm ghost danger-text" data-act="rtClear">${U.icon('trash', 15)} Limpar rotina</button>` : ''}</div>`)}
 
-    ${sec('categorias', 'Categorias de atividades', 'Usadas na agenda e nas tarefas. A cor identifica a categoria em todo o aplicativo.', `
+    ${dob(U.plural(st.categories.length, 'categoria'))('categorias', 'Categorias', 'Usadas na agenda e nas tarefas. A cor identifica a categoria em todo o aplicativo.', `
       <div class="cfg-list">${st.categories.map(c => `<div class="cfg-item"><input type="color" value="${c.color}" data-change="catColor" data-id="${c.id}" aria-label="Cor"><input type="text" value="${U.esc(c.name)}" data-change="catName" data-id="${c.id}" aria-label="Nome"><button class="icon-btn xs" data-act="catDel" data-id="${c.id}" title="Excluir">${U.icon('trash', 14)}</button></div>`).join('')}</div>
       <form class="inline-add" data-submit="catAdd"><input type="color" name="color" value="#0ea5e9"><input name="name" placeholder="Nova categoria…" required><button class="btn sm">${U.icon('plus', 15)} Adicionar</button></form>`)}
 
-    ${sec('prioridades', 'Prioridades e status', 'Você pode renomear e mudar as cores. Os quatro níveis são fixos porque orientam alertas e ordenação.', `
+    ${dob('Nomes e cores')('prioridades', 'Prioridades e status', 'Você pode renomear e mudar as cores. Os quatro níveis são fixos porque orientam alertas e ordenação.', `
       <div class="grid-2 tight">
         <div><h4>Prioridades</h4><div class="cfg-list">${['baixa', 'media', 'alta', 'urgente'].map(k => `<div class="cfg-item"><input type="color" value="${st.priorities[k].color}" data-change="prColor" data-k="${k}"><input type="text" value="${U.esc(st.priorities[k].label)}" data-change="prLabel" data-k="${k}"></div>`).join('')}</div></div>
         <div><h4>Status</h4><div class="cfg-list">${['pendente', 'andamento', 'concluida', 'cancelada'].map(k => `<div class="cfg-item"><input type="color" value="${st.statuses[k].color}" data-change="stColor" data-k="${k}"><input type="text" value="${U.esc(st.statuses[k].label)}" data-change="stLabel" data-k="${k}"></div>`).join('')}</div></div>
       </div>`)}
 
-    ${sec('tecnicos', 'Equipe', 'As pessoas da sua equipe: usadas como responsáveis, nos feedbacks e na produtividade individual.', `
+    ${dob(st.technicians.length ? U.plural(st.technicians.length, 'pessoa') : 'Ninguém cadastrado')('tecnicos', 'Equipe', 'As pessoas da sua equipe: usadas como responsáveis das tarefas e nos feedbacks.', `
       <div class="cfg-list">${st.technicians.length ? st.technicians.map(t => `<div class="cfg-item"><input type="text" value="${U.esc(t.name)}" data-change="tecName" data-id="${t.id}">${H.demo(t)}<button class="icon-btn xs" data-act="tecDel" data-id="${t.id}">${U.icon('trash', 14)}</button></div>`).join('') : '<p class="muted small">Ninguém cadastrado ainda.</p>'}</div>
       <form class="inline-add" data-submit="tecAdd"><input name="name" placeholder="Nome da pessoa…" required><button class="btn sm">${U.icon('plus', 15)} Adicionar</button></form>`)}
 
-    ${sec('dados', 'Dados e armazenamento', `Os dados ficam salvos ${Guide.whereData()} (~${lsSize} KB)${Drive.connected() ? ' e sincronizados com o seu Google Drive.' : '. Cada versão (app Android, site) guarda os seus próprios dados; conecte o Google Drive (acima) para deixá-los iguais.'}`, `
-      <h4>Levar dados para outra versão ou aparelho</h4>
-      <p class="muted small">Gera um <strong>código de texto</strong> com todos os seus dados. Mande para você mesmo (WhatsApp, e-mail, Keep) e cole na outra versão.</p>
-      <div class="row-actions wrap">
-        <button class="btn primary" data-act="xferOut">${U.icon('arrow', 15)} Enviar meus dados</button>
-        <button class="btn" data-act="xferIn">${U.icon('download', 15)} Receber dados</button>
-      </div>
-      <h4>Backup em arquivo</h4>
-      <div class="row-actions wrap">
-        <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar backup (arquivo)</button>
-        <label class="btn">${U.icon('upload', 15)} Importar backup<input type="file" data-change="dataImport" hidden></label>
-      </div>
-      <h4>Dados de demonstração</h4>
-      <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
-      <div class="row-actions wrap">
-        ${Store.hasDemo() ? `<button class="btn warn" data-act="demoRemove">${U.icon('trash', 15)} Remover dados de demonstração</button>` : `<button class="btn" data-act="demoLoad">${U.icon('plus', 15)} Carregar dados de demonstração</button>`}
-      </div>
-      <h4>Ajuda</h4>
-      <div class="row-actions wrap"><a class="btn" href="#guia">${U.icon('info', 15)} Abrir guia de uso</a></div>
-      <h4>Zona de risco</h4>
-      <div class="row-actions"><button class="btn danger" data-act="dataReset">${U.icon('trash', 15)} Apagar todos os dados</button></div>`)}`;
+    ${Drive.section(dob(CANAL_TESTE ? 'Desligado no teste' : !Drive.supported() ? 'Não disponível aqui' : Drive.connected() ? 'Conectado' : 'Não conectado'))}
+    </section>`;
   },
 };
 
@@ -6527,8 +6532,15 @@ const Routine = {
 
 
 Object.assign(Actions, {
+  /* Abre e fecha um dos "Outros ajustes" sem redesenhar a tela (não perde o que estiver digitado nos outros) */
+  cfgAbre({ id }) {
+    const c = document.getElementById(`cfg-${id}-c`); if (!c) return;
+    c.hidden = !c.hidden; App.ui.cfgOpen = { ...App.ui.cfgOpen, [id]: !c.hidden };
+    document.querySelector(`#cfg-${id} [data-act=cfgAbre]`).setAttribute('aria-expanded', String(!c.hidden));
+  },
   cfgJump({ id }) {
-    if (App.route !== 'config') { App.ui.cfgJump = id; App.go('config'); return; }
+    if (App.route !== 'config') { App.ui.cfgOpen = { ...App.ui.cfgOpen, [id]: true }; App.ui.cfgJump = id; App.go('config'); return; }
+    if (document.querySelector(`#cfg-${id}-c[hidden]`)) Actions.cfgAbre({ id });
     document.getElementById('cfg-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
   async iaSave(_, form) {
@@ -6638,20 +6650,20 @@ Views.guia = {
     const li = arr => `<ul>${arr.map(x => `<li>${x}</li>`).join('')}</ul>`;
     return `<div class="card guide-hero"><div><h2>${CANAL_ENXUTO ? 'FlowFire Enxuto' : 'FlowFire'}</h2><p class="muted">Você grava ou cola o que aconteceu, e o app põe na agenda: tarefas, compromissos e imprevistos do seu dia.</p></div></div>
     ${sec('gravar', 'mic', 'Gravar uma reunião ou feedback', li([
-      'Toque em <strong>Gravar</strong>, no meio da barra de baixo, e escolha <strong>Reunião</strong>, <strong>Feedback</strong> ou <strong>Relatório do dia</strong>. A gravação começa na hora, sem você criar a reunião antes.',
+      'Abra <strong>Mais → Gravações</strong>, toque em <strong>Gravar reunião ou feedback</strong> e escolha <strong>Reunião</strong>, <strong>Feedback</strong> ou <strong>Relatório do dia</strong>. A gravação começa na hora, sem você criar a reunião antes.',
       'Pode deixar o celular na mesa. A tela fica acesa e você grava por horas.',
       'Para usar o app enquanto grava, toque em <strong>Continuar gravando e usar o app</strong>. A barra vermelha mostra o tempo; toque nela para voltar à gravação.',
       'No fim, toque em <strong>Encerrar gravação</strong> e diga o assunto da reunião ou com quem foi o feedback. Se estiver com pressa, complete depois.',
     ]), true)}
     ${sec('audio', 'upload', 'Áudio ou texto do WhatsApp', li([
-      'Em <strong>Gravar → Áudio ou texto</strong>, escolha um ou vários áudios, cole um texto, ou os dois.',
+      'Em <strong>Gravações → Áudio ou texto</strong>, escolha um ou vários áudios, cole um texto, ou os dois.',
       'A IA transcreve, resume e separa o que é tarefa, compromisso ou imprevisto. Você confere e toca em <strong>Anotar no app</strong>.',
       'No app instalado, você manda direto do WhatsApp: segure o áudio, toque em <strong>Compartilhar</strong> e escolha <strong>FlowFire</strong>.',
     ]))}
     ${sec('transcricao', 'spark', 'Transcrição e resumo', li([
       'O app corta a gravação em <strong>partes de 10 minutos</strong> e transcreve cada parte assim que ela fecha.',
       'Com todas as partes prontas, a IA escreve o <strong>resumo</strong> (ata ou registro do feedback, no padrão do seu agente) e lista os <strong>combinados</strong>. Um toque transforma cada combinado em tarefa.',
-      'A IA precisa da sua chave em <strong>Configurações → IA</strong>. Enquanto você não cadastra, o app guarda as gravações.',
+      'A IA precisa da sua chave em <strong>Configurações → Outros ajustes → IA</strong>. Enquanto você não cadastra, o app guarda as gravações.',
       'Cadastre <strong>o seu nome</strong> em <strong>Configurações → Você</strong>. Quando você disser "eu vou…", o item entra na <strong>sua agenda</strong>; quando falar de alguém da equipe, o item vai com essa pessoa de responsável.',
     ]))}
     ${sec('seguro', 'check', 'Se o app fechar no meio', li([
@@ -6671,20 +6683,24 @@ Views.guia = {
       'Para marcar reunião, compromisso ou feedback sem gravar, toque no <strong>+</strong> e em <strong>Outro tipo</strong>. Gravados, ficam em <strong>Gravações</strong>.',
       CANAL_ENXUTO ? 'Esta cópia guarda os dados só neste aparelho, separados do FlowFire.' : 'Entre com a <strong>conta FlowFire</strong> (Configurações → Conta) para guardar os dados na nuvem. O áudio e a transcrição completa ficam no aparelho.',
     ]))}
+    ${sec('mais', 'more', 'Mais e Configurações', li([
+      'Em <strong>Mais</strong> ficam Imprevistos, Gravações, Configurações e este guia. No computador, essas telas estão no menu da esquerda.',
+      'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, conta, lembretes e dados. IA, jornada, rotina, categorias, equipe e Google Drive ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
+    ]))}
     ${sec('agenda', 'clock', 'Agenda e imprevistos', li([
-      'O botão <strong>Agenda</strong>, no topo da tela inicial, abre o dia por horário: sua rotina e as tarefas, tudo junto. A semana fica em cima.',
+      'O botão <strong>Agenda</strong>, na barra de baixo, abre o dia por horário: sua rotina e as tarefas, tudo junto. A semana fica em cima.',
       'No dia de hoje a Agenda tem o <strong>relógio</strong>: cada compromisso ou tarefa com horário vira um arco. Toque no arco para ver o que é.',
-      'Para registrar um imprevisto, toque no <strong>+</strong> da tela <strong>Imprevistos</strong> (nas outras telas, <strong>+ → Outro tipo → Imprevisto</strong>) e escreva em poucas palavras. Imprevisto não tem prazo.',
-      'Imprevisto aberto fica num quadro vermelho no topo de Tarefas e da Agenda; na tela inicial, o número aparece em <strong>Imprevistos</strong>. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
+      'Para registrar um imprevisto, toque em <strong>+ → Outro tipo → Imprevisto</strong> (na tela <strong>Mais → Imprevistos</strong>, o <strong>+</strong> já abre nele) e escreva em poucas palavras. Imprevisto não tem prazo.',
+      'Imprevisto aberto fica num quadro vermelho no topo de Tarefas e da Agenda; o número também aparece em <strong>Mais</strong>, na barra de baixo. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
       'Se o dia atrasou, toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
     ]))}
     ${sec('iphone', 'info', 'No iPhone', li([
       'Abra o link do FlowFire no <strong>Safari</strong>, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>. Ele abre como app, em tela cheia.',
       'Entre com a mesma <strong>conta FlowFire</strong> do Android para ver as mesmas tarefas nos dois aparelhos.',
-      'No iPhone, os lembretes só aparecem com o app aberto, e o compartilhar áudio do WhatsApp direto para o FlowFire não existe: use <strong>Gravar → Áudio ou texto</strong>.',
+      'No iPhone, os lembretes só aparecem com o app aberto, e o compartilhar áudio do WhatsApp direto para o FlowFire não existe: use <strong>Gravações → Áudio ou texto</strong>.',
     ]))}
     ${sec('tarefas', 'tasks', 'Tarefas', li([
-      'Em <strong>Tarefas</strong> fica a lista de tudo, agrupada por quando. A linha do tempo do dia abre pelo botão <strong>Agenda</strong> da tela inicial.',
+      'Em <strong>Tarefas</strong> fica a lista de tudo, agrupada por quando. A linha do tempo do dia abre pelo botão <strong>Agenda</strong>.',
       'Terminou? Toque no <strong>círculo</strong>: a tarefa é concluída, mesmo sem ter sido começada. Errou? <strong>Desfazer</strong>.',
       'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>. O app não conta o tempo de execução.',
       'O ⋯ edita, reagenda ou exclui. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você reagendar, ela volta a avisar.',
@@ -6698,6 +6714,26 @@ Views.guia = {
 Object.assign(Actions, {
   guideOpen({ id }) { App.ui.guideSec = id; App.go('guia'); },
 });
+
+</script>
+  <script>/* js/views/mais.js */
+'use strict';
+/* Tela "Mais" (issue #2, Fase 4): no celular, tudo o que não é do dia a dia fica atrás do último botão da barra de baixo.
+   Ocupa o lugar do antigo menu ☰. No computador as mesmas telas ficam no menu lateral. */
+Views.mais = {
+  title: 'Mais', icon: 'more', nav: 'Mais',
+  /* Uma frase por tela; com algo pendente, a frase conta o que é */
+  sub: {
+    imprevistos() { const n = App.badge('imprevistos'); return n ? U.plural(n, 'imprevisto aberto', 'imprevistos abertos') : 'O que saiu do previsto'; },
+    gravacoes() { const n = Gravador.list().filter(g => g.status === 'pendente').length; return n ? U.plural(n, 'gravação esperando', 'gravações esperando') + ' para transcrever' : 'Reuniões, feedbacks, relatório do dia e áudios'; },
+    config: () => 'Seu nome, aparência, conta, lembretes e dados',
+    guia: () => 'Como usar cada parte do app',
+  },
+  render() {
+    return `<nav class="mais-lista" aria-label="Mais telas">${MAIS.map(id => `<a class="mais-it" href="#${id}">${U.icon(Views[id].icon, 20)}<span><strong>${Views[id].nav}</strong><small>${this.sub[id]()}</small></span>${App.badgeHtml(id)}${U.icon('right', 16)}</a>`).join('')}</nav>
+      <p class="mais-dados muted small" id="mais-dados">${App.statusHtml()}</p>`;
+  },
+};
 
 </script>
   <script>/* js/captura.js */
@@ -7067,24 +7103,28 @@ Object.assign(Actions, {
   <script>/* js/app.js */
 'use strict';
 /* Inicialização, navegação e delegação de eventos */
-/* Menu lateral (no celular só o que não está na barra de baixo) e barra de baixo com o botão Gravar no meio */
+/* Menu lateral (só no computador) e barra de baixo (só no celular), issue #2, Fase 4.
+   Barra: Hoje · Tarefas · + · Agenda · Mais. O que não é do dia a dia (MAIS) fica na tela "Mais". */
+const MAIS = ['imprevistos', 'gravacoes', 'config', 'guia'];
 const NAV_GROUPS = [
-  ['Dia a dia', ['dashboard', 'gravacoes', 'tarefas', 'imprevistos']],
-  ['Ajustes', ['config', 'guia']],
+  ['Dia a dia', ['dashboard', 'tarefas', 'agenda']],
+  ['Mais', MAIS],
 ];
-/* Barra de baixo (pedido do usuário): Hoje, Gravações, Gravar, Tarefas e Imprevistos.
-   A agenda do dia (#agenda, relógio e linha do tempo) não tem botão: abre pela tela inicial ("Agenda"). */
-const BOTTOM = ['dashboard', 'gravacoes', 'REC', 'tarefas', 'imprevistos'];
-const routeVisible = id => id === 'agenda' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
-const navAtual = r => r === 'agenda' ? 'dashboard' : r;
-/* Botão flutuante "+": o que ele cria depende da tela */
+/* 'ADD' é o lugar do "+": o botão é o #fab, que no celular fica no meio da barra */
+const BOTTOM = ['dashboard', 'tarefas', 'ADD', 'agenda', 'mais'];
+const routeVisible = id => id === 'mais' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
+/* Botão aceso na barra de baixo */
+const naBarra = r => MAIS.includes(r) ? 'mais' : r;
+/* Botão "+": o que ele cria depende da tela. No celular fica sempre no meio da barra; no computador é flutuante
+   e não aparece nas telas sem nada para adicionar (nelas, no celular, ele anota uma tarefa). */
 const FAB = {
   act(route) { const v = Views[route]; return v && v.fab ? (typeof v.fab === 'function' ? v.fab() : v.fab) : null; },
   render(route) {
     const el = document.getElementById('fab'); if (!el) return;
-    const f = this.act(route);
-    el.hidden = !f;
-    if (f) { el.dataset.act = f.act; el.setAttribute('aria-label', f.label); el.title = f.label; Object.keys(el.dataset).filter(k => k !== 'act').forEach(k => delete el.dataset[k]); Object.assign(el.dataset, f.data || {}); }
+    const f = this.act(route) || { act: 'quickAdd', label: 'Adicionar' };
+    el.classList.toggle('so-barra', !this.act(route));
+    el.dataset.act = f.act; el.setAttribute('aria-label', f.label); el.title = f.label;
+    Object.keys(el.dataset).filter(k => k !== 'act').forEach(k => delete el.dataset[k]); Object.assign(el.dataset, f.data || {});
   },
 };
 
@@ -7104,19 +7144,20 @@ const App = {
     this.params = Object.fromEntries(new URLSearchParams(qs || ''));
   },
 
-  renderNav() {
-    const occOpen = S.occurrences.filter(o => OPEN(o.status)).length;
-    const late = S.tasks.filter(D.taskLate).length;
-    const badge = id => id === 'imprevistos' && occOpen ? `<span class="nav-badge">${occOpen}</span>` : id === 'tarefas' && late ? `<span class="nav-badge">${late}</span>` : '';
-    document.getElementById('nav').innerHTML = NAV_GROUPS.map(([g, ids]) => [g, ids.filter(routeVisible)]).filter(([, ids]) => ids.length).map(([g, ids]) => `<div class="nav-group"><span class="nav-g">${g}</span>${ids.map(id => `<a href="#${id}" class="${navAtual(this.route) === id ? 'active' : ''} ${BOTTOM.includes(id) ? 'in-bottom' : ''}"${navAtual(this.route) === id ? ' aria-current="page"' : ''}>${U.icon(Views[id].icon)}<span>${Views[id].nav}</span>${badge(id)}</a>`).join('')}</div>`).join('');
+  /* Números ao lado das telas: imprevistos abertos e tarefas atrasadas. "Mais" soma o que está dentro dela */
+  badge(id) {
+    if (id === 'imprevistos' || id === 'mais') return S.occurrences.filter(o => OPEN(o.status)).length;
+    return id === 'tarefas' ? S.tasks.filter(D.taskLate).length : 0;
+  },
+  badgeHtml(id) {
+    const n = this.badge(id);
+    return n ? `<span class="nav-badge">${n}<span class="so-leitor"> ${id === 'tarefas' ? (n === 1 ? 'atrasada' : 'atrasadas') : n === 1 ? 'imprevisto aberto' : 'imprevistos abertos'}</span></span>` : '';
+  },
+  /* Onde os dados estão sendo salvos (rodapé do menu, no computador; tela "Mais", no celular) */
+  statusHtml() {
     const dv = typeof Drive !== 'undefined' && Drive.connected() ? Drive.state : '';
     const fv = typeof Fire !== 'undefined' && Fire.wanted() ? Fire.state : '';
-    document.getElementById('menu-btn').classList.toggle('has-badge', occOpen + late > 0);
-    document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'REC' ? `<button class="bn-rec ${Gravador.recording() ? 'on' : ''}" data-act="${Gravador.recording() ? 'gvTela' : 'gvRec'}" aria-label="${Gravador.recording() ? 'Abrir a gravação' : 'Gravar reunião ou feedback'}"><span class="bn-rec-c">${U.icon(Gravador.recording() ? 'stop' : 'mic', 24)}</span><span class="bn-rec-t">${Gravador.recording() ? Gravador.fmt(Gravador.elapsed()) : 'Gravar'}</span></button>` : `<a href="#${id}" class="${navAtual(this.route) === id ? 'active' : ''}"${navAtual(this.route) === id ? ' aria-current="page"' : ''}><span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].bnav || Views[id].nav}</span>${badge(id)}</a>`).join('');
-    FAB.render(this.route);
-    const sub = document.getElementById('brand-sub'); if (sub) sub.textContent = (S.settings.empresa || '').trim() || 'Calma Pae!';
-    document.getElementById('storage-status').innerHTML =
-      fv === 'on' ? '<span class="dot-ok"></span> Sincronizado com a sua conta'
+    return fv === 'on' ? '<span class="dot-ok"></span> Sincronizado com a sua conta'
       : fv === 'syncing' || fv === 'loading' ? '<span class="dot-wait"></span> Sincronizando com a sua conta…'
       : fv === 'error' ? '<span class="dot-err"></span> Conta: erro ao sincronizar'
       : fv === 'needs-auth' ? '<span class="dot-wait"></span> Conta: entre de novo'
@@ -7128,6 +7169,17 @@ const App = {
       : Cloud.state === 'connecting' ? '<span class="dot-wait"></span> Conectando…'
       : Store.persistent ? `<span class="dot-ok"></span> Dados salvos neste ${Native.available() ? 'aparelho' : 'navegador'}`
       : '<span class="dot-err"></span> Sem onde salvar: você perde os dados ao fechar';
+  },
+
+  renderNav() {
+    const link = (id, atual, html) => `<a href="#${id}" class="${atual ? 'active' : ''}"${atual ? ' aria-current="page"' : ''}>${html}</a>`;
+    document.getElementById('nav').innerHTML = NAV_GROUPS.map(([g, ids]) => `<div class="nav-group"><span class="nav-g">${g}</span>${ids.map(id => link(id, this.route === id, `${U.icon(Views[id].icon)}<span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('')}</div>`).join('');
+    document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'ADD' ? '<span class="bn-vao" aria-hidden="true"></span>' : link(id, naBarra(this.route) === id, `<span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('');
+    FAB.render(this.route);
+    const sub = document.getElementById('brand-sub'); if (sub) sub.textContent = (S.settings.empresa || '').trim() || 'Calma Pae!';
+    const st = this.statusHtml(), mais = document.getElementById('mais-dados');
+    document.getElementById('storage-status').innerHTML = st;
+    if (mais) mais.innerHTML = st;
   },
 
   render(opts = {}) {
@@ -7176,8 +7228,8 @@ const App = {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Cloud.pull(); });
     }
     this.parseHash();
-    window.addEventListener('hashchange', () => { this.parseHash(); this.closeMenu(); this.render({ resetScroll: true }); });
-    // O "+" sai da frente enquanto a pessoa rola para baixo (não cobre os botões da lista);
+    window.addEventListener('hashchange', () => { this.parseHash(); this.render({ resetScroll: true }); });
+    // Computador: o "+" flutuante sai da frente enquanto a pessoa rola para baixo (não cobre os botões da lista);
     // volta ao rolar para cima, no fim da página ou ao trocar de tela
     let lastY = 0;
     window.addEventListener('scroll', () => {
@@ -7190,8 +7242,9 @@ const App = {
     document.addEventListener('click', e => {
       const l = e.target.closest && e.target.closest('#nav a, #bottom-nav a');
       if (l && l.getAttribute('href') === '#dashboard') this.ui.inicio = 'hoje';   // o botão "Hoje" sempre abre a aba Hoje
+      if (l && l.getAttribute('href') === '#agenda') this.ui.agendaDate = U.today();   // e o botão "Agenda", o dia de hoje
       if (!l || l.getAttribute('href') !== '#' + this.route) return;
-      this.ui.gvId = null; this.closeMenu(); this.render({ resetScroll: true });
+      this.ui.gvId = null; this.render({ resetScroll: true });
     });
 
     // Delegação de eventos: data-act (clique), data-change, data-input, data-submit
@@ -7222,19 +7275,6 @@ const App = {
       e.preventDefault();
       if (Actions[f.dataset.submit]) Actions[f.dataset.submit]({ ...f.dataset }, f, e);
     });
-
-    document.getElementById('menu-btn').addEventListener('click', () => this.openMenu());
-    document.getElementById('backdrop').addEventListener('click', () => this.closeMenu());
-    // Celular: arrastar da borda esquerda abre o menu; arrastar para a esquerda fecha
-    let sx = null, sy = 0;
-    document.addEventListener('touchstart', e => { const t = e.touches[0]; sx = (t.clientX < 24 || document.body.classList.contains('menu-open')) && !document.querySelector('.modal-wrap') ? t.clientX : null; sy = t.clientY; }, { passive: true });
-    document.addEventListener('touchend', e => {
-      if (sx === null) return;
-      const t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy); sx = null;
-      if (dy > 60) return;
-      if (dx > 60 && !document.body.classList.contains('menu-open')) this.openMenu();
-      else if (dx < -60 && document.body.classList.contains('menu-open')) this.closeMenu();
-    }, { passive: true });
 
     // Relógio e atualização periódica (status "agora"/"atrasada")
     // Relógio do topo: na tela inicial mostra a hora (a data já está no título); nas outras, dia e hora
@@ -7270,8 +7310,6 @@ const App = {
     if (!CANAL_TESTE && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !Cloud.available() && !Native.available()) navigator.serviceWorker.register('sw.js').catch(() => {});
   },
   go(route) { if (this.route === route) this.render({ resetScroll: true }); else location.hash = '#' + route; },
-  openMenu() { document.body.classList.add('menu-open'); },
-  closeMenu() { document.body.classList.remove('menu-open'); },
 };
 
 /* Tema claro/escuro (Configurações → Aparência) */
@@ -7305,7 +7343,6 @@ const Theme = {
 /* Salva e redesenha a tela atual */
 function commit() { Store.save(); App.render(); }
 
-Actions.openMenu = () => App.openMenu();
 Actions.goAgenda = ({ d }) => { App.ui.agendaDate = d; App.go('agenda'); };
 Actions.goTasks = ({ status, period }) => { App.ui.taskF = { q: '', status, priority: '', category: '', period: period || '', from: '', to: '' }; App.go('tarefas'); };
 
