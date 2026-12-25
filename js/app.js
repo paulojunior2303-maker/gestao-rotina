@@ -192,11 +192,11 @@ const App = {
     });
 
     // Relógio e atualização periódica (status "agora"/"atrasada")
-    // Relógio do topo: na tela inicial mostra a hora (a data já está no título); nas outras, dia e hora
+    // Relógio do topo: na tela inicial mostra a hora, sem segundos (a data já está no título); nas outras, dia e hora
     const tick = this.tick = () => {
       const now = new Date(), s = now.toLocaleTimeString('pt-BR');
-      const hero = document.querySelector('.topbar').classList.contains('is-hero'), estreito = window.innerWidth <= 640;
-      document.getElementById('top-clock').textContent = hero ? (estreito ? s.slice(0, 5) : s) : `${U.WD_SHORT[now.getDay()]}, ${U.fmtShort(U.today())} · ${s.slice(0, 5)}`;
+      const hero = document.querySelector('.topbar').classList.contains('is-hero');
+      document.getElementById('top-clock').textContent = hero ? s.slice(0, 5) : `${U.WD_SHORT[now.getDay()]}, ${U.fmtShort(U.today())} · ${s.slice(0, 5)}`;
     };
     tick(); setInterval(tick, 1000);
     let lastMin = U.nowMin(), lastDay = U.today();

@@ -28,7 +28,7 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   await W(p, 6000 / 10);
   check(G.g.calls.length === 0, 'desligado: nada vai para o Google');
   await cfg(p);
-  check(/Desligado/.test(await p.textContent('#cfg-gcal h3')) && await p.locator('#cfg-gcal [data-act=gcLigar]').isVisible(), 'Configurações → Outros ajustes tem "Google Calendar", desligado');
+  check(/Desligado/.test(await p.textContent('#cfg-gcal .cfg-g-h')) && await p.locator('#cfg-gcal [data-act=gcLigar]').isVisible(), 'Configurações → Google tem "Google Calendar", desligado');
   await p.evaluate(() => { window.__gisNega = true; }); await p.tap('[data-act=gcLigar]'); await W(p);
   check(!(await p.evaluate(() => GCal.ligado())) && G.g.calls.length === 0, 'fechar a janela do Google deixa desligado');
   await p.evaluate(() => { window.__gisNega = false; window.__gisFalta = true; }); await p.tap('[data-act=gcLigar]'); await W(p);
@@ -45,7 +45,7 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   check(e[2].end.dateTime.startsWith('2026-11-13T08:30') && e[0].end.dateTime.startsWith('2026-11-12T00:15'), 'sem duração vale 30 min, mesmo passando da meia-noite');
   check(!/reservad/.test(JSON.stringify(e)), 'observações e anotações não saem do app');
   check(e.every(x => x.reminders && x.reminders.useDefault === false), 'sem aviso repetido: quem lembra é o app');
-  check(/Ligado/.test(await p.textContent('#cfg-gcal h3')), 'a linha mostra que está ligado');
+  check(/Ligado/.test(await p.textContent('#cfg-gcal .cfg-g-h')), 'a linha mostra que está ligado');
   await p.screenshot({ path: OUT + '/gcal-1-config.png' });
 
   console.log('\n[3] Mudanças');

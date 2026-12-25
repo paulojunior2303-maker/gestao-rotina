@@ -383,10 +383,10 @@ const Fire = {
     if (this.state === 'needs-auth') return `<span class="dot-wait"></span> Entre de novo para continuar sincronizando.`;
     return 'Desconectado.';
   },
-  section(sec) {
+  section(g) {
     if (!this.supported()) return '';
     const on = !!this.user;
-    return sec('conta', 'Conta FlowFire (nuvem)', 'Entre com a mesma conta Google no celular e no computador: os dados ficam iguais nos dois, sozinhos. Sem internet o app continua funcionando e sincroniza depois.', `
+    return g(on ? 'Ligada' : 'Desligada')('conta', 'Conta FlowFire', 'Os mesmos dados no celular e no computador, sozinhos. Entre com a mesma conta Google nos dois. Sem internet o app continua funcionando e sincroniza depois.', `
       <p class="fire-status" id="fire-status">${this.statusText()}</p>
       <div class="row-actions wrap">
         ${on ? `<button class="btn ghost" data-act="fireSync">${U.icon('undo', 15)} Sincronizar agora</button><button class="btn ghost danger-text" data-act="fireSair">Sair da conta</button>`

@@ -209,9 +209,17 @@ const Drive = {
   },
 
   /* Configurações → Conta: só para quem ainda está na sincronização antiga */
+  /* Bloco "Backup no Google Drive" de Configurações → Google */
+  section(g) {
+    return !this.supported() ? '' : g('Manual')('drive', 'Backup no Google Drive', 'Uma cópia guardada, para o caso de perder o celular. Só acontece quando você toca em Guardar: não sincroniza os aparelhos.', `
+      <div class="row-actions wrap">
+        <button class="btn" data-act="driveGuardar">${U.icon('download', 15)} Guardar cópia no Drive</button>
+        <button class="btn" data-act="driveBuscar">${U.icon('upload', 15)} Buscar uma cópia</button>
+      </div>`);
+  },
   avisoAntigo() {
     if (!this.connected() || Fire.wanted()) return '';
-    return `<div class="dv-antigo" id="cfg-drive"><p><strong>Este aparelho ainda usa a sincronização antiga, pelo Google Drive</strong> (${U.esc(this.info().email)}). <small id="drive-st" class="muted">${this.statusText()}</small></p>
+    return `<div class="dv-antigo" id="cfg-drive-antigo"><p><strong>Este aparelho ainda usa a sincronização antiga, pelo Google Drive</strong> (${U.esc(this.info().email)}). <small id="drive-st" class="muted">${this.statusText()}</small></p>
       <p class="small">Entre com o Google aqui em cima, em <strong>cada aparelho</strong> que você usa. O app traz o que está no Drive, e a conta passa a cuidar de tudo. Seu arquivo no Drive continua lá, como backup.</p>
       <div class="row-actions wrap"><button class="btn sm" data-act="driveSync">${U.icon('undo', 15)} Sincronizar pelo Drive agora</button><button class="btn sm ghost danger-text" data-act="driveOff">Desligar</button></div></div>`;
   },

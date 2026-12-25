@@ -87,7 +87,7 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   await addTask(a, 'Tarefa criada no celular');
   await ligar(a);
   await a.evaluate(() => Actions.cfgJump({ id: 'conta' })); await W(a);
-  check((await a.textContent('#cfg-drive')).includes('sincronização antiga') && (await a.textContent('#cfg-drive')).includes('lider@exemplo.com'), 'Configurações → Conta explica que o aparelho ainda usa a sincronização antiga');
+  check((await a.textContent('#cfg-drive-antigo')).includes('sincronização antiga') && (await a.textContent('#cfg-drive-antigo')).includes('lider@exemplo.com'), 'Configurações → Conta explica que o aparelho ainda usa a sincronização antiga');
   check(await a.locator('[data-act=driveConnect], #cfg-outros #cfg-drive').count() === 0, 'ninguém novo se liga por aqui: o ajuste do Drive saiu');
   await a.screenshot({ path: OUT + '/drive-1-antigo.png' });
   let r = remoteState();
@@ -145,8 +145,8 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
 
   console.log('\n[7] Desconectar');
   await a.evaluate(() => Actions.cfgJump({ id: 'conta' })); await W(a);
-  await a.locator('#cfg-drive [data-act=driveOff]').tap(); await W(a); await a.locator('.modal-wrap.open [data-yes]').tap(); await W(a, 500);
-  check(await a.locator('#cfg-drive').count() === 0 && (await st(a)).tasks.length >= 3, 'desligar mantém os dados no celular');
+  await a.locator('#cfg-drive-antigo [data-act=driveOff]').tap(); await W(a); await a.locator('.modal-wrap.open [data-yes]').tap(); await W(a, 500);
+  check(await a.locator('#cfg-drive-antigo').count() === 0 && (await st(a)).tasks.length >= 3, 'desligar mantém os dados no celular');
   check(drive.calls.some(c => c.includes('/revoke')), 'desconectar revoga o acesso no Google');
 
   console.log('\n[8] Backup manual no Drive');
@@ -187,7 +187,7 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   const tc = await c.evaluate(() => S.tasks.map(x => x.title));
   check(doDrive > 0 && tc.length === doDrive + 2 && tc.includes('Feita em outro aparelho') && tc.includes('Feita só aqui'), 'ficam as tarefas daqui e as que outro aparelho deixou no Drive');
   check(F.nuvem.d1 && F.nuvem.d1.tasks.v.includes('Feita em outro aparelho'), 'tudo sobe para a conta');
-  check(!(await c.evaluate(() => Drive.connected())) && await c.locator('#cfg-drive').count() === 0, 'a sincronização antiga desliga sozinha');
+  check(!(await c.evaluate(() => Drive.connected())) && await c.locator('#cfg-drive-antigo').count() === 0, 'a sincronização antiga desliga sozinha');
   await c.evaluate(t => { S.tasks.push(t); commit(); }, tk('dp', 'Depois da conta')); await W(c, 3500);
   check(f9.content === antes9 && F.nuvem.d1.tasks.v.includes('Depois da conta'), 'daí em diante só a conta recebe; o arquivo do Drive fica como estava');
 

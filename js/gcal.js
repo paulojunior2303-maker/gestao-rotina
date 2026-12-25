@@ -257,11 +257,12 @@ const GCal = {
     return i.em ? `Atualizado em ${U.fmtDateTime(new Date(i.em).toISOString())}` : 'Ainda não atualizado';
   },
   statusHtml() { const cor = this.state === 'error' ? 'err' : this.state === 'ok' && !this.info().sumiu && !this.espera ? 'ok' : 'wait'; return `<span class="dot-${cor}"></span> ${U.esc(this.texto())}`; },
-  section(dob) {
+  section(g) {
     if (!this.supported()) return '';
     const on = this.ligado();
-    return dob(on ? `Ligado${this.info().email ? ' · ' + U.esc(this.info().email) : ''}` : 'Desligado')('gcal', 'Google Calendar',
-      `O que tem dia e horário no app aparece no seu Google, num calendário separado chamado "${this.NOME}". E os seus eventos do Google aparecem aqui, junto com o seu dia.`, on ? `
+    return g(on ? 'Ligado' : 'Desligado')('gcal', 'Google Calendar',
+      `Seus compromissos nos dois lugares: o que tem dia e horário no app aparece no Google, num calendário separado chamado "${this.NOME}", e os eventos do Google aparecem aqui.`, on ? `
+      ${this.info().email ? `<p class="small">${U.esc(this.info().email)}</p>` : ''}
       <p id="gc-st" role="status">${this.statusHtml()}</p>
       <div class="row-actions wrap">
         ${this.info().sumiu ? `<button class="btn primary" data-act="gcRecriar">${U.icon('plus', 15)} Criar o calendário de novo</button>` : ''}
