@@ -44,7 +44,7 @@ Views.imprevistos = {
       <div class="tabs">${tab('abertas', 'Abertos', nOpen)}${tab('encerradas', 'Encerrados', all.length - nOpen)}${tab('todas', 'Todos', all.length)}</div>
     </div>
     ${nToday || minToday ? `<div class="occ-today card">${U.icon('alert', 18)}<span>Hoje: <strong>${U.plural(nToday, 'imprevisto')}</strong>${minToday ? ` · <strong>${U.fmtDur(minToday)}</strong> tomados da agenda` : ''}</span></div>` : ''}
-    <p class="muted small">Aconteceu algo? Toque no <strong>+</strong>, escreva em poucas palavras e diga quanto tempo vai tomar: o app encaixa agora na agenda e empurra o resto do dia.</p>
+    <p class="muted small">Aconteceu algo? Toque no <strong>+</strong>, escreva em poucas palavras e diga quanto tempo vai tomar: ele começa agora, e as tarefas com horário e a rotina andam para depois. Em <strong>Hoje</strong> há um botão só para isso.</p>
     <div class="occ-list">${list.length ? list.map(card).join('') : (f === 'abertas' ? H.vazio('Nenhum imprevisto.', 'Dia sob controle.', all.length ? 'Tudo o que apareceu já foi resolvido.' : 'Quando algo sair do previsto, anote aqui: o app encaixa na agenda e empurra o resto do dia.', [['plus', 'Toque no + e diga quanto tempo vai tomar']]) : H.empty('Nenhum registro.'))}</div>`;
   },
 };
@@ -77,22 +77,23 @@ const Occ = {
   /* Começar um imprevisto: vai para a agenda AGORA (30 min, empurrando o resto) e pausa todas as tarefas em execução.
      O aviso diz quantas e quais pausaram; "Desfazer" devolve tarefas, agenda e imprevistos como estavam. */
   comecar(o, dur = 30) {
-    const t = U.today(), dia = JSON.stringify(D.ensureDay(t));
+    const t = U.today(), tinha = !!S.days[t], dia = JSON.stringify(D.ensureDay(t));
     const outro = this.emAndamento(o.id);
     const antes = [o, outro].filter(Boolean).map(y => ({ id: y.id, status: y.status, scheduled: y.scheduled }));
     const pausa = Tasks.pausarTodas();
-    let onde = '';
+    let onde = '', enc = null;
     if (outro) { outro.status = 'pendente'; Occ.syncBlock(outro); }
     if (!(o.scheduled && o.scheduled.date === t)) {
-      const r = Capture.encaixarAgora(o, dur);
+      enc = Capture.encaixarAgora(o, dur);
       o.status = 'andamento';
-      onde = `: entrou na agenda agora (${r.start}–${r.end})`;
+      onde = `, das ${enc.start} às ${enc.end}. ${enc.texto.slice(0, -1)}`;
     } else { o.status = 'andamento'; const b = D.findBlock(t, o.scheduled.blockId); if (b) b.status = 'andamento'; }
     commit();
     UI.toast(`Imprevisto em andamento${onde}.${pausa.texto}${outro ? ` O imprevisto “${outro.title}” também pausou.` : ''}`, 'ok', { label: 'Desfazer', onClick: () => {
-      S.days[t] = JSON.parse(dia);
+      if (enc) enc.undo();
+      if (tinha) S.days[t] = JSON.parse(dia); else delete S.days[t];
       antes.forEach(a => { const y = S.occurrences.find(z => z.id === a.id); if (y) Object.assign(y, a); });
-      pausa.desfazer(); commit(); UI.toast('Desfeito.');
+      pausa.desfazer(); commit(); UI.toast(`Desfeito: o imprevisto “${o.title}” voltou a esperar.`);
     } });
   },
   form(o, { scheduleAfter = false, defaults = {} } = {}) {

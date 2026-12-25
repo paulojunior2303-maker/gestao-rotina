@@ -4,7 +4,7 @@
    O texto é lido aqui mesmo, sem internet: datas ("amanhã", "sexta", "20/11"), horário ("às 15h"),
    duração ("30 min", "1h"), repetição ("toda segunda") e nomes da equipe. O que não foi escrito não é cobrado:
    sem data, a tarefa vai para "Sem data". Os outros tipos ficam atrás do link "Outro tipo".
-   Imprevisto com tempo é encaixado AGORA na agenda e empurra o resto do dia (a atividade em andamento continua depois). */
+   Imprevisto com tempo começa AGORA e empurra de verdade as tarefas com horário e a rotina (Capture.plano), com "Desfazer". */
 const Capture = {
   /* "Outro tipo": Imprevisto é preenchido aqui; Reunião, Compromisso e Feedback abrem o formulário próprio, já no dia escolhido
      e com o texto digitado. */
@@ -243,8 +243,7 @@ const Capture = {
   /* Abre a anotação rápida. type: 'imprevisto' abre direto no imprevisto; sem type é tarefa. k: dia escolhido no Calendário/Agenda */
   open({ type, k } = {}) {
     const t = U.today(); k = k || t;
-    const st = { type: type === 'imprevisto' ? 'imprevisto' : 'tarefa', dur: 0, who: '', oprio: 'urgente', obs: '', outro: false, touched: {} };
-    const nowStart = () => U.fromMin(Math.round(U.nowMin() / 5) * 5);
+    const st = { type: type === 'imprevisto' ? 'imprevisto' : 'tarefa', dur: 30, det: false, who: '', oprio: 'urgente', obs: '', outro: false, touched: {} };
     const btn = (attr, v, label, on) => `<button type="button" class="cap-chip ${on ? 'on' : ''}" data-${attr}="${v}" aria-pressed="${on}">${label}</button>`;
 
     // Tarefa: o que o app entendeu, antes de salvar: dia por extenso, começo e fim, repetição, nome que vai ficar, avisos e o que não foi entendido
@@ -255,27 +254,32 @@ const Capture = {
         ${r.avisos.map(a => `<div class="cap-av ${a.alerta ? 'alerta' : ''}"><span>${a.msg}</span>${a.ops.map(o => `<button type="button" class="cap-chip" data-esc="${o.volta ? '' : `${o.date || ''}|${o.time || ''}`}">${o.rot}</button>`).join('')}</div>`).join('')}
         ${r.nao.length ? `<div class="cap-nao">${U.icon('info', 14)} <span>Não entendi ${r.nao.map(n => `<mark>${U.esc(n)}</mark>`).join(', ')} como dia ou hora. Fica no nome da tarefa.</span></div>` : ''}`;
     };
-    // Imprevisto: tudo numa tela só (pedido do usuário), sem "Mais detalhes"
+    // Imprevisto: só o que aconteceu e quanto tempo toma. O resto é opcional ("Acrescentar detalhes")
+    const prevHtml = () => {
+      const a = U.nowMin(), pl = Capture.plano(t, a, a + st.dur);
+      return `${U.icon('clock', 14)} <span>Começa agora, das <strong>${U.fromMin(a)}</strong> às <strong>${U.fromMin(a + st.dur)}</strong>. ${pl.mudam.length ? `Novos horários:<ul class="cap-novos">${pl.mudam.slice(0, 4).map(i => `<li>${U.esc(i.title)}: <s>${U.fromMin(i.a)}</s> <strong>${U.fromMin(i.para)}</strong></li>`).join('')}</ul>${pl.mudam.length > 4 ? `e mais ${pl.mudam.length - 4}.` : ''}` : 'Nenhum horário precisa mudar.'}${pl.ficam.length ? `<br>Não muda (é compromisso): ${pl.ficam.map(f => `${U.esc(f.title)}, ${U.fromMin(f.a)}`).join(' · ')}.` : ''}</span>`;
+    };
     const impHtml = () => {
-      const resto = `<label class="cap-l" for="cap-who">Quem resolve?</label><input id="cap-who" class="cap-in" value="${U.esc(st.who)}" placeholder="Você ou alguém da equipe" list="cap-dl" autocomplete="off"><datalist id="cap-dl">${D.techNames().map(n => `<option value="${U.esc(n)}">`).join('')}</datalist>
+      const det = st.det ? `<label class="cap-l" for="cap-who">Quem resolve?</label><input id="cap-who" class="cap-in" value="${U.esc(st.who)}" placeholder="Você ou alguém da equipe" list="cap-dl" autocomplete="off"><datalist id="cap-dl">${D.techNames().map(n => `<option value="${U.esc(n)}">`).join('')}</datalist>
         <label><span class="cap-l">Prioridade</span><select id="cap-oprio" name="priority" class="cap-sel">${UI.opts(H.prioOptions(), st.oprio)}</select></label>
-        <label class="cap-l" for="cap-obs">Observação</label><textarea id="cap-obs" class="cap-obs" rows="1" placeholder="Opcional">${U.esc(st.obs)}</textarea>`;
-      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> na tela de Imprevistos.</p>${resto}`;
-      const cur = Capture.current();
-      const s = nowStart(), e = U.fromMin(U.toMin(s) + st.dur);
-      return `<span class="cap-l">Vai tomar quanto tempo agora?</span>
-        <div class="cap-chips">${btn('dur', 0, 'Só registrar', !st.dur)}${Capture.DURS.map(([v, l]) => btn('dur', v, l, st.dur === v)).join('')}</div>
-        ${st.dur ? `<p class="cap-prev">${U.icon('clock', 14)} <span>Entra na agenda agora, das <strong>${s}</strong> às <strong>${e}</strong>, e o resto do dia é empurrado.${cur ? ` “${U.esc(cur.title)}” continua depois.` : ''}</span></p>` : ''}
-        ${resto}`;
+        <label class="cap-l" for="cap-obs">Observação</label><textarea id="cap-obs" class="cap-obs" rows="1" placeholder="Opcional">${U.esc(st.obs)}</textarea>`
+        : `<button type="button" class="link cap-det" data-det>Acrescentar detalhes</button>${st.who ? `<span class="muted small">Quem resolve: ${U.esc(st.who)}</span>` : ''}`;
+      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> na tela de Imprevistos.</p>${det}`;
+      return `<span class="cap-l">Vai tomar quanto tempo?</span>
+        <div class="cap-chips">${Capture.DURS.map(([v, l]) => btn('dur', v, l, st.dur === v)).join('')}${Capture.DURS.some(([v]) => v === st.dur) || !st.dur ? '' : btn('dur', st.dur, U.fmtDur(st.dur), true)}${btn('dur', 0, 'Só anotar', !st.dur)}</div>
+        ${st.dur ? `<div class="cap-prev">${prevHtml()}</div>` : ''}
+        ${det}`;
     };
     const outroHtml = () => st.type === 'imprevisto' ? '<button type="button" class="link" data-type="tarefa">É uma tarefa</button>'
       : `<button type="button" class="link" data-outro aria-expanded="${st.outro}">Outro tipo</button>${st.outro ? `<div class="cap-chips">${Capture.TYPES.map(([v, l, ic]) => `<button type="button" class="cap-chip ct-${v}" data-type="${v}">${U.icon(ic, 15)}${l}</button>`).join('')}</div>` : ''}`;
     const titulo = () => st.type === 'imprevisto' ? 'Registrar imprevisto' : k === t ? 'Adicionar' : `Adicionar em ${Capture.onde({ dueDate: k })}`;
-    const saveLabel = () => st.type === 'imprevisto' ? (st.dur && k === t ? 'Registrar e encaixar' : 'Registrar') : 'Salvar';
+    const saveLabel = () => st.type === 'imprevisto' ? ('Registrar') : 'Salvar';
     const ph = () => st.type === 'imprevisto' ? 'O que aconteceu? Ex.: câmeras offline no cliente X' : 'O que precisa fazer? Ex.: ligar para o cliente amanhã às 10h';
 
+    // Com a janela aberta o tempo passa: a prévia acompanha (vale sempre a hora de registrar)
+    const rel = setInterval(() => { const c = m.el.querySelector('.cap-prev'); if (c) c.innerHTML = prevHtml(); lido(); }, 5000);
     const m = UI.modal({
-      title: titulo(),
+      title: titulo(), onClose: () => clearInterval(rel),
       body: `<div class="cap">
         <textarea id="cap-t" class="cap-text" rows="2" enterkeyhint="done" placeholder="${ph()}" aria-label="O que precisa fazer?" aria-describedby="cap-lido"></textarea>
         <div class="cap-lido" id="cap-lido" aria-live="polite"></div>
@@ -315,6 +319,7 @@ const Capture = {
       if (b.dataset.type && Capture.OUTROS[b.dataset.type]) { const txt = ta.value.trim(), p = Capture.parse(txt, t); m.close(); Capture.OUTROS[b.dataset.type](k, txt, p); return; }
       if (b.dataset.esc !== undefined) { const [date, time] = b.dataset.esc.split('|'); st.esc = date || time ? { date, time } : null; lido(); ta.focus({ preventScroll: true }); return; }
       if (b.dataset.type) { st.type = b.dataset.type; st.outro = false; st.touched.type = true; err(''); paint(); ta.focus(); return; }
+      if (b.hasAttribute('data-det')) { st.det = true; paint(); $('#cap-who').focus({ preventScroll: true }); return; }
       if (b.dataset.dur !== undefined) { st.dur = +b.dataset.dur; st.touched.dur = true; paint(); return; }
       if (b.hasAttribute('data-save')) { const msg = Capture.save(st, ta, k); if (msg) { err(msg); ta.focus(); } else m.close(); return; }
     });
@@ -341,8 +346,7 @@ const Capture = {
       const pausa = Tasks.pausarTodas();   // imprevisto vem antes de tudo: pausa as tarefas em execução
       const r = Capture.encaixarAgora(o, st.dur);
       commit();
-      const over = D.overflowCount(t);
-      UI.toast(`Encaixado das ${r.start} às ${r.end}.${r.moved ? ` ${U.plural(r.moved, 'atividade empurrada', 'atividades empurradas')}.` : ''}${over ? ` ${U.plural(over, 'atividade passou', 'atividades passaram')} do fim do expediente.` : ''}${pausa.texto}`, over ? 'warn' : 'ok', { label: 'Desfazer', onClick: () => { r.undo(); pausa.desfazer(); commit(); UI.toast('Desfeito.'); } });
+      UI.toast(`Imprevisto das ${r.start} às ${r.end}. ${r.texto}${pausa.texto}`, r.passam ? 'warn' : 'ok', { label: 'Desfazer', onClick: () => { r.undo(); pausa.desfazer(); S.occurrences = S.occurrences.filter(x => x.id !== o.id); commit(); UI.toast(`Desfeito: o imprevisto “${title}” saiu e os horários voltaram.`); } });
       return;
     }
     const r = Capture.ler(title, k, st.esc);
@@ -373,34 +377,60 @@ const Capture = {
     } }, chips);
   },
 
-  /* Atividade em andamento agora (a que o imprevisto interrompe) */
-  current() {
-    const k = U.today(), n = Math.round(U.nowMin() / 5) * 5;
-    return D.dayBlocks(k).find(b => !b.fixed && !D.isBreak(b) && !D.blockDone(b) && U.toMin(b.start) < n && U.toMin(b.end) > n) || null;
+  /* Como o dia fica se algo ocupar das "s" às "e" (minutos): só calcula. Entram as atividades da rotina e as tarefas com horário que ainda
+     iam acontecer; elas andam em ordem, só o necessário (a folga entre elas absorve). Não mudam: compromissos, Google, intervalo e horário fixo.
+     mudam: [{ tipo, id, title, a, para, ate }]; ficam: compromissos que caem em cima; naoCouberam: não cabem mais no dia. */
+  plano(k, s, e, fora) {
+    const cinco = (m, i) => i.tipo === 'tarefa' ? Math.ceil(m / 5) * 5 : m;   // tarefa ganha hora redonda; a rotina emenda, para continuar cabendo antes do intervalo
+    const bl = D.dayBlocks(k).filter(b => b.id !== fora && !D.blockDone(b));
+    const comp = [...S.events.filter(x => x.date === k && x.time && !x.gravacaoId).map(x => ({ title: x.title, a: U.toMin(x.time), b: U.toMin(x.time) + 60 })), ...GCal.ocupados(k).map(o => ({ title: o.title, a: U.toMin(o.start), b: U.toMin(o.end) }))];
+    const presos = [...comp, ...bl.filter(b => b.fixed || D.isBreak(b)).map(b => ({ a: U.toMin(b.start), b: U.toMin(b.end) }))];
+    const fila = [
+      ...bl.filter(b => !b.fixed && !D.isBreak(b)).map(b => ({ tipo: 'bloco', id: b.id, title: b.title, a: U.toMin(b.start), b: U.toMin(b.end) })),
+      ...S.tasks.filter(x => OPEN(x.status) && x.dueDate === k && x.dueTime).map(x => ({ tipo: 'tarefa', id: x.id, title: x.title, a: U.toMin(x.dueTime), b: U.toMin(x.dueTime) + (Number(x.dur) || 30) })),
+    ].filter(i => i.b > s).sort((x, y) => x.a - y.a || x.b - y.b);
+    const mudam = [], naoCouberam = [];
+    let livre = e;
+    for (const i of fila) {
+      if (i.a >= livre) break;   // daqui para a frente ninguém é alcançado
+      const dur = i.tipo === 'bloco' && i.a < s ? i.b - s : i.b - i.a;   // a atividade interrompida continua com o que faltava
+      let n = cinco(livre, i);
+      for (let g = 0; g < 40; g++) { const h = presos.find(f => n < f.b && n + dur > f.a); if (!h) break; n = cinco(h.b, i); }
+      if (n + dur > 1439) { naoCouberam.push(i); continue; }
+      mudam.push({ ...i, para: n, ate: n + dur }); livre = n + dur;
+    }
+    return { mudam, naoCouberam, ficam: comp.filter(f => f.a < e && f.b > s && f.a >= s) };
+  },
+  /* Aplica o plano. Devolve o texto com os novos horários e como voltar atrás (agenda do dia e horário das tarefas) */
+  empurrar(k, s, e, fora) {
+    const pl = Capture.plano(k, s, e, fora), day = D.ensureDay(k), hs = [];
+    for (const i of pl.mudam) {
+      if (i.tipo === 'tarefa') { const x = S.tasks.find(y => y.id === i.id); hs.push([x.id, x.dueTime, U.fromMin(i.para)]); x.dueTime = U.fromMin(i.para); continue; }
+      const b = day.find(y => y.id === i.id);
+      if (i.a < s) b.notes = [b.notes, `Pausada às ${U.fromMin(s)} por um imprevisto`].filter(Boolean).join(' · ');
+      b.start = U.fromMin(i.para); b.end = U.fromMin(i.ate);
+    }
+    const fim = U.toMin(S.settings.workEnd || '18:00'), passam = pl.mudam.filter(i => i.ate > fim).length, n = pl.mudam.length, curto = x => x.length > 32 ? x.slice(0, 31).trim() + '…' : x;
+    return {
+      moved: n, passam,
+      texto: (n ? `Novos horários: ${pl.mudam.slice(0, 3).map(i => `“${curto(i.title)}” ${U.fromMin(i.para)}`).join(', ')}${n > 3 ? ` e mais ${n - 3}` : ''}.` : 'Nenhum outro horário mudou.')
+        + (passam ? ` ${U.plural(passam, 'passa', 'passam')} do fim do expediente.` : '') + (pl.naoCouberam.length ? ` Não ${pl.naoCouberam.length === 1 ? 'cabe' : 'cabem'} mais hoje: ${pl.naoCouberam.map(i => `“${curto(i.title)}”`).join(', ')}.` : ''),
+      voltar() { hs.forEach(([id, de, para]) => { const x = S.tasks.find(y => y.id === id); if (x && x.dueTime === para) x.dueTime = de; }); },
+    };
   },
 
-  /* Põe o imprevisto na agenda de hoje, a partir de agora, e empurra o resto.
-     A atividade que estava em andamento é pausada e continua depois (com o tempo que faltava). */
+  /* Põe o imprevisto na agenda de hoje, a partir de agora (o minuto exato), e empurra os horários seguintes.
+     undo() devolve a agenda e as tarefas; tirar ou não o imprevisto fica com quem chamou. */
   encaixarAgora(o, dur) {
-    const k = U.today();
-    const day = D.ensureDay(k);
-    const snap = JSON.stringify(day);
-    const s = Math.round(U.nowMin() / 5) * 5, e = Math.min(1439, s + dur);
-    const cur = Capture.current();
-    if (cur) {
-      const rest = U.toMin(cur.end) - s;
-      cur.start = U.fromMin(e); cur.end = U.fromMin(e + rest); cur.status = 'pendente';
-      cur.notes = [cur.notes, `Pausada às ${U.fromMin(s)} por um imprevisto`].filter(Boolean).join(' · ');
-    }
+    const k = U.today(), tinha = !!S.days[k], day = D.ensureDay(k), snap = JSON.stringify(day), sch = o.scheduled;
+    const s = U.nowMin(), e = Math.min(1439, s + dur);
+    if (o.date === k && o.status === 'andamento' && !sch) o.time = U.fromMin(s);
     day.forEach(b => { if (b.status === 'andamento' && !D.isBreak(b)) b.status = 'pendente'; });
+    const r = Capture.empurrar(k, s, e);
     const b = { id: U.uid(), start: U.fromMin(s), end: U.fromMin(e), title: 'Imprevisto: ' + o.title, category: 'imprevistos', priority: o.priority, status: 'andamento', notes: '', fixed: false, occurrenceId: o.id };
     day.push(b);
     o.scheduled = { date: k, blockId: b.id };
-    const moved = D.reflow(k, b.id) + (cur ? 1 : 0);
-    return {
-      start: b.start, end: b.end, moved,
-      undo() { S.days[k] = JSON.parse(snap); S.occurrences = S.occurrences.filter(x => x.id !== o.id); },
-    };
+    return { start: b.start, end: b.end, ...r, undo() { if (tinha) S.days[k] = JSON.parse(snap); else delete S.days[k]; r.voltar(); o.scheduled = sch; } };
   },
 
   /* Tempo que os imprevistos tomaram da agenda num dia (minutos) */

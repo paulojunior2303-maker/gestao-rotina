@@ -189,11 +189,9 @@ const Agenda = {
         const b = { id: U.uid(), start: v.start, end: U.fromMin(U.toMin(v.start) + v.duration), title: 'Imprevisto: ' + occ.title, category: 'imprevistos', priority: occ.priority, status: 'pendente', notes: occ.description || '', fixed: false, occurrenceId: occ.id, demo: occ.demo || undefined };
         day.push(b);
         occ.scheduled = { date: v.date, blockId: b.id };
-        let moved = 0;
-        if (v.mode === 'deslocar') moved = D.reflow(v.date, b.id);
+        const r = v.mode === 'deslocar' ? Capture.empurrar(v.date, U.toMin(b.start), U.toMin(b.end), b.id) : null;
         commit();
-        Agenda.afterReflow(v.date, moved);
-        UI.toast(`Encaixado em ${U.fmtShort(v.date)} às ${v.start}.`, 'ok', { label: 'Ver agenda', onClick: () => { App.ui.agendaDate = v.date; location.hash = '#agenda'; App.render(); } });
+        UI.toast(`Encaixado em ${U.fmtShort(v.date)} às ${v.start}.${r ? ' ' + r.texto : ''}`, 'ok', { label: 'Ver agenda', onClick: () => { App.ui.agendaDate = v.date; location.hash = '#agenda'; App.render(); } });
       },
     });
   },

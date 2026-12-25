@@ -27,7 +27,7 @@ Views.dashboard = {
     const tab = (v, l) => `<button class="in-tab ${aba === v ? 'active' : ''}" id="in-tab-${v}" role="tab" aria-selected="${aba === v}" aria-controls="in-painel" data-act="inTab" data-v="${v}">${l}</button>`;
     return `<section class="in-topo">
       <div class="in-tabs" role="tablist" aria-label="Tela inicial">${tab('hoje', 'Hoje')}${tab('mes', 'Mês')}</div>
-      <div class="in-data"><span class="in-n">${d.getDate()}</span><span class="in-dia"><b>${U.WD[U.weekday(t)].toLowerCase()}</b><small>${U.MONTHS[d.getMonth()].toLowerCase()} de ${d.getFullYear()}</small></span></div>
+      <div class="in-data"><span class="in-n">${d.getDate()}</span><span class="in-dia"><b>${U.WD[U.weekday(t)].toLowerCase()}</b><small>${U.MONTHS[d.getMonth()].toLowerCase()} de ${d.getFullYear()}</small></span>${aba === 'hoje' ? `<button class="in-imp" data-act="capture" data-type="imprevisto">${U.icon('alert', 16)} Imprevisto</button>` : ''}</div>
       <div class="in-carga">
         <button data-act="goTasks" data-status="abertas" data-period="hoje"><b>${c.hoje}</b> ${c.hoje === 1 ? 'tarefa hoje' : 'tarefas hoje'}</button>
         <button data-act="goTasks" data-status="abertas" data-period="semana"><b>${c.semana}</b> na semana</button>
@@ -37,21 +37,24 @@ Views.dashboard = {
   /* Agora (rotina, compromisso ou tarefa neste horário, e tudo o que está em execução) e a próxima com horário */
   agora() {
     const t = U.today(), n = U.nowMin(), run = S.tasks.filter(x => x.status === 'andamento');
+    // Imprevisto em andamento fica em Agora até ser resolvido, mesmo depois do tempo previsto
+    const oc = D.dayBlocks(t).filter(b => b.occurrenceId && !D.blockDone(b)).map(b => ({ b, o: S.occurrences.find(o => o.id === b.occurrenceId) })).filter(({ b, o }) => o && o.status === 'andamento' && U.toMin(b.start) <= n)
+      .map(({ b, o }) => ({ id: o.id, title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: true, correndo: true }));
     const com = [
-      ...D.dayBlocks(t).filter(b => !D.isBreak(b) && !D.blockDone(b)).map(b => ({ title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: !!b.occurrenceId })),
+      ...D.dayBlocks(t).filter(b => !D.isBreak(b) && !D.blockDone(b) && !oc.some(i => i.id === b.occurrenceId)).map(b => ({ title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: !!b.occurrenceId })),
       ...Relogio.itens(t).filter(i => !i.done && !run.some(x => x.id === i.id)).filter(i => { const e = i.tipo === 'agenda' && S.events.find(y => y.id === i.id); return !e || (!e.registro && !e.gravacaoId); }),
     ].sort((a, b) => a.s - b.s || a.e - b.e);
-    return { run, agora: com.filter(i => i.s <= n && n < i.e), prox: com.find(i => i.s > n) || null };
+    return { run, agora: [...oc, ...com.filter(i => i.s <= n && n < i.e)], prox: com.find(i => i.s > n) || null };
   },
   agoraHtml({ run, agora, prox }) {
     const n = U.nowMin();
     const linha = (tag, i, x) => {
       const nome = x ? x.title : i.title, late = x && D.taskLate(x);
       const quando = !i ? [x.dueDate === U.today() && x.dueTime ? x.dueTime : '', x.responsible ? U.esc(x.responsible) : ''].filter(Boolean).join(' · ')
-        : `${U.fromMin(i.s)}${i.fim ? ' – ' + U.fromMin(i.e) : ''} · ${i.s > n ? Relogio.falta(i, n) : i.fim ? `termina em ${U.fmtDur(Math.max(1, i.e - n))}` : i.s === n ? 'começa agora' : `começou há ${U.fmtDur(n - i.s)}`}`;
+        : `${U.fromMin(i.s)}${i.fim ? ' – ' + U.fromMin(i.e) : ''} · ${i.s > n ? Relogio.falta(i, n) : i.fim && n >= i.e ? `passou ${U.fmtDur(Math.max(1, n - i.e))} do previsto` : i.fim ? `termina em ${U.fmtDur(Math.max(1, i.e - n))}` : i.s === n ? 'começa agora' : `começou há ${U.fmtDur(n - i.s)}`}`;
       const alvo = x ? `data-act="tkEdit" data-id="${x.id}"` : i.bloco ? `data-act="goAgenda" data-d="${U.today()}"` : `data-act="${i.act}" data-id="${i.id}"`;
       return `<div class="hj-ag ${tag === 'Próxima' ? 'prox' : ''} ${i && i.oc ? 'oc' : ''}">${x ? Tasks.botao(x, late) : `<span class="hj-ic">${U.icon(i.oc ? 'alert' : i.bloco ? 'clock' : 'calendar', 17)}</span>`}
-        <div class="hj-ag-tx" role="button" tabindex="0" ${alvo}><span class="hj-tag">${tag}</span><strong>${U.esc(nome)}</strong>${quando ? `<small>${quando}</small>` : ''}</div>${x ? Tasks.iniciar(x) : ''}</div>`;
+        <div class="hj-ag-tx" role="button" tabindex="0" ${alvo}><span class="hj-tag">${tag}</span><strong>${U.esc(nome)}</strong>${quando ? `<small>${quando}</small>` : ''}</div>${x ? Tasks.iniciar(x) : i.correndo ? `<button class="oc-btn ok" data-act="occStatus" data-id="${i.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>` : ''}</div>`;
     };
     const tk = i => i.tipo === 'tarefa' ? S.tasks.find(x => x.id === i.id) : null;
     const l = [...run.map(x => linha('Em execução', null, x)), ...agora.map(i => linha('Agora', i, tk(i))), ...(prox ? [linha('Próxima', prox, tk(prox))] : [])];

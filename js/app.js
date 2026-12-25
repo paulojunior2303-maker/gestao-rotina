@@ -203,10 +203,11 @@ const App = {
     setInterval(() => {
       const m = U.nowMin();
       if (m === lastMin) return;
-      lastMin = m;
       // Virou o dia com o app aberto: a tela inicial volta para Hoje, no dia novo (senão o "+" anotaria em ontem)
       if (U.today() !== lastDay) { const c = this.ui.cal && this.ui.cal.home; if (c && c.sel === lastDay) delete this.ui.cal.home; this.ui.inicio = 'hoje'; }
       const busy = document.querySelector('.modal-wrap') || (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
+      if (busy && U.today() === lastDay) return;   // tenta de novo em 5 s: assim "Agora" não fica parado depois que a janela fecha
+      lastMin = m;
       if (!busy && Fire.pendingRender) { Fire.pendingRender = false; this.render(); }
       if (!busy && ['dashboard', 'agenda'].includes(this.route)) this.render();
       if (U.today() !== lastDay) { lastDay = U.today(); Copias.diaria(); if (!busy) this.render(); }
@@ -224,7 +225,7 @@ const App = {
     Fire.init();
     GCal.init();
     Gravador.init();
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { Copias.diaria(); Drive.auto(); Fire.retomar(); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!document.querySelector('.modal-wrap') && ['dashboard', 'agenda'].includes(this.route)) this.render(); Copias.diaria(); Drive.auto(); Fire.retomar(); } });
     window.addEventListener('online', () => { this.pintarStatus(); Fire.retomar(); });
     window.addEventListener('offline', () => this.pintarStatus());
     // Tarefas em colunas no computador e em lista no celular: refaz a tela ao cruzar a largura de 901 px

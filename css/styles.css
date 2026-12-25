@@ -1598,3 +1598,13 @@ body.intro .rail-now { animation: introFade .4s 1.05s both; }
 .gc-aviso .btn { min-height: 44px; }
 .check.gc-cal { min-height: 44px; }
 .check.gc-cal input:checked + span { text-decoration: none; color: var(--text); }
+
+/* Imprevisto em 1 toque (Hoje) e a lista dos novos horários */
+.in-imp { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-left: auto; padding: 0 14px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--red) 45%, transparent); background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--red-text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.in-imp:hover { background: color-mix(in srgb, var(--red) 18%, transparent); }
+.cap-novos { margin: 4px 0 2px; padding: 0; list-style: none; }
+.cap-novos li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cap-novos s { color: var(--muted); }
+.cap-opts .cap-det { align-self: flex-start; min-height: 44px; padding: 0; }
+.cap-opts .cap-chip { min-height: 44px; }
+.hj-ag .oc-btn { flex: none; min-height: 44px; }

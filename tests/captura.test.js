@@ -67,8 +67,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.locator(`${M} #cap-t`).fill('Câmeras offline no cliente X, uns 30 min, Carlos vai junto');
   await W(150);
   check(await p.locator(`${M} [data-dur="30"].on`).count() === 1, 'o "30 min" do texto já marca a duração');
-  check(await p.inputValue(`${M} #cap-who`) === 'Carlos Souza', 'o nome citado vira o responsável');
-  check((await p.textContent(`${M} .cap-prev`)).includes('Acompanhamento operacional') && (await p.textContent(`${M} [data-save]`)) === 'Registrar e encaixar', 'avisa que a atividade atual continua depois');
+  check((await p.textContent(`${M} .cap-opts`)).includes('Quem resolve: Carlos Souza'), 'o nome citado vira o responsável');
+  check((await p.textContent(`${M} .cap-prev`)).includes('Acompanhamento operacional') && (await p.textContent(`${M} [data-save]`)) === 'Registrar', 'a prévia mostra o novo horário da atividade atual');
   await p.screenshot({ path: OUT + '/captura-imprevisto.png' });
   await p.tap(`${M} [data-save]`); await W();
   let s = await st();
@@ -76,24 +76,24 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(o && o.status === 'andamento' && o.responsible === 'Carlos Souza' && o.priority === 'urgente', 'imprevisto registrado em andamento');
   const day = s.days[today]; const g = t => day.find(x => x.title === t);
   const ib = day.find(x => x.id === o.scheduled.blockId);
-  check(ib && ib.start === '10:00' && ib.end === '10:30' && ib.status === 'andamento', 'encaixado agora (10:00–10:30)');
-  check(g('Acompanhamento operacional').start === '10:30' && g('Acompanhamento operacional').end === '11:00' && g('Acompanhamento operacional').notes.includes('Pausada'), 'atividade interrompida continua depois com o tempo que faltava');
+  check(ib && ib.start === '10:02' && ib.end === '10:32' && ib.status === 'andamento', 'começa no minuto em que registrou (10:02–10:32; antes arredondava para trás)');
+  check(g('Acompanhamento operacional').start === '10:32' && g('Acompanhamento operacional').end === '11:00' && g('Acompanhamento operacional').notes.includes('Pausada'), 'atividade interrompida continua depois com o tempo que faltava');
   check(g('Atividades administrativas').start === '11:00' && g('Intervalo').start === '12:00', 'o resto do dia é empurrado e o intervalo fica no lugar');
   // Desfazer
   await p.tap('.toast .link'); await W();
   s = await st();
-  check(!s.occurrences.some(x => x.title.startsWith('Câmeras offline')) && s.days[today].find(x => x.title === 'Acompanhamento operacional').start === '09:00', '"Desfazer" volta a agenda e apaga o imprevisto');
+  check(!s.occurrences.some(x => x.title.startsWith('Câmeras offline')) && (await p.evaluate(() => D.dayBlocks(U.today()).find(x => x.title === 'Acompanhamento operacional').start)) === '09:00', '"Desfazer" volta a agenda e apaga o imprevisto');
 
   // ---- Imprevistos: + já abre como imprevisto; "Só registrar" não mexe na agenda
   await go('imprevistos');
   check(await p.getAttribute('#fab', 'data-act') === 'capture', 'na tela de Imprevistos o + abre a anotação rápida');
   await p.tap('#fab'); await W();
   check(await p.locator(`${M} .cap-others`).count() === 0, 'sem a lista de outras opções na tela de Imprevistos');
-  await p.locator(`${M} #cap-t`).fill('Cliente Y sem acesso remoto');
+  await p.locator(`${M} #cap-t`).fill('Cliente Y sem acesso remoto'); await p.tap(`${M} [data-dur="0"]`); await p.locator(`${M} #cap-t`).focus();
   await p.keyboard.press('Enter'); await W();
   s = await st();
   const o2 = s.occurrences.find(x => x.title === 'Cliente Y sem acesso remoto');
-  check(o2 && o2.status === 'pendente' && !o2.scheduled, 'Enter registra sem encaixar ("Só registrar")');
+  check(o2 && o2.status === 'pendente' && !o2.scheduled, '"Só anotar" + Enter registra sem encaixar');
   await p.tap('#fab'); await W();
   check((await p.textContent(`${M} .modal-head h2`)) === 'Registrar imprevisto', 'na tela de Imprevistos o + já abre no imprevisto');
   await p.locator(`${M} #cap-t`).fill('Mandar relatório amanhã'); await W(150);
@@ -106,7 +106,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await p.textContent('.occ-today')).includes('2 imprevistos') && (await p.textContent('.occ-today')).includes('1h tomados da agenda'), 'resumo de hoje: quantos imprevistos e quanto tempo tomaram');
   // Tudo numa tela só, sem "Mais detalhes"
   await p.tap('#fab'); await W();
-  check(await p.locator(`${M} [data-more]`).count() === 0 && await p.locator(`${M} #cap-oprio`).isVisible() && await p.locator(`${M} #cap-odue`).count() === 0 && await p.locator(`${M} #cap-obs`).isVisible(), 'imprevisto: prioridade e observação (sem prazo: imprevisto não tem prazo) e observação já à vista, sem "Mais detalhes"');
+  await p.tap(`${M} [data-dur="0"]`); await p.tap(`${M} [data-det]`); await W(100);   // rodada de correções: formulário mínimo, detalhes num toque
+  check(await p.locator(`${M} [data-more]`).count() === 0 && await p.locator(`${M} #cap-oprio`).isVisible() && await p.locator(`${M} #cap-odue`).count() === 0 && await p.locator(`${M} #cap-obs`).isVisible(), 'imprevisto: "Acrescentar detalhes" mostra quem, prioridade e observação (sem prazo: imprevisto não tem prazo)');
   await p.locator(`${M} #cap-t`).fill('Falta de energia no cliente Z');
   await p.selectOption(`${M} #cap-oprio`, 'alta'); await p.locator(`${M} #cap-obs`).fill('Aguardando a concessionária');
   await p.tap(`${M} [data-save]`); await W();

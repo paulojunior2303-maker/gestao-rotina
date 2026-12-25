@@ -76,7 +76,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => Actions.quickAdd({})); await W(300);
   await p.tap(`${M} [data-outro]`); await p.tap(`${M} [data-type=imprevisto]`); await W(200);
   check((await p.textContent(`${M} .modal-head h2`)) === 'Registrar imprevisto' && await p.locator(`${M} #cap-odue`).count() === 0, '"+" → Imprevisto, sem prazo');
-  await p.locator(`${M} #cap-t`).fill('Câmera do portão caiu'); await p.tap(`${M} [data-save]`); await W(400);
+  await p.locator(`${M} #cap-t`).fill('Câmera do portão caiu'); await p.tap(`${M} [data-dur="0"]`); await p.tap(`${M} [data-save]`); await W(400);
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, 'imprevisto registrado aparece em destaque no topo de Tarefas');
   await p.evaluate(() => { location.hash = '#agenda'; }); await W(300);
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, '…e no topo da agenda do dia');
