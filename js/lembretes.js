@@ -1,10 +1,10 @@
 'use strict';
 /* Lembretes: avisos de prazos de tarefas e imprevistos, compromissos e resumo do dia.
-   App Android: notificações locais (tocam com o app fechado), com botão "Feito"/"Ciente".
+   App Android: notificações locais (tocam com o app fechado), com botões (tarefa: "Concluir").
    Navegador: avisos enquanto o site estiver aberto (em qualquer aba).
    Os avisos são recalculados a cada alteração dos dados: nada fica "preso" no aparelho. */
 const Reminders = {
-  REPEAT_MIN: 30,     // repetição enquanto não marcar Feito
+  REPEAT_MIN: 30,     // repetição enquanto não concluir
   REPEATS: 4,         // até 2 h depois do prazo
   MAX: 60,            // o Android limita alarmes: agenda os 60 mais próximos (o resto entra quando o app abrir)
   DAYS: 14,
@@ -192,7 +192,7 @@ Object.assign(Reminders, {
       ${sw('lemOn', c.on, 'Receber lembretes', 'Prazos com horário de tarefas e imprevistos, compromissos e um resumo no início do expediente.', 'first')}
       ${c.on ? `
         <div class="field lem-antes"><label for="lem-antes">Avisar com antecedência</label><select id="lem-antes" data-change="lemAntes">${UI.opts([[0, 'Na hora'], [5, '5 min antes'], [10, '10 min antes'], [15, '15 min antes'], [30, '30 min antes'], [60, '1 h antes']], c.antes)}</select></div>
-        ${sw('lemRepetir', c.repetir, 'Repetir até marcar Feito', 'Se uma tarefa ou imprevisto passar do prazo, o aviso volta a cada 30 min, por até 2 h. No aviso, toque em Feito para concluir a tarefa.')}
+        ${sw('lemRepetir', c.repetir, 'Repetir até concluir', 'Se uma tarefa ou imprevisto passar do prazo, o aviso volta a cada 30 min, por até 2 h. No aviso da tarefa, toque em Concluir.')}
         ${sw('lemResumo', c.resumo, 'Resumo do dia', `Às ${S.settings.workStart} dos dias úteis em que houver prazos, compromissos ou atrasos.`)}
         ${nat ? '<div id="lem-status" class="lem-status"><p class="muted small">Conferindo as permissões do celular…</p></div>' : ''}
         <div class="row-actions wrap"><button class="btn sm" data-act="lemTest">${U.icon('clock', 15)} Enviar aviso de teste</button></div>

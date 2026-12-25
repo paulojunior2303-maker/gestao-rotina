@@ -189,7 +189,7 @@ e diga o que mudou e como testar no celular.
   o aviso do "+" oferece "Reorganizar", e `Replan.plan` trata essas tarefas como horário fixo (a rotina desvia). Testes: `tests/melhorias.test.js`.
 - **Testes antes do APK**: o `android-apk.yml` tem o job `testes` (Playwright 1.63 + `tests/run.sh`); o job `apk` só roda se ele passar.
 - **Lembretes** (`js/lembretes.js`, `Reminders`): calculados de novo a cada gravação (`Store.save`). Android: `@capacitor/local-notifications`
-  (botões Feito/Ciente; até 60 agendados); navegador: só com o site aberto. Plugin próprio `SistemaPlugin.java` abre bateria/inicialização automática (Xiaomi).
+  (botões como Concluir e Parar de avisar; até 60 agendados); navegador: só com o site aberto. Plugin próprio `SistemaPlugin.java` abre bateria/inicialização automática (Xiaomi).
 - **Google Drive** (`js/drive.js`, `Drive`; escopo `drive.file`): **backup manual** ("Guardar no Google Drive" → `flowfire-backup_AAAA-MM-DD_HHhMM.json` na pasta "Gestão de Rotina"; "Buscar no Drive" lista e restaura).
   No site de teste a pasta é "Gestão de Rotina (teste)". A **sincronização antiga** (`gestao-rotina-dados.json`, conexão em `localStorage['gr-drive']`) não tem mais como ligar; quem já estava ligado segue
   (`Drive.connected()`) até entrar na conta: `trazerParaConta` junta o que está no Drive e `aposentar` desliga. O arquivo antigo nunca é apagado.

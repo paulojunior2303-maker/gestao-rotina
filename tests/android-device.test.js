@@ -293,6 +293,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await tap('.update-banner [data-act=updLater]'); check(await p.locator('.update-banner').count() === 0, '"Depois" esconde o aviso desta versão');
   await go('config');
   check(await p.locator('#cfg-lembretes [data-change=lemOn]').count() === 1, 'Configurações → Lembretes');
+  check((await p.textContent('#cfg-lembretes')).includes('toque em Concluir') && !(await p.textContent('#cfg-lembretes')).includes('Feito'), 'o texto cita o botão que existe no aviso: Concluir');
   check(calls.some(c => c[0] === 'reqPerm') && (await st()).settings.lembretes.on && await p.locator('#cfg-lembretes .switch').first().isChecked(), 'lembretes já vêm ligados e o app pede a permissão de notificações sozinho');
   await W(400);
   const stTxt = await p.locator('#lem-status').textContent();
