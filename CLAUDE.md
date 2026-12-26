@@ -28,19 +28,22 @@ e diga o que mudou e como testar no celular.
   Use sempre as variáveis de `:root` / `:root[data-theme="dark"]` em `css/styles.css` (`--primary`, `--accent`, `--lilac`, `--surface*`, …), nunca cores fixas.
   Tipografia: Geist (interface) e Bricolage Grotesque (títulos e números), em `fonts/` (OFL), embutidas no arquivo único pelo `build.py`.
   `tests/theme.test.js` verifica o contraste.
-- **App enxuto (limpeza aprovada pelo usuário)**: telas Hoje (tela inicial, abas Hoje | Mês), Gravações, Tarefas, Agenda e Imprevistos + Configurações e Guia de uso.
+- **App enxuto (limpeza aprovada pelo usuário)**: telas Hoje (tela inicial), Tarefas (Lista | Mês), Gravações, Mais, Configurações, Guia de uso e o histórico de Imprevistos.
   O código de jogo/Jornada/missões, equipes, indicadores, projetos, pessoas, checklists, revisão da semana, "Agora", abrir/fechar o dia, gráficos,
   relatórios Excel/PDF e tutorial foi **apagado**. Os dados dessas telas continuam no estado (`S.projects`, `S.indicators`, `S.missoes`, `S.equipes`,
   `S.checks`, `S.diario`…), em `Store.migrate` e nos `split/join` da nuvem, para não perder nada de quem já usava. Endereços antigos caem na tela mais próxima.
-- **Navegação (issue #2, Fase 4)**: **barra inferior** no celular (`BOTTOM` em `app.js`): Hoje · Tarefas · **+** · Agenda · Mais. O "+" é o próprio `#fab`,
-  posicionado no meio da barra (`.bn-vao` guarda o lugar) e à vista em todas as telas (nas que não têm `fab`, abre o `quickAdd`; no computador ali ele some, `.so-barra`).
-  O que não é do dia a dia (`MAIS`: Imprevistos, Gravações, Configurações, Guia) fica na tela **Mais** (`js/views/mais.js`), que substituiu o ☰ e o menu lateral no celular;
-  `naBarra` acende "Mais" nessas telas, e o "voltar" do Android vai delas para Mais. **Gravar saiu da barra**: Mais → Gravações (`.gv-rec-big`, agora também no celular);
-  gravando, a barra vermelha `.gv-bar` fica presa no topo ao rolar. No computador, tudo no menu lateral. Tocar em Agenda (barra ou menu) abre o dia de hoje.
-  Selos: atrasadas em Tarefas, imprevistos abertos em Mais/Imprevistos (`App.badge`). Situação dos dados: ver "Um caminho só para os dados".
+- **Abas sem repetição (pedido do usuário, depois de usar o 1.1.37; não voltar atrás)**: barra de baixo (`BOTTOM` em `app.js`) Hoje · Tarefas · **+** · Gravações · Mais.
+  **Cada aba tem um trabalho só e nada aparece em duas** (`tests/navegacao.test.js` confere com dados de todo tipo):
+  - **Hoje** (`dashboard`) executa o dia: Imprevisto, Agora/Próxima, Foco, linha do tempo, atrasadas, resto de hoje, Rápidas, Concluídas hoje. `Tasks.deHoje(x)` = aberta e de hoje, atrasada ou em execução.
+    A **linha do tempo** (`.hj-tl`, `Agenda.linhaTempo`; `App.ui.hjTl`) mostra os próximos horários e, aberta, o dia inteiro (rotina, `S.events`, Google). Tarefa ali é só `.ag-tar` ("14:00 – 15:00 tarefa da lista"), **sem o nome**.
+  - **Tarefas** organiza o resto. **Lista**: Caixa de entrada (sem data, com triagem), Amanhã, Próximos 7 dias, Mais adiante, Concluídas (de outros dias), Arquivadas; sem seção de hoje, só a linha `.tk-emhoje` que leva para lá.
+    A busca acha todas. **Mês** (`Cal`, abre em amanhã): lista do dia escolhido + "Rotina do dia" (`App.ui.mesRot`). O dia de hoje no Mês só tem o atalho para Hoje.
+  - **Gravações** a um toque. **Mais** (`js/views/mais.js`): só Configurações e Guia. Imprevistos abertos ficam em Hoje; o histórico (`#imprevistos`) abre no fim de Hoje, com Hoje aceso.
+  - A **Agenda não é mais tela**: `#agenda`/`#semanal`/`#mensal` e os widgets abrem a linha do tempo de Hoje. Para abrir um dia, use sempre `Agenda.abrir(k)` (hoje → Hoje; outro dia → Tarefas → Mês).
+  - Selo só em Hoje (`App.badge`: atrasadas + imprevistos abertos). O "+" é o próprio `#fab`, no meio da barra (`.bn-vao`). No computador, tudo no menu lateral; Tarefas em três colunas.
 - **Configurações enxutas (issue #2, Fase 4)**: à vista Você, Aparência, Google, Lembretes e Dados. **Google** (`#cfg-google`) junta os três usos, cada um com para que serve e a situação: Conta FlowFire (`#cfg-conta`), Backup no Drive (`#cfg-drive`) e Google Calendar (`#cfg-gcal`); não separar de novo. IA, Jornada, Rotina, Categorias, Prioridades e Equipe ficam em
   "Outros ajustes": uma linha com o estado atual (`dob`), que abre no lugar (`cfgAbre`, `App.ui.cfgOpen`; não redesenha a tela). `cfgJump` abre a seção sozinho. Nada foi removido.
-- **Botão flutuante "+"** (`#fab`, `FAB` em `app.js`): cada view declara `fab` (objeto ou função `{ act, label, data }`). Hoje, Mês, Agenda e Tarefas usam `quickAdd` → `Capture.open`;
+- **Botão flutuante "+"** (`#fab`, `FAB` em `app.js`): cada view declara `fab` (objeto ou função `{ act, label, data }`). Hoje e Tarefas usam `quickAdd` → `Capture.open`;
   Imprevistos usa `capture` com `type: 'imprevisto'`.
 - **"+" de um campo só (issue #2, Fase 1: capturar nunca exige decisão)**: abriu, escreveu, salvou. É sempre **tarefa**; só o texto é obrigatório. **Não** pôr de volta no "+" abas de tipo,
   dia, horário, prioridade, duração, quem faz ou observação (a única opção à vista é o chip **Repetir**): isso é do formulário de editar (`Tasks.form`, ao tocar na tarefa).
@@ -54,9 +57,8 @@ e diga o que mudou e como testar no celular.
   uma tarefa salva logo em seguida troca o aviso da anterior, sem empilhar. O fim das telas tem espaço para a última linha rolar acima do aviso. Testes: `tests/captura.test.js` ("duas tarefas seguidas").
 - **Tarefa e agenda são uma coisa só (pedido do usuário, v1.1.23)**: no "+" a **Tarefa** é o padrão; o antigo "Na agenda" virou
   tarefa com `dueDate` + `dueTime` + `dur` (minutos, opcional; `Cal.fimTarefa`). Não criar bloco em `S.days` a partir do "+" nem do relatório/áudio (`Gravador.aplicar`
-  e `IA.itensNorm` convertem `tipo: 'agenda'` em tarefa). `Cal.itemsOn(hoje)` também traz as tarefas **atrasadas** (`semData: 'atrasada'`). As **sem data não entram mais**
-  (pedido do usuário: poluíam o dia): viram uma linha só, `Cal.semDataLinha` (`.calx-semdata`, "N tarefas sem data"), no dia de hoje do Calendário e da Agenda,
-  que abre Tarefas filtrada em Sem data (`tkSemData`); nas duas listas a tarefa tem ✓/↶ (`Cal.check` → `tkSet`). "Intervalo agora" (flexível) fica no topo da Agenda (`.ag-btns`).
+  e `IA.itensNorm` convertem `tipo: 'agenda'` em tarefa). `Cal.itemsOn(hoje)` também traz as tarefas **atrasadas** (`semData: 'atrasada'`). As **sem data** nunca entram no dia
+  (pedido do usuário: poluíam): ficam só na Caixa de entrada. "Intervalo agora" (flexível) fica no topo da linha do tempo (`.ag-btns`).
   Blocos da rotina (`S.days`) continuam: vêm da rotina padrão e o `Actions.agNew` segue existindo (formulário completo), mas sem botão no "+".
 - **Dia e horário são opcionais na tarefa** (issue #2, Fase 1; antes eram obrigatórios, e isso fez o usuário parar de anotar): sem dia, a tarefa fica em "Sem data".
   No `Tasks.form`, abrir uma tarefa sem data não inventa um dia; apagar o dia tira o horário, e pôr horário sem dia marca hoje (tudo à vista). Com dia, mostra os horários livres (`.tk-livres`):
@@ -83,7 +85,7 @@ e diga o que mudou e como testar no celular.
   **Compartilhar do Android** (WhatsApp → Compartilhar → FlowFire, um ou vários áudios e/ou texto): `CompartilharPlugin.java` (intent-filters SEND/SEND_MULTIPLE `*/*` no
   `AndroidManifest.xml`, porque o WhatsApp manda .opus com tipo desconhecido) lê os arquivos e manda em base64 no evento `recebido` (retido até o app ouvir; reserva `pendentes()`);
   `Gravador.ouvirCompartilhar/compartilhado` abre a tela do pedido já preenchida. Só funciona no APK (testado com build local `assembleDebug`).
-- **Nome de quem usa o app** (`settings.usuario`; cartão "Como você se chama?" no fim da aba Hoje enquanto estiver vazio e Configurações → Você): vai na saudação e em `IA.system`
+- **Nome de quem usa o app** (`settings.usuario`; cartão "Como você se chama?" no fim de Hoje enquanto estiver vazio e Configurações → Você): vai na saudação e em `IA.system`
   (quem fala na primeira pessoa nas gravações é essa pessoa). No relatório do dia, item do próprio usuário fica com `responsavel` vazio (agenda/tarefa dele); de outra pessoa, com o nome dela.
 - **Gravador**: as cópias "enxuto" e "essencial" acabaram (Fase 5; ver "Um caminho só para os dados").
   **Gravador** (`js/gravador.js`, `Gravador` + `AudioDB` + `Views.gravacoes`): um toque grava; pedaços a cada 5 s no IndexedDB (`pedacos`), parte de 10 min (`partes`)
@@ -93,14 +95,12 @@ e diga o que mudou e como testar no celular.
   **Só o aparelho que tem o áudio mexe na gravação (não afrouxar)**: a lista sincroniza, o áudio não. `g.dev` (= `Fire.dev`) ou `AudioDB.ids` dizem de quem é; `Gravador.deFora(g)` = está em outro aparelho:
   aqui não transcreve, não resume, não recupera nem marca `perdida`, e a tela explica. `Gravador.reaver` conserta as que versões antigas deram como perdidas; `Gravador.religar` (em `Store.replace`)
   mantém a gravação em andamento ligada à lista quando chegam dados de outro aparelho. Testes: `tests/gravacao-aparelhos.test.js`.
-- **Agenda numa tela só** (`js/views/agenda.js`): calendário compacto em cima (`Cal.render('agenda')`, semana; "Ver o mês inteiro" expande) e, embaixo,
-  o dia escolhido numa lista única por horário: blocos da rotina + reuniões/compromissos/prazos (`.blk-it`). O dia da agenda é `App.ui.agendaDate`, sincronizado com `Cal.sync`.
+- **Agenda** (`js/views/agenda.js`, objeto `Agenda`): linha do tempo do dia e ações da rotina (`agEdit`, `agStatus`, `agBreak`…). `Agenda.day()` = dia em que essas ações mexem (o escolhido no Mês; nas outras telas, hoje).
   O planejamento semanal/mensal (foco, checklist, metas das 4 semanas) foi retirado da interface a pedido do usuário; `S.weekly`/`S.monthly` continuam guardados.
-  `#semanal`/`#mensal` antigos redirecionam para a Agenda.
 - **Relógio do expediente**: saiu da Agenda na rodada de correções da simulação (repetia a semana e a linha do tempo). `js/relogio.js` ficou só com as contas (`Relogio.exp`, `itens`, `falta`), usadas em Hoje
   (Agora e Próxima) e no widget do Android, que é quem desenha. As cores `--clk-*` do CSS continuam por causa do widget. A régua do dia (`H.dayRail`) também saiu.
-- **Calendário** (`js/calendar.js`, `Cal`) fica na aba Mês da tela inicial e no topo da Agenda (semana/mês), **pontinhos até 3 itens e o número a partir de 4** no celular e no computador (sem rótulos cortados nem legenda; vermelho = atrasada ou imprevisto); a aba Mês não repete a data e os números de hoje, para o dia escolhido aparecer sem rolar. Testes: `tests/agenda-mes.test.js`;
-  lista do dia escolhido, arrastar para trocar de mês/semana, "Hoje". Reuniões têm cor própria (`--t-reuniao`).
+- **Calendário** (`js/calendar.js`, `Cal`) fica em Tarefas → Mês, só o mês inteiro: **pontinhos até 3 itens e o número a partir de 4** (sem rótulos cortados nem legenda; vermelho = atrasada ou imprevisto).
+  Testes: `tests/agenda-mes.test.js`; arrastar para trocar de mês, "Hoje". Reuniões têm cor própria (`--t-reuniao`). Gravações não entram: ficam só em Gravações.
 - **Intervalo de almoço**: `settings.breakMode` = flexivel (padrão; "+" → "Intervalo agora" na Agenda, empurra o resto) | fixo (bloco da rotina) | nenhum.
 - **Tarefas**: botões na linha (círculo conclui/reabre à esquerda; ▶ Começar, Pausar ou Retomar à direita; ⋯ Editar, Pausar ou reagendar e Excluir); não há seletor de status na lista.
   A tela abre direto na lista: situações numa linha que rola para o lado (`.stat-chips`, `aria-pressed`), busca à vista (`.tk-busca`) e os demais filtros
@@ -109,10 +109,10 @@ e diga o que mudou e como testar no celular.
   gravação com cor própria (`--t-gravacao`, verde-azulado) e gravação pronta/reunião registrada **sem risco** (`Cal.feito` → `ok`); "+" discreto (superfície, ícone roxo,
   sem brilho) que, no computador, sai da frente ao rolar para baixo (`body.fab-off`; no celular ele fica na barra); toques de 44 px no celular; tema **"Sol forte"** (`settings.theme = 'sol'` → tema claro +
   `data-contraste="alto"`); saudação por hora (`Views.dashboard.saudacao`: bom dia 5h–11h59, boa tarde 12h–17h59, boa noite 18h–4h59).
-  O usuário tinha recusado trocar o Início por um resumo "agora/próximo"; em 25/12/2026 decidiu pelas abas Hoje | Mês (issue #2). **Recusou** os conceitos visuais novos (letreiro, painel de embarque, placa de obra): manter a identidade v2.
+  O usuário tinha recusado trocar o Início por um resumo "agora/próximo"; em 25/12/2026 decidiu pela tela Hoje (issue #2). **Recusou** os conceitos visuais novos (letreiro, painel de embarque, placa de obra): manter a identidade v2.
   Testes: `tests/visual.test.js`.
 - **Design v3 (6 sugestões, no teste; bloco "Design v3" no fim de `css/styles.css`)**: (1) Tarefas como lista de papel: linha fina, círculo `.tk-ck` para concluir
-  (`tkSet`), grupos por quando (`.tk-grp`: atrasadas, hoje, amanhã, próximos 7 dias, mais adiante, sem data), prioridade só alta/urgente em palavra (`.tk-prio`, na linha de baixo do título), abas sublinhadas
+  (`tkSet`), grupos por quando (`.tk-grp`: em Hoje: atrasadas, hoje, rápidas; em Tarefas: caixa de entrada, amanhã, próximos 7 dias, mais adiante), prioridade só alta/urgente em palavra (`.tk-prio`, na linha de baixo do título), abas sublinhadas
   (`.tk-abas`, ainda `.stat-chip`); **sem travas** (issue #2, Fase 3, pedido do usuário; **não** pôr de volta):
   o círculo (`Tasks.botao`) **conclui com um toque, mesmo sem começar**, e reabre a concluída/cancelada; sempre com "Desfazer" (`Tasks.mudar` → `{ prox, desfazer }`).
   ▶ é opcional (`Tasks.iniciar`: `.tk-ini` ▶, `.tk-pausa` Pausar, `.tk-retoma` **Retomar**), na outra ponta da linha; no Calendário e na Agenda fica ao lado do círculo com espaço vazio
@@ -130,7 +130,7 @@ e diga o que mudou e como testar no celular.
   (`.task.pendente`: superfície, borda, faixa à esquerda na cor da prioridade via `--fx`/classe `p-<prioridade>`, atrasada com fundo avermelhado, ▶ pequeno à direita com fundo roxo-claro). (2) Topo da tela inicial: ver "abas Hoje | Mês". Calendário sem caixinhas. (3) Roxo só onde importa: lista do dia em grafite, `.calx-agora` (atividade da
   rotina em andamento) em destaque, vermelho só no atrasado; `Cal.check` usa o mesmo círculo. (4) Agenda proporcional: `min-height` de 1 px/min (54–220 px), tempo livre
   `.ag-livre`, linha da hora atual `.ag-agora`, itens sem horário no grupo `.ag-semhora`, tarefa com horário tracejada; concluir a rotina também é círculo. (5) Computador:
-  abertas em três colunas (`.tk-cols`: Hoje · Depois · Sem data; refaz ao cruzar 901 px). (6) Telas vazias com a voz do app (`H.vazio`): Tarefas, Imprevistos, Gravações, Agenda.
+  abertas em três colunas (`.tk-cols`: Caixa de entrada · Próximos dias · Mais adiante; refaz ao cruzar 901 px). (6) Telas vazias com a voz do app (`H.vazio`): Tarefas, Imprevistos, Gravações, Agenda.
 - **Nome do app: FlowFire** (tudo junto, na fonte arredondada Quicksand no menu), ícone em `icon.svg` (só as duas labaredas roxas da logo original, em vetor; o arco e a estrela foram retirados a pedido do usuário) e PNGs do Android em `res/mipmap-*` e `splash.png`.
   **Não renomear**: a pasta do Drive (`Drive.FOLDER = 'Gestão de Rotina'`, senão a sincronização perde o arquivo), a chave do LocalStorage, o pacote Android e o arquivo `GestaoRotina.apk` (o aviso de atualização das versões instaladas procura esse nome).
 - **Conta FlowFire / Firebase** (`js/fire.js`, `Fire`): login com Google (web: popup; Android: `GooglePlugin.autorizar` com escopos openid/email/profile → `signInWithCredential` com o access token) e sincronização ao vivo no Firestore em `canais/{oficial|teste}/usuarios/{uid}/docs/{id}` (JSON como texto em `v`; documentos por mês para agenda, reuniões, feedbacks e indicadores). SDK carregado sob demanda do gstatic. Regras em `firestore.rules` (cada um só os próprios documentos). Testes usam `window.__fireFake` (`tests/fire.test.js`). Projeto Firebase `gestao-de-rotina-514301` (o mesmo do Drive). As **equipes** na nuvem foram retiradas do app (as regras de `equipes` continuam em `firestore.rules`, sem uso).
@@ -162,22 +162,22 @@ e diga o que mudou e como testar no celular.
   "Pontos de câmera instalados"; `meta.v5` tira o "Wi-bicam, CFTV IP" (pedido do usuário: nenhum nome de empresa no app). A chave do LocalStorage (`gestao-rotina-wibicam:v1`) e o pacote Android **não mudam** (perderia dados/atualizações).
 - `Store.migrateV2` (marca `meta.v2`) limpou o modelo antigo do planejamento, trocou a paleta e passou o tema para escuro uma única vez. Não remover.
 - **Lembretes ligados por padrão** (pedido do usuário; `meta.v6` liga uma vez para quem já usava; instalação nova já nasce com `v6`): no Android, `initNative` pede a permissão
-  uma vez (`localStorage['ff-lem-pedido']`); no navegador, cartão "Quer ser avisado no horário?" no fim da aba Hoje (`Reminders.webCard`, "Agora não" → `ff-lem-web`).
-- **Imprevistos em destaque (pedido do usuário: vêm antes de tudo)**: `Occ.painel()` = quadro vermelho no topo da Agenda (Dia) e da Lista de tarefas (saiu da tela inicial na Fase 2; a Fase 4 decide o destino)
-  (`.oc-card`; só aparece com imprevisto aberto; registrar é pelo "+" de qualquer tela ou pelo "+ Imprevisto" do quadro). **Sem prazo** no registro (`Capture` e `Occ.form`).
+  uma vez (`localStorage['ff-lem-pedido']`); no navegador, cartão "Quer ser avisado no horário?" no fim de Hoje (`Reminders.webCard`, "Agora não" → `ff-lem-web`).
+- **Imprevistos em destaque (pedido do usuário: vêm antes de tudo)**: `Occ.painel()` = quadro vermelho no topo de Hoje, só lá
+  (`.oc-card`; só aparece com imprevisto aberto; registrar é pelo botão Imprevisto de Hoje ou pelo "+"). **Sem prazo** no registro (`Capture` e `Occ.form`).
   **Começar** (`Occ.comecar` / `occComecar`, também `occStatus` com `andamento`): encaixa na agenda agora (30 min, `Capture.encaixarAgora`, empurra o resto), põe em andamento e
   **pausa todas as tarefas em execução** (`Tasks.pausarTodas`; o aviso diz quantas e quais, com "Desfazer" que devolve tarefas, agenda e imprevisto; o mesmo no "+" com tempo);
   só um imprevisto em andamento. Com imprevisto aberto dá para começar e concluir tarefas normalmente (Fase 3 da issue #2; antes era bloqueado). Bloco do imprevisto na linha do tempo
   em vermelho (`.blk-occ`) e o dia de hoje com anel vermelho no calendário (`.has-occ`). Testes em `tests/melhorias.test.js`.
 - **Prioridade das tarefas (pedido do usuário: as importantes não se perdem no meio das simples)**: (1) **Foco de hoje** (`Tasks.foco`/`focoHtml`, `.tk-foco`):
-  até 3 tarefas **pendentes** urgentes/altas de hoje, atrasadas ou sem data, com ▶; no topo de Tarefas (visão por dia, aba Abertas, sem filtro; elas saem dos grupos de baixo)
-  e na aba Hoje; "+ N outras importantes · ver por prioridade" (`tkVerPrio`). (2) A lista ordena por prioridade **dentro de cada grupo** (depois atraso, dia e horário);
+  até 3 tarefas **pendentes** urgentes/altas de hoje ou atrasadas, com ▶; só em Hoje, com as de hoje e atrasadas
+  (a importante sem data fica no topo da Caixa de entrada). (2) A lista ordena por prioridade **dentro de cada grupo** (depois atraso, dia e horário);
   na visão por dia as de prioridade **baixa** ficam recolhidas (`.tk-simples`, `tkSimples`, `App.ui.tkSimples`) quando o grupo tem outras mais importantes (não em Atrasadas/Em execução).
   (4) Troca **"Por dia / Por prioridade"** (`.tk-visao`, `tkVisao`, guardada em `localStorage['ff-tk-visao']`, sempre com try: no link do claude.ai o LocalStorage é bloqueado):
   grupos Urgente · Alta · Média · Baixa, cada tarefa com o dia ("hoje", "amanhã"…); sem colunas no computador nem Foco. (5) `Agenda.livres(..., { prio })`: urgente = os mais cedo
   (mesmo sobre a rotina), alta = os livres mais cedo, média = espalhados, baixa = fim do expediente; no `Tasks.form` a Prioridade fica antes do horário e refaz as
-  sugestões (`Tasks.livresDica`). (3) **Rápidas** (`Tasks.rapida`: pendente, até 15 min, média/baixa, de hoje ou sem data) ficam juntas no grupo `g-rapidas`
-  ("Rápidas · até 15 min", depois de Hoje) e **tarefa grande** (`Tasks.grande`: 1 h ou mais e alta/urgente) ganha a marca `.tk-grande` na lista e no Foco.
+  sugestões (`Tasks.livresDica`). (3) **Rápidas** (`Tasks.rapida`: pendente, até 15 min, média/baixa, de hoje, sem horário) ficam juntas no grupo `g-rapidas`
+  ("Rápidas · até 15 min", em Hoje) e **tarefa grande** (`Tasks.grande`: 1 h ou mais e alta/urgente) ganha a marca `.tk-grande` na lista e no Foco.
   Testes no fim de `tests/melhorias.test.js`.
 - **Marcar reunião/compromisso/feedback sem gravar**: pelo "+" → "Outro tipo" (`Capture.OUTROS` → `Events.form(null, dia, { reuniao, title, time })` / `FB.form(null, pessoa, { date, notas })`).
 - **Gravação com tela bloqueada (Android)**: `GravacaoService.java` (serviço em primeiro plano tipo microfone + wake lock parcial, aviso fixo "FlowFire está gravando"),
@@ -191,11 +191,11 @@ e diga o que mudou e como testar no celular.
   - **Repetir**: chip no "+" (`Tasks.REPS`; `st.rep` vale mais que o texto) e dias da semana (`repeat: 'dias'` + `repeatDias`, 0 = domingo) também no `Tasks.form`; selo `Tasks.selo` em todas as listas. Testes: `tests/repetir.test.js`.
   - **Repetições previstas** (`Tasks.prevista(x, k)`, `Tasks.previstas(k)`; pedido do usuário: remédio e planta precisam aparecer no dia): a Agenda, o Mês, os horários livres e os widgets mostram as próximas ocorrências,
     **calculadas, nunca gravadas em `S`** (`prevista: true` em `Cal.itemsOn`; sem círculo; o toque explica e abre a da vez, `tkPrevista`). A tarefa de verdade é uma só; a próxima nasce ao concluir (`nextDue`), nas mesmas datas.
-    Contadores de Hoje, tela Tarefas, lembretes e Google Calendar usam só a da vez.
+    A lista de Tarefas, os lembretes e o Google Calendar usam só a da vez; o "até domingo" conta todas.
   - **Imprevisto em 1 toque** (`.in-imp`, no topo de Hoje): só o que aconteceu e a duração. Começa no minuto em que é registrado; `Capture.plano`/`empurrar` mudam rotina **e** tarefas com horário, só o necessário;
     compromissos, Google, intervalo e horário fixo não andam. A prévia e o aviso mostram os novos horários; "Desfazer imprevisto" devolve tudo. Fica em Agora até "Resolvido". Testes: `tests/imprevisto.test.js`.
   - **Avisos** (`UI.toast`, `UI.limparAvisos`): um por vez; os que têm botão somem quando os dados mudam (`commit`) e quando uma janela abre. Todo "Desfazer" tem nome ("Desfazer mudança de dia") e `feito`. Testes: `tests/avisos.test.js`.
-  - **Contadores**: "até domingo" = de hoje ao próximo domingo (`Cal.ateDomingo`), sem atrasadas; a lista de Hoje é "Resto de hoje". Atrasada em Agora/Próxima/Foco leva o selo "atrasada" no cartão, e a seção vira "Outras atrasadas". Atividade de exemplo (`D.exemplo`: nome termina em "(exemplo)") não conta em nada. Testes: `tests/contadores.test.js`.
+  - **Contadores**: "até domingo" (`Tasks.ateDomingo`) = de hoje ao próximo domingo, sem atrasadas e **com cada ocorrência prevista das repetidas** (a de domingo também); o toque abre Tarefas com a mesma lista, dia por dia; a lista de Hoje é "Resto de hoje". Atrasada em Agora/Próxima/Foco leva o selo "atrasada" no cartão, e a seção vira "Outras atrasadas". Atividade de exemplo (`D.exemplo`: nome termina em "(exemplo)") não conta em nada. Testes: `tests/contadores.test.js`.
   - **Triagem** (`Tasks.triar`, caixa de entrada e Sem data): Hoje, Amanhã, Semana (segunda que vem, com a data no botão) e Arquivar; idade (`Tasks.idade`). `status: 'arquivada'` não é aberta nem apagada:
     aba Arquivadas em Tarefas, "Desarquivar" no ⋯, e ganhar um dia a traz de volta. Testes: `tests/triagem.test.js`.
 - **Testes antes do APK**: o `android-apk.yml` tem o job `testes` (Playwright 1.63 + `tests/run.sh`); o job `apk` só roda se ele passar.
@@ -217,7 +217,7 @@ e diga o que mudou e como testar no celular.
 - **iPhone (PWA na Tela de Início; não há app iOS)**: metas `apple-mobile-web-app-*`, `viewport-fit=cover`, `apple-touch-icon` = `icon-180.png`
   (gerado por `node tools/icone-iphone.js`, junto com `icon-512.png`; o `build.py` troca por endereço completo, menos no teste, que usa `teste/icon-180.png`).
   `Theme.apply` troca a barra de status (escuro: `black-translucent`; claro: `default`). Campos com 16 px só no iOS (`@supports (-webkit-touch-callout: none)`, evita zoom).
-  Cartão "Use como app no iPhone" no fim da aba Hoje (`Views.dashboard.iphoneCard`, some com "Entendi" → `localStorage['ff-iphone-ok']`). Áudio do Safari é MP4: `IA.mimeIA`.
+  Cartão "Use como app no iPhone" no fim de Hoje (`Views.dashboard.iphoneCard`, some com "Entendi" → `localStorage['ff-iphone-ok']`). Áudio do Safari é MP4: `IA.mimeIA`.
   `sw.js`: a lista `FILES` precisa bater com os `<script>` do `index.html` (`tests/iphone.test.js` confere; antes listava arquivos apagados e o cache offline falhava).
 - **Widgets do Android (issue #2, Fase 7): "Relógio da agenda" e "Mês"**: `js/widget.js` (`Widget`) entrega ao plugin `WidgetPlugin.java` um resumo de 14 dias (`Relogio.itens`, expediente, tema),
   a cada `Store.save`, leitura do Google, abertura e volta ao app; fica em `no_backup/widget.json`, só no aparelho. `RelogioWidget.java` monta os três formatos (2×2 só relógio, 4×2 com lista

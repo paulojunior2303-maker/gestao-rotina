@@ -34,12 +34,8 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await useRoutine12(p);
   await p.evaluate(() => { S.settings.breakMode = 'fixo'; commit(); });
   await go('agenda');
-  assert(await p.textContent('#page-title') === 'Agenda' && await p.locator('.agenda-modes, .calx-strip').count() === 0 && await p.locator('.ag-cal .calx-d').count() === 7, 'Agenda numa tela só: semana em cima, dia embaixo');
-  assert(await p.locator('#fab').isVisible(), 'botão flutuante + visível na Agenda');
-  await p.click('.ag-cal .calx-exp'); await p.waitForTimeout(150);
-  assert(await p.locator('.ag-cal .calx-d').count() >= 28, '"Ver o mês inteiro" abre o mês');
-  await p.click('.ag-cal .calx-exp'); await p.waitForTimeout(150);
-  assert(await p.locator('.ag-cal .calx-d').count() === 7, 'e volta para a semana');
+  assert(await p.locator('.in-topo').count() === 1 && await p.locator('.timeline').count() === 1 && await p.evaluate(() => location.hash) === '#dashboard', 'endereço antigo #agenda abre a linha do tempo em Hoje');
+  assert(await p.locator('#fab').isVisible(), 'botão flutuante + visível em Hoje');
   assert(await p.locator('.blk').count() === 12, 'agenda inicial tem 12 blocos (intervalo fixo)');
   await p.locator('.blk:not(.blk-it)').first().locator('[data-s=concluida]').click(); await p.waitForTimeout(150);
   let s = await state(); const tk = Object.keys(s.days)[0];
@@ -73,9 +69,9 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   // ---- Intervalo flexível (padrão): marcado na hora e empurra o resto do dia
   await p.evaluate(() => { S.settings.breakMode = 'flexivel'; commit(); });
   await go('agenda');
-  const nextDay = await p.evaluate(() => { let k = U.addDays(U.today(), 7); while (!D.isWorkday(k)) k = U.addDays(k, 1); App.ui.agendaDate = k; App.render(); return k; });
+  const nextDay = await p.evaluate(() => { let k = U.addDays(U.today(), 7); while (!D.isWorkday(k)) k = U.addDays(k, 1); Agenda.abrir(k); return k; }); await p.waitForTimeout(200);
   assert(await p.locator('.blk').count() === 11 && await p.locator('.blk-break').count() === 0, 'intervalo flexível: dia começa sem o bloco de intervalo');
-  await p.click('.ag-head [data-act=agBreak]'); await p.waitForTimeout(250);
+  await p.click('.ag-btns [data-act=agBreak]'); await p.waitForTimeout(250);
   await fill('start', '11:30'); await p.selectOption('.modal-wrap.open [name=dur]', '60'); await submit();
   s = await state(); const dfx = s.days[nextDay]; const g = t => dfx.find(b => b.title === t);
   assert(g('Intervalo').start === '11:30' && g('Intervalo').end === '12:30' && g('Intervalo').category === 'intervalo', '"Intervalo agora" marca o almoço no horário escolhido');
@@ -101,11 +97,14 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   assert(s.days[occ.scheduled.date].find(x => x.id === occ.scheduled.blockId).status === 'concluida', 'resolver imprevisto conclui o bloco da agenda');
 
   // ---- Tarefas
-  await go('tarefas');
+  await go('tarefas'); await p.click('.in-tab[data-v=lista]'); await p.waitForTimeout(150);
   await p.evaluate(() => Tasks.form(null)); await p.waitForTimeout(200);
   await fill('title', 'Cobrar relatório do técnico'); await fill('dueDate', '2026-11-05'); await fill('dueTime', '09:00');
   await p.selectOption('.modal-wrap.open [name=priority]', 'alta'); await submit();
-  assert(await p.locator('.task .dl-late, .fc-it .dl-late').count() === 1, 'tarefa vencida exibe alerta Atrasada (alta: no Foco de hoje)');
+  assert(await p.locator('.task').count() === 0, 'tarefa vencida não fica em Tarefas');
+  await go('dashboard');
+  assert(await p.locator('.fc-it .dl-late').count() === 1, 'tarefa vencida exibe alerta Atrasada em Hoje (alta: no Foco)');
+  await p.evaluate(() => { S.tasks.find(x => x.title === 'Cobrar relatório do técnico').dueDate = '2026-11-25'; commit(); }); await go('tarefas');
   await p.evaluate(() => Tasks.form(null)); await p.waitForTimeout(200);
   await fill('title', 'Atualizar planilha de materiais'); await fill('dueDate', '2026-12-20'); await fill('dueTime', '10:00'); await submit();
   await p.selectOption('select[data-k=priority]', 'alta'); await p.waitForTimeout(150);
@@ -121,37 +120,33 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'pendente', '"Desfazer" volta como estava: sem começar');
   await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=andamento]').click(); await p.waitForTimeout(200);
   assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'andamento', '▶ continua existindo para quem quer começar');
-  await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200);
+  await go('dashboard'); await p.locator('.hj-ag', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200); await go('tarefas');
   s = await state();
   assert(s.tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'concluida' && s.tasks.find(t => t.title === 'Cobrar relatório do técnico').completedAt, 'concluir tarefa registra data de conclusão');
   await p.click('[data-act=tkStatusF][data-v=concluida]'); await p.waitForTimeout(150);
-  assert(await p.locator('.task').count() === 1, 'filtro por status concluída');
+  assert(await p.locator('.task').count() === 0 && (await p.textContent('.tk-emhoje')).includes('1 concluída hoje'), 'a concluída hoje fica em Hoje');
+  await p.evaluate(() => { S.tasks.find(x => x.status === 'concluida').completedAt = '2026-11-10T12:00:00Z'; commit(); }); await p.waitForTimeout(150);
+  assert(await p.locator('.task').count() === 1, 'filtro por status concluída (dias anteriores)');
   await p.locator('.task').first().locator('[data-act=tkMore]').click(); await p.waitForTimeout(250); await p.click('.sheet-item.danger:has-text("Excluir")'); await p.waitForTimeout(200);
   await p.click('.modal-wrap.open [data-yes]'); await p.waitForTimeout(200);
   assert((await state()).tasks.length === 1, 'excluir tarefa');
 
-  // ---- Endereços antigos e calendário do Início
-  await go('semanal');
-  assert(await p.textContent('#page-title') === 'Agenda', 'endereço antigo #semanal abre a Agenda');
-  await go('mensal');
-  assert(await p.textContent('#page-title') === 'Agenda', 'endereço antigo #mensal abre a Agenda');
+  // ---- Endereços antigos e calendário (Tarefas → Mês)
+  for (const h of ['semanal', 'mensal']) { await go(h); assert(await p.locator('.timeline').count() === 1 && await p.evaluate(() => location.hash) === '#dashboard', `endereço antigo #${h} abre a linha do tempo em Hoje`); }
   await go('jornada');
-  assert(await p.locator('.in-tabs').count() === 1, 'telas retiradas (Jornada etc.) voltam para a tela inicial');
-  await go('dashboard'); await p.click('.in-tab[data-v=mes]');
+  assert(await p.locator('.in-topo').count() === 1, 'telas retiradas (Jornada etc.) voltam para a tela inicial');
+  await go('tarefas'); await p.click('.in-tab[data-v=mes]');
   await p.evaluate(() => Events.form(null, U.today())); await p.waitForTimeout(250);   // compromisso: o + agora só cria tarefa/imprevisto
   await fill('title', 'Reunião com fornecedor'); await fill('date', '2026-11-20'); await fill('time', '10:00'); await submit();
   assert(await p.locator('.cal-home .calx-d[data-k="2026-11-20"] .calx-dots i.t-evento').count() === 1, 'compromisso aparece no calendário');
   await p.click('.cal-home .calx-d[data-k="2026-11-20"]'); await p.waitForTimeout(200);
   assert(await p.locator('.calx-day .calx-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'tocar no dia mostra a lista do dia ao lado');
-  await go('agenda'); await p.evaluate(() => { App.ui.agendaDate = '2026-11-20'; App.render(); });
-  assert(await p.locator('.timeline .blk-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'na Agenda, o compromisso entra na lista do dia, pela hora');
-  await go('dashboard');
-  assert(await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'calendário do mês inteiro na aba Mês');
-  assert(await p.locator('.cal-home [data-act=calMode]').count() === 0, 'aba Mês sem o botão Semana (a semana fica na Agenda)');
+  assert(await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'calendário do mês inteiro');
   await p.click('.cal-home [data-act=calNav][data-n="1"]'); await p.waitForTimeout(200);
   assert(await p.locator('.cal-home [data-act=calToday]').count() === 1, 'fora do mês atual aparece "Hoje"');
   await p.click('.cal-home [data-act=calToday]'); await p.waitForTimeout(200);
   assert(await p.locator('.cal-home .calx-d.today.sel').count() === 1, '"Hoje" volta e seleciona o dia atual');
+  await p.click('.in-tab[data-v=lista]');
 
   // ---- Migração do visual v2: modelo antigo sai, itens do usuário ficam
   const mig = await p.evaluate(() => {

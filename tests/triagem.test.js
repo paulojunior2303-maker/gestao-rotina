@@ -12,8 +12,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     const T = (id, dias) => S.tasks.push({ id, title: 'Item ' + id, priority: 'media', status: 'pendente', dueDate: '', dueTime: '', createdAt: dias === null ? '' : new Date(Date.now() - dias * 864e5).toISOString() });
     T('a', 0); T('b', 1); T('c', 3); T('d', 40); T('e', null); commit();
   }); await W();
-  await p.click('[data-k=hjCaixa]'); await W();
-  const li = id => p.locator(`.hj-dobra .task:has([data-act=tkEdit][data-id=${id}])`);
+  await p.click('#bottom-nav a[href="#tarefas"]'); await W();
+  const li = id => p.locator(`.task-list .task:has([data-act=tkEdit][data-id=${id}])`);
   const idade = async id => (await li(id).locator('.tk-idade').allTextContents()).join('');
   check([await idade('a'), await idade('b'), await idade('c'), await idade('d'), await idade('e')].join('|') === 'anotada hoje|há 1 dia|há 3 dias|há 40 dias|', 'idade de cada item (sem data de criação, não inventa)');
   const bts = await li('a').locator('.tk-tri button').allTextContents();
@@ -22,19 +22,19 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(cx.h >= 44 && cx.w <= 393 && cx.l === 1, `os quatro cabem numa linha, com 44 px de toque (${JSON.stringify(cx)})`);
 
   await li('a').locator('.tk-tri button:has-text("Hoje")').click(); await W();
-  check(await st('a') === 'pendente|2026-11-13|' && await p.locator('.hj-lista .task:has-text("Item a")').count() === 1 && (await toast()).includes('“Item a” ficou para hoje'), `Hoje num toque: ${await toast()}`);
+  check(await st('a') === 'pendente|2026-11-13|' && await li('a').count() === 0 && /1 tarefa de hoje/.test(await txt('.tk-emhoje')) && (await toast()).includes('“Item a” ficou para hoje'), `Hoje num toque: ${await toast()}`);
   await p.click('#toast-root button'); await W();
   check(await st('a') === 'pendente||' && await li('a').count() === 1, 'Desfazer devolve para a caixa');
   await li('b').locator('.tk-tri button:has-text("Amanhã")').click(); await W(); check(await st('b') === 'pendente|2026-11-14|', 'Amanhã num toque');
   await li('c').locator('.tk-tri button:has-text("Semana")').click(); await W(); check(await st('c') === 'pendente|2026-11-16|' && (await toast()).includes('segunda-feira, 16/11'), `Semana num toque: ${await toast()}`);
   await li('d').locator('.tk-tri button:has-text("Arquivar")').click(); await W();
   check(await st('d') === 'arquivada||' && await li('d').count() === 0 && (await toast()).includes('Desfazer arquivamento'), `Arquivar tira da caixa sem apagar: ${await toast()}`);
-  check((await txt('[data-k=hjCaixa] .hj-n')) === '2', 'a caixa conta só o que falta triar (2)');
+  check((await txt('.tk-grp.g-semdata span')) === '2', 'a caixa conta só o que falta triar (2)');
   await p.click('#toast-root button'); await W(); check(await st('d') === 'pendente||', 'Desfazer arquivamento');
   await li('d').locator('.tk-tri button:has-text("Arquivar")').click(); await W();
 
   // Onde ficam as arquivadas
-  await p.evaluate(() => { App.ui.taskF = null; location.hash = '#tarefas'; }); await W();
+  await p.evaluate(() => { App.ui.taskF = null; location.hash = '#tarefas'; App.render(); }); await W();
   check(!(await txt('.task-list')).includes('Item d'), 'arquivada não aparece nas abertas');
   check(await p.locator('.tk-grp.g-semdata ~ .task .tk-tri').count() >= 2, 'a triagem também está em Tarefas → Sem data');
   await p.click('.stat-chip[data-v=arquivada]'); await W();

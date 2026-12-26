@@ -26,7 +26,7 @@ Views.imprevistos = {
         </div>
         ${o.description ? `<p>${U.esc(o.description)}</p>` : ''}
         ${o.notes ? `<p class="muted small"><strong>Obs.:</strong> ${U.esc(o.notes)}</p>` : ''}
-        ${sch ? `<p class="small sched">${U.icon('calendar', 14)} Na agenda: ${U.fmtDate(o.scheduled.date)}, ${sch.start}–${sch.end} · <a class="link" href="#agenda" data-act="goAgenda" data-d="${o.scheduled.date}">abrir</a></p>` : ''}
+        ${sch ? `<p class="small sched">${U.icon('calendar', 14)} Na agenda: ${U.fmtDate(o.scheduled.date)}, ${sch.start}–${sch.end} · <a class="link" href="#dashboard" data-act="goAgenda" data-d="${o.scheduled.date}">abrir</a></p>` : ''}
         <div class="occ-actions">
           ${OPEN(o.status) ? `<button class="btn sm" data-act="occSchedule" data-id="${o.id}">${U.icon('calendar', 15)} ${sch ? 'Reagendar' : 'Encaixar na agenda'}</button>
           ${o.status === 'pendente' ? `<button class="btn sm ghost" data-act="occStatus" data-id="${o.id}" data-s="andamento">${U.icon('play', 13)} Iniciar</button>` : ''}
@@ -51,11 +51,10 @@ Views.imprevistos = {
 
 const Occ = {
   /* Quadro de imprevistos em destaque (pedido do usuário: imprevisto vem antes de tudo).
-     Fica no topo da Agenda e da Lista de tarefas (saiu da tela inicial na Fase 2 da issue #2), só quando há imprevisto aberto (registrar é pelo "+" de qualquer tela). */
+     Fica no topo de Hoje, só quando há imprevisto aberto. fora: os que a tela já mostra em Agora. Registrar é pelo botão Imprevisto, logo acima, ou pelo "+". */
   emAndamento(exceto) { return S.occurrences.find(o => o.status === 'andamento' && o.id !== exceto); },
-  painel() {
-    const abertos = S.occurrences.filter(o => OPEN(o.status)).sort((a, b) => (b.status === 'andamento') - (a.status === 'andamento') || (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
-    const novo = () => `<button class="oc-novo" data-act="capture" data-type="imprevisto">${U.icon('plus', 15)} Imprevisto</button>`;
+  painel(fora = new Set()) {
+    const abertos = S.occurrences.filter(o => OPEN(o.status) && !fora.has(o.id)).sort((a, b) => (b.status === 'andamento') - (a.status === 'andamento') || (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
     if (!abertos.length) return '';
     const ha = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.floor(m / 1440)} d`; };
     const card = o => {
@@ -72,7 +71,7 @@ const Occ = {
           : `<button class="oc-btn go" data-act="occComecar" data-id="${o.id}">${U.icon('play', 14)} Começar</button>`}</div>
       </div>`;
     };
-    return `<section class="oc-painel"><div class="oc-h"><span>${U.icon('alert', 15)} ${U.plural(abertos.length, 'imprevisto aberto', 'imprevistos abertos')}</span>${novo()}</div>${abertos.map(card).join('')}</section>`;
+    return `<section class="oc-painel"><div class="oc-h"><span>${U.icon('alert', 15)} ${U.plural(abertos.length, 'imprevisto aberto', 'imprevistos abertos')}</span></div>${abertos.map(card).join('')}</section>`;
   },
   /* Começar um imprevisto: vai para a agenda AGORA (30 min, empurrando o resto) e pausa todas as tarefas em execução.
      O aviso diz quantas e quais pausaram; "Desfazer" devolve tarefas, agenda e imprevistos como estavam. */

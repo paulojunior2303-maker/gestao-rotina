@@ -1,30 +1,31 @@
 'use strict';
-/* Gestão de tarefas — cadastro, filtros e alertas de prazo */
+/* Tarefas: organizar o que não é de hoje. Lista (Caixa de entrada, próximos dias, busca) | Mês (planejar os dias).
+   O que é de hoje, está atrasado ou em execução fica só na tela Hoje; a busca encontra tudo. */
 Views.tarefas = {
   title: 'Tarefas', icon: 'tasks', nav: 'Tarefas',
-  fab: { act: 'quickAdd', label: 'Adicionar' },   // o mesmo "+" de todas as telas (Capture)
-  render(params) {
+  aba() { return App.ui.tkAba === 'mes' ? 'mes' : 'lista'; },
+  /* "+": na Lista, sem dia escolhido; no Mês, o dia tocado no calendário */
+  fab() { return { act: 'quickAdd', label: 'Adicionar', data: this.aba() === 'mes' ? { k: Cal.st().sel } : {} }; },
+  render() {
+    const aba = this.aba();
+    const tab = (v, l) => `<button class="in-tab ${aba === v ? 'active' : ''}" id="tk-tab-${v}" role="tab" aria-selected="${aba === v}" aria-controls="tk-painel" data-act="tkAba" data-v="${v}">${l}</button>`;
+    return `<div class="in-tabs" role="tablist" aria-label="Organizar">${tab('lista', 'Lista')}${tab('mes', 'Mês')}</div>
+      <div class="in-painel" id="tk-painel" role="tabpanel" aria-labelledby="tk-tab-${aba}">${aba === 'mes' ? `${GCal.aviso()}<section class="card cal-card cal-home">${Cal.render()}${Cal.day()}</section>` : this.lista()}</div>`;
+  },
+  lista() {
     const f = App.ui.taskF = App.ui.taskF || { q: '', status: 'abertas', priority: '', category: '', period: '', from: '', to: '' };
-    const t = U.today(), we = Cal.ateDomingo(t);
-    const all = S.tasks;
-    const counts = {
-      abertas: all.filter(x => OPEN(x.status)).length,
-      atrasadas: all.filter(D.taskLate).length,
-      andamento: all.filter(x => x.status === 'andamento').length,
-      concluida: all.filter(x => x.status === 'concluida').length,
-      arquivada: all.filter(x => x.status === 'arquivada').length,
-      todas: all.length,
-    };
+    const t = U.today(), all = S.tasks;
+    const feitaHoje = x => x.status === 'concluida' && x.completedAt && U.key(new Date(x.completedAt)) === t;
+    const n = s => all.filter(x => x.status === s).length;
+    const counts = { abertas: all.filter(x => OPEN(x.status) && !Tasks.deHoje(x)).length, concluida: n('concluida') - all.filter(feitaHoje).length, arquivada: n('arquivada'), cancelada: n('cancelada') };
+    const tudo = !!(f.q || f.from || f.to);   // procurou por nome ou por data: vale qualquer tarefa, também as de hoje
     let list = all.filter(x => {
-      if (f.status === 'abertas' && !OPEN(x.status)) return false;
-      if (f.status === 'atrasadas' && !D.taskLate(x)) return false;
-      if (['pendente', 'andamento', 'concluida', 'cancelada', 'arquivada'].includes(f.status) && x.status !== f.status) return false;
+      if (f.status === 'abertas' ? !(OPEN(x.status) || f.q) : x.status !== f.status) return false;
+      if (!tudo && (Tasks.deHoje(x) || feitaHoje(x))) return false;
       if (f.priority && x.priority !== f.priority) return false;
       if (f.category && x.category !== f.category) return false;
       if (f.q) { const q = f.q.toLowerCase(); if (![x.title, x.description, x.notes, x.responsible].some(s => (s || '').toLowerCase().includes(q))) return false; }
-      if (f.period === 'hoje' && x.dueDate !== t) return false;
-      if (f.period === 'semana' && !(x.dueDate >= t && x.dueDate <= we)) return false;
-      if (f.period === 'proximos' && !(x.dueDate >= t && x.dueDate <= U.addDays(t, 7))) return false;
+      if (f.period === 'proximos' && !(x.dueDate > t && x.dueDate <= U.addDays(t, 7))) return false;
       if (f.period === 'semprazo' && x.dueDate) return false;
       if (f.from && !(x.dueDate && x.dueDate >= f.from)) return false;
       if (f.to && !(x.dueDate && x.dueDate <= f.to)) return false;
@@ -35,7 +36,7 @@ Views.tarefas = {
     if (!App.ui.tkVisao) { try { App.ui.tkVisao = localStorage.getItem('ff-tk-visao'); } catch (e) { /* sem LocalStorage (link do claude.ai) */ } }
     const porPrio = (App.ui.tkVisao = App.ui.tkVisao || 'dia') === 'prio';
     const P = x => PRIORITY_RANK[x.priority] ?? 2;
-    list.sort((a, b) => (OPEN(b.status) - OPEN(a.status)) || P(a) - P(b) || (D.taskLate(b) - D.taskLate(a)) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
+    list.sort((a, b) => (OPEN(b.status) - OPEN(a.status)) || P(a) - P(b) || (D.taskLate(b) - D.taskLate(a)) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (a.dueTime || '99').localeCompare(b.dueTime || '99') || (b.createdAt || '').localeCompare(a.createdAt || ''));
 
     const stat = (k, l, cls = '') => `<button class="stat-chip ${cls} ${f.status === k ? 'active' : ''}" aria-pressed="${f.status === k}" data-act="tkStatusF" data-v="${k}"><strong>${counts[k]}</strong><span>${l}</span></button>`;
     const sel = (name, opts, label) => `<select data-change="tkFilter" data-k="${name}" aria-label="${label}"><option value="">${label}</option>${UI.opts(opts, f[name])}</select>`;
@@ -44,65 +45,86 @@ Views.tarefas = {
 
     // Sugestão 1 (lista de papel): linha sem cartão, círculo para concluir, agrupada por quando
     const tm = U.addDays(t, 1), d7 = U.addDays(t, 7);
-    const row = x => Tasks.linha(x, { porPrio, triagem: !x.dueDate && !porPrio });
+    const row = x => Tasks.linha(x, { porPrio, triagem: !x.dueDate && !porPrio && !Tasks.deHoje(x) });
     const fechadas = x => x.status === 'concluida' ? 'feitas' : x.status === 'arquivada' ? 'arquivadas' : 'canceladas';
-    const grupoDe = x => !OPEN(x.status) ? fechadas(x) : x.status === 'andamento' ? 'execucao' : D.taskLate(x) ? 'atrasadas' : Tasks.rapida(x) ? 'rapidas' : !x.dueDate ? 'semdata'
-      : x.dueDate <= t ? 'hoje' : x.dueDate === tm ? 'amanha' : x.dueDate <= d7 ? 'semana' : 'depois';
-    const grupoP = x => !OPEN(x.status) ? fechadas(x) : x.status === 'andamento' ? 'execucao' : 'pr-' + (PRIORITY_RANK[x.priority] === undefined ? 'media' : x.priority);
-    const NOMES = { 'pr-urgente': 'Urgente', 'pr-alta': 'Alta', 'pr-media': 'Média', 'pr-baixa': 'Baixa', execucao: 'Em execução agora', rapidas: `<b>${U.icon('bolt', 13)} Rápidas · até 15 min</b>`, atrasadas: 'Atrasadas', hoje: `Hoje · ${U.WD[U.weekday(t)].replace('-feira', '').toLowerCase()}, ${+t.slice(8)}`, amanha: 'Amanhã', semana: 'Próximos 7 dias', depois: 'Mais adiante', semdata: 'Sem data', arquivadas: 'Arquivadas', feitas: 'Concluídas', canceladas: 'Canceladas' };
+    const grupoDe = x => !OPEN(x.status) ? fechadas(x) : Tasks.deHoje(x) ? 'dehoje' : !x.dueDate ? 'semdata' : x.dueDate === tm ? 'amanha' : x.dueDate <= d7 ? 'semana' : 'depois';
+    const grupoP = x => !OPEN(x.status) ? fechadas(x) : 'pr-' + (PRIORITY_RANK[x.priority] === undefined ? 'media' : x.priority);
+    const NOMES = { 'pr-urgente': 'Urgente', 'pr-alta': 'Alta', 'pr-media': 'Média', 'pr-baixa': 'Baixa', dehoje: 'Em Hoje', amanha: 'Amanhã', semana: 'Próximos 7 dias', depois: 'Mais adiante', semdata: 'Caixa de entrada', arquivadas: 'Arquivadas', feitas: 'Concluídas', canceladas: 'Canceladas' };
     // Na visão por dia, as de prioridade baixa ficam recolhidas ("+ 3 tarefas de prioridade baixa") quando o grupo tem outras mais importantes
-    const RECOLHE = ['hoje', 'amanha', 'semana', 'depois', 'semdata'];
-    const grupos = (ks, l) => ks.map(k => {
+    const RECOLHE = ['amanha', 'semana', 'depois', 'semdata'];
+    const grupos = (ks, l, semNome) => ks.map(k => {
       const it = l.filter(x => (porPrio ? grupoP : grupoDe)(x) === k); if (!it.length) return '';
-      const head = `<div class="tk-grp g-${k}">${NOMES[k]}<span>${it.length}</span></div>`;
+      const head = semNome ? '' : `<div class="tk-grp g-${k}">${NOMES[k]}<span>${it.length}</span></div>`;
       const simples = x => x.priority === 'baixa' && !Tasks.pausada(x);   // a pausada nunca fica escondida: precisa do Retomar à vista
       const imp = it.filter(x => !simples(x)), baixas = it.filter(simples);
       if (porPrio || !RECOLHE.includes(k) || !imp.length || !baixas.length) return head + it.map(row).join('');
       const aberto = (App.ui.tkSimples || {})[k];
       return head + imp.map(row).join('') + `<button class="tk-simples" data-act="tkSimples" data-g="${k}" aria-expanded="${!!aberto}">${aberto ? 'Esconder as de prioridade baixa' : `+ ${U.plural(baixas.length, 'tarefa', 'tarefas')} de prioridade baixa`}</button>` + (aberto ? baixas.map(row).join('') : '');
     }).join('');
-    const ORDEM = porPrio ? ['execucao', 'pr-urgente', 'pr-alta', 'pr-media', 'pr-baixa', 'feitas', 'arquivadas', 'canceladas'] : ['execucao', 'atrasadas', 'hoje', 'rapidas', 'amanha', 'semana', 'depois', 'semdata', 'feitas', 'arquivadas', 'canceladas'];
-    // Foco de hoje (as até 3 mais importantes) no topo da visão por dia; elas saem dos grupos de baixo para não repetir
-    const foco = !porPrio && f.status === 'abertas' && !filtersOn ? Tasks.foco() : { itens: [] };
-    const fIds = new Set(foco.itens.map(x => x.id));
-    const lista = list.filter(x => !fIds.has(x.id));
-    // Sugestão 5: no computador, as abertas em três colunas (Hoje · Depois · Sem data)
+    const FIM = ['feitas', 'arquivadas', 'canceladas'];
+    const ORDEM = porPrio ? ['pr-urgente', 'pr-alta', 'pr-media', 'pr-baixa', ...FIM] : ['dehoje', 'semdata', 'amanha', 'semana', 'depois', ...FIM];
+    // No computador, três colunas: Caixa de entrada · Próximos dias · Mais adiante
     const pc = window.matchMedia && matchMedia('(min-width: 901px)').matches;
-    const colunas = pc && !porPrio && f.status === 'abertas' && list.length;
-    const col = (titulo, sub, ks) => { const n = lista.filter(x => ks.includes(grupoDe(x))).length; return `<section class="tk-col"><header><b>${titulo}</b><span>${sub}</span></header>${n ? grupos(ks, lista) : `<p class="tk-col-vazio">${titulo === 'Hoje' ? 'Nada para hoje.' : 'Nada por aqui.'}</p>`}<button class="tk-add" data-act="quickAdd">+ Adicionar</button></section>`; };
+    const colunas = pc && !porPrio && f.status === 'abertas' && !tudo && list.length;
+    const col = (titulo, sub, ks, add) => { const n = list.filter(x => ks.includes(grupoDe(x))).length; return `<section class="tk-col"><header><b>${titulo}</b><span>${sub}</span></header>${n ? grupos(ks, list, ks.length < 2) : '<p class="tk-col-vazio">Nada por aqui.</p>'}${add === undefined ? '' : `<button class="tk-add" data-act="quickAdd" data-k="${add}">+ Adicionar</button>`}</section>`; };
     const nome = ((S.settings.usuario || '').trim().split(' ')[0]) || '';
     // Sugestão 6: tela vazia com a voz do app
     const vazio = !all.length || (f.status === 'abertas' && !filtersOn && !list.length)
-      ? H.vazio('Nada pendente.', nome ? `Pode respirar, ${U.esc(nome)}.` : 'Calma, Pae.', all.length ? 'Você zerou a lista. Quando aparecer algo, é só anotar ou falar.' : 'Sua lista começa aqui. Anote o que precisa fazer e o app lembra por você.',
-        [['plus', 'Toque no + e escreva em poucas palavras'], ['mic', 'Ou grave um áudio: o app anota sozinho']], counts.concluida ? `${U.plural(counts.concluida, 'tarefa concluída', 'tarefas concluídas')} até agora` : '')
-      : H.empty(f.status === 'atrasadas' && !filtersOn ? 'Nada atrasado. Tudo em dia.' : 'Nenhuma tarefa com esses filtros.');
+      ? H.vazio('Nada para organizar.', nome ? `Pode respirar, ${U.esc(nome)}.` : 'Calma, Pae.', all.length ? 'Tudo já tem dia. O que for de hoje aparece na tela Hoje.' : 'Sua lista começa aqui. Anote o que precisa fazer e o app lembra por você.',
+        [['plus', 'Toque no + e escreva em poucas palavras'], ['mic', 'Ou grave um áudio: o app anota sozinho']], counts.concluida ? `${U.plural(counts.concluida, 'tarefa concluída', 'tarefas concluídas')} até ontem` : '')
+      : H.empty('Nenhuma tarefa com esses filtros.');
+    // O que não aparece aqui de propósito: uma linha só, que leva para Hoje
+    const nHoje = f.status === 'concluida' ? all.filter(feitaHoje).length : f.status === 'abertas' ? all.filter(Tasks.deHoje).length : 0;
+    const emHoje = nHoje && !tudo ? `<button class="tk-emhoje" data-act="goHoje">${U.icon('calendar', 16)}<span>${f.status === 'concluida' ? U.plural(nHoje, 'concluída hoje está', 'concluídas hoje estão') : U.plural(nHoje, 'tarefa de hoje, atrasada ou em execução está', 'tarefas de hoje, atrasadas ou em execução estão')} em <strong>Hoje</strong></span>${U.icon('right', 15)}</button>` : '';
+    const semana = f.period === 'semana' && f.status === 'abertas' && !tudo;
 
     return `
-    ${Occ.painel()}
     <div class="toolbar">
-      <div class="stat-chips tk-abas" role="tablist">${stat('abertas', 'Abertas')}${stat('andamento', 'Em andamento', 'c-blue')}${stat('atrasadas', 'Atrasadas', 'c-red')}${stat('concluida', 'Concluídas', 'c-green')}${counts.arquivada || f.status === 'arquivada' ? stat('arquivada', 'Arquivadas') : ''}${stat('todas', 'Todas')}</div>
+      <div class="stat-chips tk-abas" role="tablist">${stat('abertas', 'A organizar')}${stat('concluida', 'Concluídas', 'c-green')}${counts.arquivada || f.status === 'arquivada' ? stat('arquivada', 'Arquivadas') : ''}${counts.cancelada || f.status === 'cancelada' ? stat('cancelada', 'Canceladas') : ''}</div>
     </div>
     <div class="tk-busca">
-      <input type="search" placeholder="Buscar tarefa ou pessoa" value="${U.esc(f.q)}" data-input="tkSearch" aria-label="Buscar">
+      <input type="search" placeholder="Buscar em todas as tarefas" value="${U.esc(f.q)}" data-input="tkSearch" aria-label="Buscar em todas as tarefas">
       <button class="btn ghost tk-fbtn ${App.ui.taskFOpen ? 'on' : ''}" data-act="tkFiltros" aria-expanded="${App.ui.taskFOpen || nFiltros ? 'true' : 'false'}">${U.icon('filter', 16)} Filtros${nFiltros ? ` <b class="tk-fn">${nFiltros}</b>` : ''}</button>
     </div>
-    <div class="filters card tk-filtros ${App.ui.taskFOpen || nFiltros ? 'aberto' : ''}">
+    <div class="filters card tk-filtros ${App.ui.taskFOpen || (nFiltros && !semana) ? 'aberto' : ''}">
       ${sel('category', H.catOptions(), 'Todas as categorias')}
       ${sel('priority', H.prioOptions(), 'Todas as prioridades')}
-      ${sel('period', [['hoje', 'Prazo hoje'], ['semana', 'De hoje até domingo'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Sem prazo']], 'Qualquer prazo')}
+      ${sel('period', [['semana', 'De hoje até domingo'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Sem data']], 'Qualquer dia')}
       <label class="inline">De <input type="date" value="${f.from}" data-change="tkFilter" data-k="from"></label>
       <label class="inline">Até <input type="date" value="${f.to}" data-change="tkFilter" data-k="to"></label>
       ${filtersOn ? '<button class="btn sm ghost" data-act="tkClear">Limpar filtros</button>' : ''}
     </div>
-    <div class="tk-visao" role="group" aria-label="Organizar as tarefas">${[['dia', 'calendar', 'Por dia'], ['prio', 'flag', 'Por prioridade']].map(([v, ic, l]) => `<button class="${(porPrio ? 'prio' : 'dia') === v ? 'on' : ''}" data-act="tkVisao" data-v="${v}" aria-pressed="${(porPrio ? 'prio' : 'dia') === v}">${U.icon(ic, 14)} ${l}</button>`).join('')}</div>
+    ${semana ? this.ateDomingo(f, row) : `<div class="tk-visao" role="group" aria-label="Organizar as tarefas">${[['dia', 'calendar', 'Por dia'], ['prio', 'flag', 'Por prioridade']].map(([v, ic, l]) => `<button class="${(porPrio ? 'prio' : 'dia') === v ? 'on' : ''}" data-act="tkVisao" data-v="${v}" aria-pressed="${(porPrio ? 'prio' : 'dia') === v}">${U.icon(ic, 14)} ${l}</button>`).join('')}</div>
     ${filtersOn ? `<p class="muted small">${U.plural(list.length, 'tarefa encontrada', 'tarefas encontradas')}</p>` : ''}
-    ${Tasks.focoHtml(foco)}
-    ${colunas ? `<div class="tk-cols">${col('Hoje', U.fmtShort(t), ['execucao', 'atrasadas', 'hoje', 'rapidas'])}${col('Depois', 'próximos dias', ['amanha', 'semana', 'depois'])}${col('Sem data', 'quando der', ['semdata'])}</div>`
-      : `<div class="task-list">${list.length ? grupos(ORDEM, lista) : vazio}</div>`}`;
+    ${colunas ? `<div class="tk-cols">${col('Caixa de entrada', 'sem data', ['semdata'], '')}${col('Próximos dias', 'até ' + U.fmtShort(d7), ['amanha', 'semana'], tm)}${col('Mais adiante', 'depois de ' + U.fmtShort(d7), ['depois'])}</div>`
+      : `<div class="task-list">${list.length ? grupos(ORDEM, list) : vazio}</div>`}${emHoje}`}`;
+  },
+  /* "Até domingo" (número do topo de Hoje): dia por dia, com as repetições que ainda vão chegar. As de hoje entram na conta numa linha só */
+  ateDomingo(f, row) {
+    const t = U.today(), r = Tasks.ateDomingo(), serve = x => (!f.priority || x.priority === f.priority) && (!f.category || x.category === f.category);
+    const dias = U.daysInRange(U.addDays(t, 1), r.fim).map(k => {
+      const l = [...r.itens.filter(x => x.dueDate === k && serve(x)).map(x => [x, row(x)]), ...r.previstas.filter(p => p.k === k && serve(p.x)).map(p => [p.x, Tasks.linhaPrevista(p.x, k)])].sort(([a], [b]) => (a.dueTime || '99').localeCompare(b.dueTime || '99'));
+      return l.length ? `<div class="tk-grp g-dia">${Capture.dia(k)}<span>${l.length}</span></div>${l.map(i => i[1]).join('')}` : '';
+    }).join('');
+    return `<p class="muted small">De hoje até ${Capture.dia(r.fim)}: ${U.plural(r.total, 'tarefa', 'tarefas')}, contando as que se repetem. <button class="link" data-act="tkClear">Ver todas</button></p>
+      ${r.hoje ? `<button class="tk-emhoje" data-act="goHoje">${U.icon('calendar', 16)}<span>${U.plural(r.hoje, 'tarefa de hoje está', 'tarefas de hoje estão')} em <strong>Hoje</strong></span>${U.icon('right', 15)}</button>` : ''}
+      <div class="task-list">${dias || H.empty('Nada marcado de amanhã até domingo.')}</div>`;
   },
 };
 
 const Tasks = {
+  /* É da tela Hoje? Aberta e de hoje, atrasada ou em execução. O resto é de Tarefas: nenhuma aparece nas duas */
+  deHoje(x) { return OPEN(x.status) && (x.status === 'andamento' || !!x.dueDate && x.dueDate <= U.today()); },
+  /* De hoje até domingo: tarefas abertas com dia mais as ocorrências previstas das que se repetem (a de domingo também conta) */
+  ateDomingo() {
+    const t = U.today(), fim = Cal.ateDomingo(t), ab = S.tasks.filter(x => OPEN(x.status) && x.dueDate >= t && x.dueDate <= fim);
+    const previstas = U.daysInRange(U.addDays(t, 1), fim).flatMap(k => this.previstas(k).map(x => ({ x, k })));
+    const hoje = ab.filter(x => x.dueDate === t).length;
+    return { fim, hoje, itens: ab.filter(x => x.dueDate > t), previstas, total: ab.length + previstas.length };
+  },
+  linhaPrevista(x, k) {
+    return `<div class="task prevista"><span class="hj-ic">${U.icon('repeat', 15)}</span><div class="tk-body" role="button" tabindex="0" data-act="tkPrevista" data-id="${x.id}" data-k="${k}"><div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div><div class="tk-meta">${[x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '', 'prevista', x.responsible ? U.esc(x.responsible) : '', this.selo(x)].filter(Boolean).join(' · ')}</div></div></div>`;
+  },
   /* Uma linha da lista (telas Tarefas e Hoje): círculo, título, situação, ▶ e ⋯ */
   linha(x, { porPrio = false, triagem = false } = {}) {
     const t = U.today(), tm = U.addDays(t, 1);
@@ -161,7 +183,7 @@ const Tasks = {
         { name: 'repeat', label: 'Repetir', type: 'select', options: Tasks.REPEAT, value: x.repeat || '', half: true },
         { type: 'html', html: '<div class="tk-dias" hidden></div>' },
         { name: 'description', label: 'Observação', type: 'textarea', rows: 2, value: obs, placeholder: 'Opcional' },
-        { type: 'html', html: `<p class="muted small tk-form-dica">Sem dia, a tarefa fica em “Sem data”.${isNew ? '' : ` Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.`}</p>` },
+        { type: 'html', html: `<p class="muted small tk-form-dica">Sem dia, a tarefa fica na Caixa de entrada.${isNew ? '' : ` Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.`}</p>` },
       ],
       extra: isNew ? [] : [{ label: `${U.icon('trash', 15)} Excluir`, cls: 'ghost danger-text', onClick: (_, m) => { m.close(); Actions.tkDelete({ id: x.id }); } }],
       onSubmit(v) {
@@ -200,15 +222,16 @@ const Tasks = {
     });
     caixa.addEventListener('click', e => { const b = e.target.closest('[data-livre]'); if (b) { fm.elements.dueTime.value = b.dataset.livre; pinta(); } });
   },
-  /* Rápidas (até 15 min, prioridade média/baixa, de hoje ou sem data): ficam juntas para fazer nos intervalos.
+  /* Rápidas (até 15 min, prioridade média/baixa, de hoje e sem horário): ficam juntas para fazer nos intervalos.
      Tarefa grande (1 h ou mais, prioridade alta/urgente): marca para não se perder entre as simples. */
-  rapida(x) { const d = Number(x.dur) || 0, t = U.today(); return x.status === 'pendente' && d > 0 && d <= 15 && !['alta', 'urgente'].includes(x.priority) && (!x.dueDate || x.dueDate === t) && !D.taskLate(x); },
+  rapida(x) { const d = Number(x.dur) || 0, t = U.today(); return x.status === 'pendente' && d > 0 && d <= 15 && !['alta', 'urgente'].includes(x.priority) && x.dueDate === t && !x.dueTime && !D.taskLate(x); },
   grande(x) { return OPEN(x.status) && (Number(x.dur) || 0) >= 60 && ['alta', 'urgente'].includes(x.priority); },
-  /* Foco de hoje (pedido do usuário): até 3 tarefas urgentes/altas de hoje, atrasadas ou sem data, ainda não começadas */
-  foco(fora = new Set()) {   // fora: ids que a tela já mostra em outro lugar (Hoje: "Agora")
+  /* Foco de hoje (pedido do usuário): até 3 tarefas urgentes/altas de hoje ou atrasadas, ainda não começadas.
+     As importantes sem data ficam no topo da Caixa de entrada */
+  foco(fora = new Set()) {   // fora: ids que a tela já mostra em "Agora" e "Próxima"
     const t = U.today();
-    const l = S.tasks.filter(x => !fora.has(x.id) && x.status === 'pendente' && (x.priority === 'urgente' || x.priority === 'alta') && (!x.dueDate || x.dueDate <= t))
-      .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || D.taskLate(b) - D.taskLate(a) || (a.dueDate || t).localeCompare(b.dueDate || t) || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
+    const l = S.tasks.filter(x => !fora.has(x.id) && x.status === 'pendente' && (x.priority === 'urgente' || x.priority === 'alta') && x.dueDate && x.dueDate <= t)
+      .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || D.taskLate(b) - D.taskLate(a) || a.dueDate.localeCompare(b.dueDate) || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
     return { itens: l.slice(0, 3), mais: Math.max(0, l.length - 3) };
   },
   focoHtml({ itens, mais } = this.foco()) {
@@ -221,7 +244,7 @@ const Tasks = {
         <small><span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>${this.grande(x) ? ' · <span class="tk-grande">tarefa grande</span>' : ''} · ${q}${this.pausada(x) ? ' · ' + this.estado(x) : ''}${x.responsible ? ' · ' + U.esc(x.responsible) : ''}${x.repeat ? ' · ' + this.selo(x) : ''}</small></div>${this.iniciar(x)}</div>`;
     };
     return `<section class="tk-foco" aria-label="Foco de hoje"><div class="fc-h"><span>${U.icon('target', 15)} Foco de hoje</span><small>${itens.length === 1 ? 'a mais importante' : `as ${itens.length} mais importantes`}</small></div>
-      ${itens.map(it).join('')}${mais ? `<button class="fc-mais" data-act="tkVerPrio">+ ${U.plural(mais, 'outra importante', 'outras importantes')} · ver por prioridade</button>` : ''}</section>`;
+      ${itens.map(it).join('')}${mais ? `<button class="fc-mais" data-act="hjIr" data-g="hoje">+ ${U.plural(mais, 'outra importante', 'outras importantes')} na lista de hoje</button>` : ''}</section>`;
   },
   /* Explica por que os horários sugeridos mudam com a prioridade (Agenda.livres) */
   livresDica(p) { return p === 'urgente' ? ' <em class="cap-obr">o quanto antes</em>' : p === 'alta' ? ' <em class="cap-obr">mais cedo</em>' : p === 'baixa' ? ' <em class="cap-obr">fim do dia</em>' : ''; },
@@ -280,7 +303,9 @@ const Tasks = {
   /* Aviso curto ao começar com imprevisto aberto. Só avisa: não impede */
   avisoComecar() {
     const oc = Occ.emAndamento() || S.occurrences.find(o => OPEN(o.status));
-    UI.toast(oc ? `Tarefa em execução. O imprevisto “${oc.title}” continua aberto.` : 'Tarefa em execução.');
+    // Começou em Tarefas: ela passa para Hoje, então o aviso diz onde foi parar
+    const emHoje = App.route === 'tarefas' ? { label: 'Ver em Hoje', onClick: () => Actions.goHoje({}) } : undefined;
+    UI.toast(`Tarefa em execução${emHoje ? ': agora está em Hoje' : ''}.${oc ? ` O imprevisto “${oc.title}” continua aberto.` : ''}`, 'ok', emHoje);
   },
   /* "Pausar ou reagendar" (pedido do usuário: no lugar de Cancelar, para a tarefa nunca sumir).
      Um toque resolve: pausar (continua no mesmo dia), mais tarde hoje (+1 h, +2 h ou outro horário) ou outro dia. Sempre com "Desfazer". */
@@ -424,17 +449,17 @@ Object.assign(Actions, {
     const dia = d => `${U.WD[U.weekday(d)].replace('-feira', '').toLowerCase()}, ${U.fmtShort(d)}`;
     UI.sheet(`${x.title} · ${dia(k)}${x.dueTime ? `, às ${x.dueTime}` : ''}`, [
       { label: `Abrir a da vez: ${dia(x.dueDate)}`, hint: `Esta de ${U.fmtShort(k)} ainda vai chegar. Aqui você muda nome, horário ou repetição de todas`, icon: 'edit', onClick: () => Tasks.form(x) },
-      { label: 'Ver em Tarefas', hint: 'Lá a repetida aparece uma vez só, com o selo', icon: 'tasks', onClick: () => App.go('tarefas') },
+      { label: 'Ver em Tarefas', hint: 'Lá a repetida aparece uma vez só, com o selo', icon: 'tasks', onClick: () => Actions.goTasks({ status: 'abertas' }) },
     ]);
   },
-  /* Botões da lista (como na Agenda): ✓ conclui, ↶ reabre, ⋯ mais opções */
+  /* Botões da lista (iguais em Hoje e no Mês): ✓ conclui, ↶ reabre, ⋯ mais opções */
   tkSet({ id, s }) {
     const x = S.tasks.find(y => y.id === id); if (!x) return;
     const { prox, desfazer } = Tasks.mudar(x, s); commit();
     const undo = { label: 'Desfazer conclusão', onClick: desfazer, feito: `Desfeito: “${x.title}” voltou para a lista.` };
     if (s === 'concluida') UI.toast(prox ? `Tarefa concluída: “${x.title}”. A próxima fica para ${U.fmtShort(prox.dueDate)}.` : `Tarefa concluída: “${x.title}”.`, 'ok', undo);
     else if (s === 'cancelada') UI.toast('Tarefa cancelada.');
-    else if (s === 'andamento' && S.occurrences.some(o => OPEN(o.status))) Tasks.avisoComecar();
+    else if (s === 'andamento' && (App.route === 'tarefas' || S.occurrences.some(o => OPEN(o.status)))) Tasks.avisoComecar();
   },
   /* Triagem da caixa de entrada (hoje | amanha | semana | arq). Arquivar não apaga: fica em Tarefas → Arquivadas */
   tkTriar({ id, v }) {
@@ -446,12 +471,12 @@ Object.assign(Actions, {
     const antes = { dueDate: x.dueDate, dueTime: x.dueTime };
     x.dueDate = v === 'hoje' ? U.today() : v === 'amanha' ? U.addDays(U.today(), 1) : Tasks.semanaQueVem(); commit();
     const quando = v === 'hoje' ? 'hoje' : `${v === 'amanha' ? 'amanhã, ' : ''}${U.WD[U.weekday(x.dueDate)].toLowerCase()}, ${U.fmtShort(x.dueDate)}`;
-    UI.toast(`“${x.title}” ficou para ${quando}.`, 'ok', { label: 'Desfazer mudança de dia', feito: `Desfeito: “${x.title}” voltou para Sem data.`, onClick: () => { const y = S.tasks.find(z => z.id === id); if (y) { Object.assign(y, antes); commit(); } } });
+    UI.toast(`“${x.title}” ficou para ${quando}.`, 'ok', { label: 'Desfazer mudança de dia', feito: `Desfeito: “${x.title}” voltou para a Caixa de entrada.`, onClick: () => { const y = S.tasks.find(z => z.id === id); if (y) { Object.assign(y, antes); commit(); } } });
   },
   tkDesarquivar({ id }) {
     const x = S.tasks.find(y => y.id === id); if (!x) return;
     Tasks.setStatus(x, 'pendente'); if (App.ui.taskF) App.ui.taskF.status = 'abertas'; commit();
-    UI.toast(`“${x.title}” voltou para ${x.dueDate ? 'a lista' : 'Sem data'}.`);
+    UI.toast(`“${x.title}” voltou para ${x.dueDate ? 'a lista' : 'a Caixa de entrada'}.`);
   },
   tkPausar({ id }) {
     const x = S.tasks.find(y => y.id === id); if (!x || x.status !== 'andamento') return;
@@ -482,8 +507,8 @@ Object.assign(Actions, {
   tkFiltros() { App.ui.taskFOpen = !App.ui.taskFOpen; App.render(); },
   tkVisao({ v }) { App.ui.tkVisao = v === 'prio' ? 'prio' : 'dia'; try { localStorage.setItem('ff-tk-visao', App.ui.tkVisao); } catch (e) { /* ignora */ } App.render(); },
   tkSimples({ g }) { App.ui.tkSimples = { ...(App.ui.tkSimples || {}), [g]: !(App.ui.tkSimples || {})[g] }; App.render(); },
-  /* Tarefas sem data (saíram do Calendário): abre Tarefas só com elas */
-  tkSemData() { App.ui.tkVisao = 'dia'; App.ui.taskF = { q: '', status: 'abertas', priority: '', category: '', period: 'semprazo', from: '', to: '' }; App.go('tarefas'); },
-  tkVerPrio() { Actions.tkVisao({ v: 'prio' }); Actions.goTasks({ status: 'abertas' }); },
+  tkAba({ v }) { App.ui.tkAba = v; App.render({ resetScroll: true }); },
+  /* Caixa de entrada: é a primeira parte da Lista */
+  tkSemData() { App.ui.tkVisao = 'dia'; Actions.goTasks({ status: 'abertas' }); },
   tkClear() { Object.assign(App.ui.taskF, { q: '', priority: '', category: '', period: '', from: '', to: '' }); App.render(); },
 });

@@ -131,10 +131,9 @@ const Reminders = {
       return;
     }
     // Toque no aviso: abre a tela relacionada
-    const go = { tarefa: 'tarefas', imprevisto: 'imprevistos', resumo: 'dashboard' }[x.kind];
-    if (x.kind === 'resumo') App.ui.inicio = 'hoje';   // "Seu dia" abre na aba Hoje
-    if (go) App.go(go);
-    else if (x.kind === 'evento') { const e = S.events.find(e => e.id === x.id); if (e) { App.go('mensal'); setTimeout(() => Events.view(e), 200); } }
+    if (x.kind === 'tarefa') { const y = S.tasks.find(t => t.id === x.id); if (!y || Tasks.deHoje(y)) App.go('dashboard'); else Actions.goTasks({ status: 'abertas' }); }   // na tela em que ela está
+    else if (['imprevisto', 'resumo'].includes(x.kind)) App.go('dashboard');
+    else if (x.kind === 'evento') { const e = S.events.find(e => e.id === x.id); if (e) { App.go('dashboard'); setTimeout(() => Events.view(e), 200); } }
   },
 
   /* Ligar: pede a permissão de notificações (Android 13+ ou navegador) */

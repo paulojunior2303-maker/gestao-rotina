@@ -853,7 +853,6 @@ body.intro .day-card { animation-delay: .14s; }
 .calx-dots i { width: 6px; height: 6px; border-radius: 50%; }
 .calx-dots i.more { background: var(--muted); }
 .calx-dots i.late { box-shadow: 0 0 0 1.5px var(--red); }
-.calx-week .calx-d { min-height: 150px; }
 .t-reuniao { border-color: var(--t-reuniao) !important; } i.t-reuniao, .legend i.t-reuniao { background: var(--t-reuniao); }
 :root { --t-reuniao: #c77deb; }
 :root[data-theme="dark"] { --t-reuniao: #e29cf5; }
@@ -889,14 +888,7 @@ body.intro .day-card { animation-delay: .14s; }
 .mt-tabs .tab { padding: 7px 18px; font-size: 13.5px; }
 .tab-n { font-size: 11.5px; font-weight: 600; min-width: 20px; padding: 0 6px; line-height: 18px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 /* Agenda (tela única) */
-.ag-cal { padding-bottom: 14px; }
-.calx-exp { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; padding: 6px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 560; cursor: pointer; border-radius: 10px; }
-.calx-exp:hover { color: var(--text); background: var(--surface-2); }
 .ag-day { display: flex; flex-direction: column; gap: 12px; }
-.ag-head { display: flex; align-items: flex-end; gap: 12px; }
-.ag-head-t small { font-size: 12.5px; }
-.ag-head-t h2 { margin: 1px 0 2px; font-size: 22px; }
-.ag-head-t p { margin: 0; }
 .blk-it { min-height: 54px; cursor: pointer; }
 .blk-it .blk-time strong { font-size: 14.5px; }
 .blk-it .blk-head { margin-bottom: 2px; }
@@ -948,7 +940,6 @@ body.intro .day-card { animation-delay: .14s; }
   .calx-h { gap: 4px; }
   .calx-grid, .calx-wd { gap: 2px; }
   .calx-d { min-height: 50px; padding: 4px 2px; align-items: center; border-radius: 9px; }
-  .calx-week .calx-d { min-height: 64px; }
   .calx-dots { display: flex; }
   .calx-day-h h2 { font-size: 19px; }
   .mt-tabs { align-self: stretch; display: flex; }
@@ -1175,7 +1166,6 @@ body.intro .day-card { animation-delay: .14s; }
 /* Polimento (skill impeccable): abas, "Ver o mês inteiro", atalhos das Configurações e links dentro de avisos com área de toque maior no celular */
 @media (max-width: 900px) {
   .tab { min-height: 40px; }
-  .calx-exp { min-height: 44px; }
   .cfg-nav a { padding: 10px 14px; }
   .alert .link { display: inline-block; padding: 10px 4px; margin: -10px -4px; }
   .btn:not(.sm) { min-height: 44px; }
@@ -1190,7 +1180,6 @@ body.intro .day-card { animation-delay: .14s; }
 .calx-it-time { display: flex; flex-direction: column; line-height: 1.25; }
 .calx-it-time small { font-weight: 500; color: var(--muted); font-size: 11.5px; }
 .calx-it .icon-btn { flex: none; margin: -6px -6px -6px 0; }
-.ag-head .ag-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 /* Formulário de tarefa enxuto: dois campos por linha também no celular */
 .form-grid:has(.tk-form-dica) { grid-template-columns: 1fr 1fr; gap: 12px 10px; }
 .tk-form-dica { margin: 0; }
@@ -1284,8 +1273,6 @@ body.intro .day-card { animation-delay: .14s; }
 .calx-it.late { border-color: transparent; }
 .calx-it.late .calx-it-time, .calx-it.late .calx-it-time small { color: var(--red-text); }
 .calx-it.done, .calx-it.ok { background: transparent; }
-.calx-agora { margin-bottom: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 26%, var(--surface)), var(--surface) 75%); box-shadow: inset 3px 0 0 var(--accent); }
-.calx-agora .calx-it-time { color: var(--lilac); }
 .calx-tag { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--lilac); }
 .calx-it .tk-ck, .blk-it .tk-ck { margin: 0 4px 0 0; }
 .tk-ck.feito { background: var(--accent); border-color: var(--accent); }
@@ -1297,20 +1284,15 @@ body.intro .day-card { animation-delay: .14s; }
 .blk.st-andamento { border-color: transparent; }
 .timeline > .blk-it.t-tarefa:not(.st-concluida) { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent); }
 .timeline > .blk-it.t-tarefa.late { border-color: var(--red-border); }
-.ag-semhora .blk-it { border-color: transparent; background: var(--surface); }
-.ag-semhora .blk-it.st-concluida { background: transparent; }
 .ag-agora { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--red); z-index: 1; pointer-events: none; }
 .ag-agora::before { content: ""; position: absolute; left: -1px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
 .ag-livre { position: relative; display: flex; align-items: center; padding-left: 86px; color: var(--muted); font-size: 12px; opacity: .8; }
 .ag-livre span { border-left: 1px dashed var(--border-strong); padding-left: 10px; height: 100%; display: flex; align-items: center; }
-.ag-semhora { display: flex; flex-direction: column; gap: 4px; padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
-.ag-semhora-h { font-size: 11.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 2px 2px 4px; }
-.ag-semhora .blk-it { min-height: 50px; }
 .ag-agora { z-index: 0; }
 .blk > .blk-time, .blk > .blk-body, .blk > .blk-actions { position: relative; z-index: 1; }
 .blk-actions .tk-ck { margin-right: 6px; }
 /* As cores por tipo (.t-tarefa etc.) usam !important na borda: na lista do dia e na agenda, só o "agora" e o atrasado ganham cor */
-.calx-it[class*="t-"], .ag-semhora .blk-it[class*="t-"] { border-color: transparent !important; }
+.calx-it[class*="t-"] { border-color: transparent !important; }
 .calx-it[class*="t-"]:hover { border-color: var(--border-strong) !important; }
 .timeline > .blk-it.t-tarefa:not(.st-concluida) { border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important; }
 .timeline > .blk-it.t-tarefa.late { border-color: var(--red-border) !important; }
@@ -1398,9 +1380,6 @@ body.intro .day-card { animation-delay: .14s; }
 .oc-painel { display: flex; flex-direction: column; gap: 8px; }
 .oc-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--red-text); }
 .oc-h > span { display: inline-flex; align-items: center; gap: 6px; }
-.oc-novo { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--red) 55%, transparent);
-  background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red-text); font: inherit; font-size: 13px; font-weight: 650; letter-spacing: 0; text-transform: none; cursor: pointer; }
-.oc-novo:hover { background: color-mix(in srgb, var(--red) 22%, transparent); }
 .oc-card { display: flex; align-items: center; gap: 12px; padding: 16px 14px 16px 18px; border-radius: 16px;
   background: linear-gradient(100deg, color-mix(in srgb, var(--red) 26%, var(--surface)), color-mix(in srgb, var(--red) 9%, var(--surface)) 80%);
   border: 1px solid color-mix(in srgb, var(--red) 45%, transparent); box-shadow: inset 4px 0 0 var(--red); }
@@ -1454,17 +1433,9 @@ body.intro .day-card { animation-delay: .14s; }
 .tk-grp.g-rapidas b { display: inline-flex; align-items: center; gap: 5px; font-weight: inherit; }
 .tk-grande { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 99px; font-size: 11.5px; font-weight: 650; letter-spacing: .01em;
   color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
-/* Tarefas sem data fora do calendário (pedido do usuário): uma linha só no dia de hoje */
-.calx-semdata { display: flex; align-items: center; gap: 10px; width: 100%; margin: 8px 0; padding: 10px 12px; min-height: 48px; border-radius: 11px;
-  border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.calx-semdata:hover { border-color: var(--border-strong); }
-.calx-semdata > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.calx-semdata strong { font-size: 14px; font-weight: 600; }
-.calx-semdata small { font-size: 12.5px; color: var(--muted); }
-.calx-semdata > .ic:first-child { color: var(--muted); }
 
 
-/* ===== Tela inicial: abas Hoje | Mês (issue #2, Fase 2) ===== */
+/* ===== Hoje (topo, números) e o alternador Lista | Mês de Tarefas ===== */
 .in-topo { display: flex; flex-direction: column; gap: 12px; }
 .in-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 13px; background: var(--surface); border: 1px solid var(--border); }
 .in-tab { min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
@@ -1491,8 +1462,6 @@ body.intro .day-card { animation-delay: .14s; }
 .hj-tag { font-size: 12px; font-weight: 650; color: var(--tinta-roxa); }
 .hj-ag.prox .hj-tag { color: var(--muted); } .hj-ag.oc .hj-tag { color: var(--red-text); }
 .hj-ic { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: var(--muted); }
-.hj-lista .hj-ev { --fx: var(--t-evento); }
-.hj-ev.passou .tk-title { color: var(--muted); }
 .hj-dobra-b { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .hj-dobra-b:hover { border-color: var(--border-strong); }
 .hj-dobra-b > .ic { color: var(--muted); flex: none; }
@@ -1517,7 +1486,6 @@ body.intro .day-card { animation-delay: .14s; }
 :root[data-contraste="alto"] { --t-google: #1f5a96; }
 .calx-dots i.t-google, i.t-google, .legend i.t-google { background: var(--t-google); }
 .calx-it.t-google::before { background: var(--t-google); }
-.hj-lista .hj-google { --fx: var(--t-google); }
 .gc-aviso { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 10px; color: var(--muted); font-size: 13px; }
 .gc-aviso span { flex: 1; min-width: 0; }
 .gc-aviso .btn { min-height: 44px; }
@@ -1554,13 +1522,10 @@ body.intro .day-card { animation-delay: .14s; }
 .calx-dots { display: flex; align-items: center; min-height: 16px; }
 .calx-dots b { min-width: 20px; padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--text) 13%, transparent); color: var(--text-2); font-size: 11px; font-weight: 650; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
 .calx-dots b.late { background: var(--red-bg); color: var(--red-text); }
-.calx-d, .calx-week .calx-d { min-height: 62px; align-items: center; }
-.ag-cal .calx { padding-bottom: 8px; }
+.calx-d { min-height: 62px; align-items: center; }
 @media (max-width: 900px) {
-  .calx-d, .calx-week .calx-d { min-height: 46px; padding: 2px; gap: 1px; }
+  .calx-d { min-height: 46px; padding: 2px; gap: 1px; }
   .cal-home .calx { padding-top: 8px; } .cal-home .calx-h { margin-bottom: 4px; }
-  .ag-cal .calx { padding-top: 8px; } .ag-cal .calx-h { margin-bottom: 2px; }
-  .calx-exp { margin-top: 0; }
 }
 /* Aviso da Agenda numa linha: ícone ao lado do texto */
 .ag-day > .alert { flex-wrap: nowrap; padding: 10px 12px; }
@@ -1589,6 +1554,38 @@ body.intro .day-card { animation-delay: .14s; }
 input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 
 .cfg-g .row-actions + p, .cfg .row-actions + p { margin-top: 10px; }
-.ag-cal { padding-bottom: 0; }
 @media (min-width: 901px) { .tk-tri { flex-wrap: wrap; } .tk-col .tk-tri { padding-left: 0; } .tk-col .tk-tri button { padding: 4px 9px; } }
 .hj-tag .dl-late { background: none; padding: 0; }   /* selo "atrasada" no cartão Agora/Próxima: só a cor */
+
+/* Hoje: linha do tempo (fechada, os próximos; aberta, o dia inteiro) */
+.hj-tl { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); scroll-margin-top: 76px; }
+.hj-tl-h { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.hj-tl-h > .ic { flex: none; color: var(--muted); }
+.hj-tl-h span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hj-tl-h strong { font-size: 14.5px; font-weight: 600; }
+.hj-tl-h small { font-size: 12.5px; color: var(--muted); }
+.hj-tl-h em { flex: none; font-style: normal; font-size: 13px; font-weight: 600; color: var(--tinta-roxa); }
+.hj-tl-i { display: flex; align-items: baseline; gap: 12px; margin: 0 14px; padding: 9px 0 9px 11px; border-top: 1px solid var(--line); font-size: 14px; position: relative; }
+.hj-tl-i::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: var(--c); }
+.hj-tl-i b { flex: none; min-width: 42px; font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.hj-tl-i span { min-width: 0; overflow-wrap: anywhere; }
+.hj-tl-i small { margin-left: 8px; font-size: 12.5px; color: var(--muted); }
+.hj-tl .gc-aviso { margin: 0 14px; }
+.hj-tl .ag-day { padding: 4px 12px 14px; }
+.hj-dobra .ag-day { padding-top: 10px; }
+.ag-btns { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.ag-btns p { flex: 1 1 140px; margin: 0; }
+/* O que já está na lista da tela: só o horário ocupado, sem repetir o nome */
+.ag-tar { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; border: 1px dashed var(--border-strong); border-radius: 11px; color: var(--muted); font-size: 13px; cursor: pointer; }
+.ag-tar b { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ag-tar span:not(.badge) { flex: 1; min-width: 0; }
+.hj-hist { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; font-size: 13.5px; }
+/* Tarefas: linha que leva ao que está em Hoje */
+.tk-emhoje { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 10px 0 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.tk-emhoje:hover { border-color: var(--border-strong); }
+.tk-emhoje > .ic { flex: none; color: var(--muted); }
+.tk-emhoje span { flex: 1; min-width: 0; }
+.task.prevista { background: none; border-style: dashed; }
+#mes-dia { scroll-margin-top: 76px; }
+/* Agora: no celular, Pausar fica só com o ícone (o nome da tarefa precisa do espaço; o ⋯ tem o resto) */
+@media (max-width: 900px) { .hj-ag .tk-pausa span { display: none; } .hj-ag .tk-pausa { min-width: 44px; justify-content: center; padding-inline: 0; } }

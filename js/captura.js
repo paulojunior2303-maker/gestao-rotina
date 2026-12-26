@@ -274,7 +274,7 @@ const Capture = {
         <label><span class="cap-l">Prioridade</span><select id="cap-oprio" name="priority" class="cap-sel">${UI.opts(H.prioOptions(), st.oprio)}</select></label>
         <label class="cap-l" for="cap-obs">Observação</label><textarea id="cap-obs" class="cap-obs" rows="1" placeholder="Opcional">${U.esc(st.obs)}</textarea>`
         : `<button type="button" class="link cap-det" data-det>Acrescentar detalhes</button>${st.who ? `<span class="muted small">Quem resolve: ${U.esc(st.who)}</span>` : ''}`;
-      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> na tela de Imprevistos.</p>${det}`;
+      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> no histórico de imprevistos (fim da tela Hoje).</p>${det}`;
       return `<span class="cap-l">Vai tomar quanto tempo?</span>
         <div class="cap-chips">${Capture.DURS.map(([v, l]) => btn('dur', v, l, st.dur === v)).join('')}${Capture.DURS.some(([v]) => v === st.dur) || !st.dur ? '' : btn('dur', st.dur, U.fmtDur(st.dur), true)}${btn('dur', 0, 'Só anotar', !st.dur)}</div>
         ${st.dur ? `<div class="cap-prev">${prevHtml()}</div>` : ''}
@@ -392,7 +392,7 @@ const Capture = {
     const nb = x.dueDate >= t && x.dueTime && x.dur ? Cal.batem(x.dueDate, { start: x.dueTime, end: Cal.fimTarefa(x) }).length : 0;
     const chips = x.repeat ? [] : [['Hoje', t], ['Amanhã', U.addDays(t, 1)], ['Sem data', '']].map(([label, d]) => ({ label, on: x.dueDate === d, onClick: () => mover(d, d ? orig.dueTime : '', true) }));
     // Tarefa com horário que bate com a rotina: continua avisando e oferecendo reorganizar
-    if (nb) chips.push({ label: 'Reorganizar', onClick: () => { App.ui.agendaDate = x.dueDate; if (App.route !== 'agenda') App.go('agenda'); setTimeout(() => Replan.open(x.dueDate), 200); } });
+    if (nb) chips.push({ label: 'Reorganizar', onClick: () => { Agenda.abrir(x.dueDate); setTimeout(() => Replan.open(x.dueDate), 200); } });
     const msg = `${mudou ? 'Mudou para' : 'Tarefa salva:'} ${Capture.onde(x)}${mudou && !x.dueDate && orig.dueTime ? ` (saiu o horário ${orig.dueTime})` : ''}${x.repeat ? ` · ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : ''}.${OPEN(x.status) && x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin() ? ' Esse horário já passou.' : ''}${nb ? ` Bate com ${U.plural(nb, 'atividade', 'atividades')} da rotina.` : ''}`;
     UI.toast(msg, nb ? 'warn' : 'ok', mudou ? { label: 'Desfazer mudança de dia', feito: `Desfeito: “${x.title}” voltou para ${Capture.onde(orig)}.`, onClick: () => { const y = achar(); if (y) { Object.assign(y, { dueDate: orig.dueDate, dueTime: orig.dueTime }); commit(); } } }
       : { label: 'Desfazer criação', feito: `Desfeito: “${x.title}” não foi salva.`, onClick: () => {

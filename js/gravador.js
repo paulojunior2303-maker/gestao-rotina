@@ -699,7 +699,7 @@ Object.assign(Actions, {
   gvItApply({ id }) {
     const g = Gravador.find(id); if (!g) return;
     const n = Gravador.aplicar(g); commit();
-    UI.toast(`${U.plural(n, 'item anotado', 'itens anotados')} no app.`, 'ok', { label: 'Ver agenda', onClick: () => { App.ui.agendaDate = D.nextWorkday(g.date); App.go('agenda'); } });
+    UI.toast(`${U.plural(n, 'item anotado', 'itens anotados')} no app.`, 'ok', { label: 'Ver agenda', onClick: () => Agenda.abrir(D.nextWorkday(g.date)) });
   },
   gvTela() { Gravador.tela(); },
   gvOpen({ id }) { App.ui.gvId = id; if (App.route !== 'gravacoes') App.go('gravacoes'); else { App.render(); window.scrollTo(0, 0); } },
@@ -712,7 +712,7 @@ Object.assign(Actions, {
     const g = Gravador.find(id); if (!g) return;
     (g.combinados || []).forEach(title => S.tasks.push({ id: U.uid(), title, description: `${g.tipo === 'feedback' ? 'Acordo do feedback' : 'Combinado da reunião'} "${Gravador.nome(g)}" (${U.fmtShort(g.date)}).`, category: g.tipo === 'feedback' ? 'equipe' : 'administrativo', priority: 'media', status: 'pendente', responsible: g.tipo === 'feedback' ? g.pessoa : '', createdAt: new Date().toISOString(), startDate: U.today(), dueDate: '', dueTime: '', notes: '' }));
     g.tarefas = (g.combinados || []).length; commit();
-    UI.toast(`${U.plural(g.tarefas, 'tarefa criada', 'tarefas criadas')}.`, 'ok', { label: 'Ver', onClick: () => App.go('tarefas') });
+    UI.toast(`${U.plural(g.tarefas, 'tarefa criada', 'tarefas criadas')}.`, 'ok', { label: 'Ver', onClick: () => Actions.goTasks({ status: 'abertas' }) });
   },
   async gvDown({ id, n }) { const a = await AudioDB.get('partes', [id, +n]); if (a && a.blob) U.download(`gravacao-${Gravador.find(id).date}-parte${+n + 1}.${/mp4/.test(a.mime) ? 'm4a' : /ogg/.test(a.mime) ? 'ogg' : 'webm'}`, a.blob); },
   gvDelAudio({ id }) { const g = Gravador.find(id); UI.confirm('Apagar o áudio desta gravação? A transcrição e o resumo continuam.', () => Gravador.apagarAudio(g).then(() => UI.toast('Áudio apagado.')), { danger: true, okLabel: 'Apagar áudio' }); },

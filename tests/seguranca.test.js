@@ -26,9 +26,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // Dados de fora com HTML escondido em campos de máquina
   const s = await p.evaluate(() => {
     const d = Store.defaults();
-    d.tasks.push({ id: 'x"><img src=x onerror=window.__x=2>', title: '<b>título</b>', status: 'pendente"onclick="x', priority: 'media', category: 'administrativo', dueDate: U.today(), dueTime: '09:00', createdAt: new Date().toISOString() });
+    d.tasks.push({ id: 'x"><img src=x onerror=window.__x=2>', title: '<b>título</b>', status: 'pendente"onclick="x', priority: 'media', category: 'administrativo', dueDate: U.addDays(U.today(), 1), dueTime: '09:00', createdAt: new Date().toISOString() });
     d.settings.categories[0].color = 'red;"><script>window.__x=3</script>';
-    Store.replace(d); Actions.goTasks({ status: 'todas' });
+    Store.replace(d); Actions.goTasks({ status: 'abertas' }); App.ui.taskF.q = 'título'; App.render();
     return { id: S.tasks[0].id, st: S.tasks[0].status, cor: S.settings.categories[0].color, title: S.tasks[0].title, hora: S.tasks[0].dueTime };
   });
   await p.waitForTimeout(400);

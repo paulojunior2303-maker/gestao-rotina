@@ -220,7 +220,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // Aparece na lista de Tarefas, em "Sem data"; editar não obriga dia nem horário e não inventa um
   await go('tarefas'); await p.tap('#fab'); await W();
   await p.locator(`${M} #cap-t`).fill('Revisar contrato'); await p.tap(`${M} [data-save]`); await W();
-  check(await p.locator('.tk-grp.g-semdata ~ .task', { hasText: 'Revisar contrato' }).count() === 1, 'a tarefa aparece em Tarefas, no grupo "Sem data"');
+  check(await p.locator('.tk-grp.g-semdata ~ .task', { hasText: 'Revisar contrato' }).count() === 1, 'a tarefa aparece em Tarefas, na Caixa de entrada');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   await p.locator('.task', { hasText: 'Revisar contrato' }).locator('.tk-body').tap(); await W(400);
   check(await p.inputValue(`${M} [name=dueDate]`) === '' && await p.locator(`${M} .tk-livres`).isHidden(), 'editar tarefa sem data: o dia abre vazio');
@@ -246,39 +246,38 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { S.tasks.push({ id: 'atr1', title: 'Relatório atrasado', status: 'pendente', dueDate: '2026-11-10', dueTime: '', priority: 'media', category: 'administrativo', createdAt: new Date().toISOString() }); commit(); });
 
   // ---- Tudo aparece na Agenda e no Calendário de hoje
-  await go('agenda');
-  const agTxt = await p.textContent('.timeline');
-  check(agTxt.includes('Ligar para fornecedor') && agTxt.includes('16:30') && agTxt.includes('Enviar orçamento') === false, 'Agenda de hoje mostra a tarefa com horário (16:15–16:30)');
-  check(!agTxt.includes('Organizar o almoxarifado') && (await p.textContent('.calx-semdata')).includes('tarefa sem data') && agTxt.includes('Relatório atrasado') && agTxt.includes('Era10/11'), 'Agenda de hoje mostra a atrasada; a sem data fica numa linha só');
-  check((await p.textContent('.ag-head')).includes('tarefas a fazer'), 'resumo do dia conta as tarefas a fazer');
+  await go('dashboard'); await p.evaluate(() => { App.ui.hjTl = true; App.render(); }); await W();
+  const hjTxt = await p.textContent('.hj'), agTxt = await p.textContent('.timeline');
+  check(hjTxt.split('Ligar para fornecedor').length === 2 && agTxt.includes('16:15 – 16:30') && !agTxt.includes('Ligar para fornecedor'), 'Hoje mostra a tarefa com horário uma vez; a linha do tempo só diz que 16:15–16:30 está ocupado');
+  check(!hjTxt.includes('Organizar o almoxarifado') && (await p.textContent('.g-atrasadas ~ .task')).includes('Relatório atrasado'), 'Hoje mostra a atrasada; a sem data fica em Tarefas');
   await p.screenshot({ path: OUT + '/captura-agenda-tarefas.png', fullPage: true });
   // Fase 3 (issue #2): antes o imprevisto em andamento impedia começar ("Resolva primeiro o imprevisto"); agora só avisa
   const ocRun = await p.evaluate(() => (S.occurrences.find(o => o.status === 'andamento') || {}).title || '');
-  check(ocRun && await p.locator('.oc-card.run').count() === 1, 'imprevisto em andamento aparece em destaque no topo da Agenda');
-  await p.tap('.blk-it:has-text("Relatório atrasado") .tk-ini'); await W();
-  check((await st()).tasks.find(x => x.id === 'atr1').status === 'andamento' && await p.locator('.blk-it.run:has-text("Relatório atrasado")').count() === 1, 'com imprevisto em andamento, ▶ na Agenda começa a tarefa e ela fica destacada');
+  check(ocRun && await p.locator('.hj-ag.oc').count() === 1, 'imprevisto em andamento aparece em destaque no topo de Hoje');
+  await p.tap('.task:has-text("Relatório atrasado") .tk-ini'); await W();
+  check((await st()).tasks.find(x => x.id === 'atr1').status === 'andamento' && await p.locator('.hj-ag:has-text("Relatório atrasado")').count() === 1, 'com imprevisto em andamento, ▶ em Hoje começa a tarefa e ela vai para Agora');
   check((await p.locator('.toast').last().textContent()).includes(`O imprevisto “${ocRun}” continua aberto`), '…e o aviso curto só lembra do imprevisto');
-  await p.tap('.blk-it:has-text("Relatório atrasado") .tk-ck'); await W();
+  await p.tap('.hj-ag:has-text("Relatório atrasado") .tk-ck'); await W();
   s = await st();
-  check(s.tasks.find(x => x.id === 'atr1').status === 'concluida' && s.occurrences.some(o => o.status === 'andamento'), 'círculo na Agenda conclui a tarefa com o imprevisto ainda aberto');
-  await p.tap('.oc-card.run [data-s=concluida]'); await W();
-  check(!(await p.textContent('.timeline')).includes('Relatório atrasado'), 'tarefa atrasada concluída sai de hoje');
-  await go('dashboard'); await p.tap('.in-tab[data-v=mes]'); await W();
+  check(s.tasks.find(x => x.id === 'atr1').status === 'concluida' && s.occurrences.some(o => o.status === 'andamento'), 'círculo em Hoje conclui a tarefa com o imprevisto ainda aberto');
+  await p.tap('.hj-ag.oc [data-act=occStatus][data-s=concluida]'); await W();
+  check(!(await p.textContent('.hj')).includes('Relatório atrasado'), 'tarefa atrasada concluída sai de hoje');
+  // Outro dia: a tarefa aparece no Mês, com ▶ e círculo afastados
+  await p.evaluate(() => { const x = S.tasks.find(t => t.title.includes('Ligar para fornecedor')); x.dueDate = '2026-11-12'; commit(); Agenda.abrir('2026-11-12'); }); await W();
   const calTxt = await p.textContent('.calx-day');
-  check(calTxt.includes('Ligar para fornecedor') && !calTxt.includes('Organizar o almoxarifado') && calTxt.includes('1 tarefa sem data'), 'Calendário de hoje mostra as mesmas tarefas (sem data só na linha de resumo)');
+  check(calTxt.includes('Ligar para fornecedor') && !calTxt.includes('Organizar o almoxarifado'), 'Mês mostra a tarefa no dia dela, e nada sem data');
   const area = await p.locator('.calx-it:has-text("Ligar para fornecedor")').evaluate(e => { const c = e.querySelector('.tk-ck').getBoundingClientRect(), i = e.querySelector('.tk-ini').getBoundingClientRect(); return Math.round((c.left - 10) - (i.right + 4)); });
-  check(area >= 6, `Calendário tem o ▶ para começar, com espaço vazio (${area} px) entre as áreas de toque dele e do círculo`);
+  check(area >= 6, `Mês tem o ▶ para começar, com espaço vazio (${area} px) entre as áreas de toque dele e do círculo`);
   await p.tap('.calx-it:has-text("Ligar para fornecedor") .tk-ck'); await W();   // Fase 3: antes precisava do ▶ primeiro
-  check((await st()).tasks.find(x => x.title.includes('Ligar para fornecedor')).status === 'concluida' && await p.locator(`${M}`).count() === 0, 'um toque no círculo do Calendário conclui sem começar antes e sem abrir o formulário');
-  await go('agenda');
+  check((await st()).tasks.find(x => x.title.includes('Ligar para fornecedor')).status === 'concluida' && await p.locator(`${M}`).count() === 0, 'um toque no círculo do Mês conclui sem começar antes e sem abrir o formulário');
+  await p.evaluate(() => { const x = S.tasks.find(t => t.title.includes('Ligar para fornecedor')); x.dueDate = U.today(); App.ui.tkAba = 'lista'; commit(); Agenda.abrir(); }); await W();
   check(await p.locator('[data-act=agBreak]').count() === 0, 'intervalo fixo: sem botão de intervalo');
   await p.evaluate(() => { S.settings.breakMode = 'flexivel'; S.days = {}; commit(); App.render(); });
-  check(await p.locator('.ag-head [data-act=agBreak]').count() === 1, 'intervalo flexível: "Intervalo agora" no topo da Agenda');
+  check(await p.locator('.ag-btns [data-act=agBreak]').count() === 1, 'intervalo flexível: "Intervalo agora" na linha do tempo');
   await p.evaluate(() => { S.settings.breakMode = 'fixo'; S.days = {}; commit(); App.render(); });
 
   // ---- Outro dia escolhido: salva naquele dia e mostra a data no título (o texto, se tiver data, vale mais)
-  await go('agenda');
-  await p.evaluate(() => { App.ui.agendaDate = '2026-11-16'; App.render(); });
+  await p.evaluate(() => Agenda.abrir('2026-11-16')); await W();
   await p.tap('#fab'); await W();
   check((await p.textContent(`${M} .modal-head h2`)) === 'Adicionar em segunda, 16/11' && (await p.textContent(`${M} .cap-lido`)).includes('segunda-feira, 16 de novembro'), 'dia futuro: a data aparece no título e na linha');
   await p.locator(`${M} #cap-t`).fill('Conferir NVR amanhã'); await W(100);

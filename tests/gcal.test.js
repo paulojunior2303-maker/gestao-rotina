@@ -149,7 +149,7 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   check(await p.evaluate(() => Cal.itemsOn('2026-11-11').filter(i => i.label === 'Tarefa minha').length) === 1, 'o que o app enviou não volta repetido');
   check(await p.evaluate(() => !JSON.stringify(S).includes('Dentista') && !JSON.stringify(Fire.split(S)).includes('Dentista')), 'os eventos do Google não entram nos dados, na conta nem no backup');
   await p.evaluate(() => App.go('dashboard')); await W(p);
-  check(/Próxima[\s\S]*Dentista/.test(await p.textContent('.hj-agora')) && (await p.textContent('.hj-lista')).includes('<img'), 'Hoje: o próximo compromisso pode ser do Google');
+  check(/Próxima[\s\S]*Dentista/.test(await p.textContent('.hj-agora')) && (await p.textContent('#hj-tl')).includes('<img'), 'Hoje: o próximo compromisso pode ser do Google');
   check(!(await p.evaluate(() => window.__xss)), 'texto vindo do Google nunca vira código');
   await p.screenshot({ path: OUT + '/gcal-2-hoje.png' });
   await p.tap('.hj-agora [data-act=gcView]'); await W(p);
@@ -164,7 +164,7 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   const lv = await p.evaluate(() => Agenda.livres('2026-11-11', 30, { max: 99 }).map(x => x.h));
   check(!lv.includes('10:00') && !lv.includes('11:15') && lv.includes('11:30') && lv.includes('16:00'), 'horário ocupado no Google não é sugerido como livre; evento marcado como "livre" não atrapalha');
   check(await p.evaluate(() => { S.days[U.today()] = [{ id: 'b1', title: 'Rotina', start: '10:00', end: '10:30', category: 'equipe', priority: 'media', status: 'pendente' }]; return Replan.plan(U.today(), { from: 600 })[0].start; }) === '11:30', 'Reorganizar desvia dos eventos do Google');
-  await p.evaluate(() => { App.go('dashboard'); Actions.inTab({ v: 'mes' }); }); await W(p);
+  await p.evaluate(() => { const s = Cal.st(); s.sel = s.anchor = '2026-11-12'; App.ui.tkAba = 'mes'; App.go('tarefas'); }); await W(p);
   check(await p.locator('.calx-d.today .calx-dots').evaluate(e => e.children.length) > 0 && /Google ·/.test(await p.textContent('.calx-day')), 'Mês: conta na carga do dia e diz que é do Google');
   await p.screenshot({ path: OUT + '/gcal-4-mes.png', fullPage: true });
   await cfg(p);

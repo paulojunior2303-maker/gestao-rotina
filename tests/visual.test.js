@@ -19,24 +19,21 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { Store.loadDemo(); S.settings.usuario = 'Paulo'; commit(); });
 
   console.log('\n[1] Semana começa no domingo');
-  await go('dashboard'); await p.tap('.in-tab[data-v=mes]'); await W();
+  await go('tarefas'); await p.tap('.in-tab[data-v=mes]'); await W();
   const wd = await p.locator('.cal-home .calx-wd span').allTextContents();
   check(wd[0] === 'Dom' && wd[6] === 'Sáb', 'cabeçalho do calendário: Dom … Sáb');
-  const firstDay = await p.evaluate(() => Cal.range({ mode: 'month', anchor: U.today() }).cells[0]);
+  const firstDay = await p.evaluate(() => Cal.range({ anchor: U.today() }).cells[0]);
   check(new Date(firstDay + 'T12:00').getDay() === 0, `a grade do mês começa num domingo (${firstDay})`);
   check(await p.evaluate(() => Cal.inicioSemana('2026-11-11')) === '2026-11-08', 'semana de quarta 11/11 começa no domingo 08/11');
-  await go('agenda');
-  check(await p.textContent('.ag-cal .calx-title, .ag-cal h3, .ag-cal .calx-head').then(t => /8 a 14/.test(t)).catch(() => false) || await p.evaluate(() => Cal.title({ mode: 'week', anchor: '2026-11-11' })) === '8 a 14 de novembro', 'semana da Agenda: 8 a 14 de novembro');
 
+  await p.evaluate(() => { App.ui.tkAba = 'lista'; App.render(); });
   console.log('\n[2] Cores e botões');
   const cor = v => p.evaluate(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim(), v);
   check(await cor('--t-gravacao') !== await cor('--t-imprevisto'), `gravação (${await cor('--t-gravacao')}) tem cor diferente do imprevisto (${await cor('--t-imprevisto')})`);
   await p.evaluate(() => { S.gravacoes.push({ id: 'g1', at: new Date().toISOString(), date: U.today(), time: '09:00', dur: 1800, status: 'pronta', partes: [{ n: 0, ini: 0, st: 'ok' }], tipo: 'reuniao', titulo: 'Alinhamento', resumo: 'ATA', combinados: [], audio: false }); commit(); });
-  await go('agenda');
-  const gv = p.locator('.blk-it[data-act=gvOpen]').first();
-  check(await gv.count() === 1 && !(await gv.getAttribute('class')).includes('st-concluida') && (await gv.textContent()).includes('pronta'), 'gravação pronta na Agenda não aparece riscada ("Gravação · pronta")');
-  const tdec = await gv.locator('.blk-title').evaluate(e => getComputedStyle(e).textDecorationLine);
-  check(tdec === 'none', 'título da gravação sem risco');
+  await go('gravacoes');
+  const gv = p.locator('[data-act=gvOpen][data-id=g1]').first();
+  check(await gv.count() === 1 && await gv.evaluate(e => ![e, ...e.querySelectorAll('*')].some(x => getComputedStyle(x).textDecorationLine.includes('through'))), 'gravação pronta não aparece riscada');
   // + discreto e que sai da frente ao rolar para baixo
   const meio = await p.evaluate(() => { const f = document.querySelector('#fab').getBoundingClientRect(), n = document.querySelector('#bottom-nav').getBoundingClientRect(); return { dx: Math.abs((f.left + f.right) / 2 - (n.left + n.right) / 2), dentro: f.bottom <= n.bottom && f.top < n.top + 10, larg: f.width, sobre: [...document.querySelectorAll('#bottom-nav a')].some(a => { const r = a.getBoundingClientRect(); return r.left < f.right && f.left < r.right; }) }; });
   check(meio.dx < 1 && meio.dentro && meio.larg >= 44 && !meio.sobre, 'o + fica no meio da barra de baixo, sem encostar nos outros botões');
@@ -54,8 +51,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[3] Tarefas abre com a lista, filtros num botão');
   check(!(await p.locator('select[data-k=priority]').isVisible()) && await p.locator('[data-act=tkFiltros]').isVisible(), 'filtros escondidos; botão "Filtros" visível');
-  const y1 = await p.locator('.oc-card, .task').first().evaluate(e => e.getBoundingClientRect().top);   // imprevisto aberto vem antes de tudo
-  check(y1 < 420, `o primeiro item (imprevisto ou tarefa) aparece logo (y=${Math.round(y1)})`);
+  const y1 = await p.locator('.task').first().evaluate(e => e.getBoundingClientRect().top - (document.querySelector('.demo-banner, .a-yellow') || { offsetHeight: 0 }).offsetHeight);   // sem contar o aviso de demonstração
+  check(y1 < 420, `a primeira tarefa aparece logo (y=${Math.round(y1)})`);
   check(await p.evaluate(() => document.querySelector('.stat-chips').scrollHeight <= 60), 'situações numa linha só (rola para o lado)');
   await p.locator('[data-act=tkFiltros]').tap(); await W();
   check(await p.locator('select[data-k=priority]').isVisible(), '"Filtros" abre os filtros');
@@ -77,8 +74,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(at[0] === 'light' && at[1] === 'alto' && at[2] === 'rgb(255, 255, 255)' && at[3] === 'rgb(0, 0, 0)', 'Sol forte: fundo branco e texto preto');
   const lum = c => { const [r, g, bl] = c.match(/\d+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
   const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  for (const r of ['dashboard', 'dashboard:mes', 'agenda', 'tarefas', 'gravacoes', 'imprevistos']) {
-    if (r.startsWith('dashboard')) await p.evaluate(v => { App.ui.inicio = v; App.render(); }, r.endsWith('mes') ? 'mes' : 'hoje');
+  for (const r of ['dashboard', 'dashboard:tempo', 'tarefas', 'tarefas:mes', 'gravacoes', 'imprevistos', 'mais']) {
+    await p.evaluate(r => { App.ui.hjTl = r.endsWith('tempo'); App.ui.tkAba = r.endsWith('mes') ? 'mes' : 'lista'; App.ui.mesRot = true; App.render(); }, r);
     await go(r.split(':')[0]);
     const pares = await p.evaluate(() => {
       const bgOf = el => { while (el) { const c = getComputedStyle(el).backgroundColor; if (c && !c.startsWith('rgba(0, 0, 0, 0)') && c !== 'transparent') return c; el = el.parentElement; } return 'rgb(255, 255, 255)'; };
@@ -95,9 +92,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[5] Revisão ui-ux-pro-max');
   await go('tarefas');
-  check(await p.getAttribute('.stat-chip.active', 'aria-pressed') === 'true' && await p.locator('.stat-chip[aria-pressed=false]').count() === 4, 'situação escolhida é anunciada (aria-pressed)');
-  await go('dashboard');
-  check(await p.locator('.in-tab[aria-selected=true]').count() === 1 && await p.locator('.in-tab[aria-selected=false]').count() === 1, 'aba Hoje/Mês escolhida é anunciada (aria-selected)');
+  check(await p.getAttribute('.stat-chip.active', 'aria-pressed') === 'true' && await p.locator('.stat-chip[aria-pressed=false]').count() >= 1, 'situação escolhida é anunciada (aria-pressed)');
+  check(await p.locator('.in-tab[aria-selected=true]').count() === 1 && await p.locator('.in-tab[aria-selected=false]').count() === 1, 'aba Lista/Mês escolhida é anunciada (aria-selected)');
   check(await p.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom) === '120px', 'foco do teclado não fica escondido atrás da barra de baixo');
   await p.evaluate(() => { S.settings.theme = 'claro'; commit(); }); await W();
   const lum2 = c => { const [r, g, bl] = c.match(/\d+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
@@ -108,9 +104,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[6] Saudação conforme a hora');
   const sd = await p.evaluate(() => [0, 3, 4, 5, 11, 12, 17, 18, 23].map(h => Views.dashboard.saudacao(h)));
   check(JSON.stringify(sd) === JSON.stringify(['Boa noite', 'Boa noite', 'Boa noite', 'Bom dia', 'Bom dia', 'Boa tarde', 'Boa tarde', 'Boa noite', 'Boa noite']), 'meia-noite e madrugada: boa noite; 5h–11h: bom dia; 12h–17h: boa tarde; 18h em diante: boa noite');
-  await p.clock.setSystemTime(new Date('2026-11-12T00:05:00-03:00')); await go('agenda'); await go('dashboard');
+  await p.clock.setSystemTime(new Date('2026-11-12T00:05:00-03:00')); await go('mais'); await go('dashboard');
   check((await p.textContent('.th-greet')).startsWith('Boa noite'), 'à meia-noite e cinco o Início diz "Boa noite"');
-  await p.clock.setSystemTime(new Date('2026-11-12T14:30:00-03:00')); await go('agenda'); await go('dashboard');
+  await p.clock.setSystemTime(new Date('2026-11-12T14:30:00-03:00')); await go('mais'); await go('dashboard');
   check((await p.textContent('.th-greet')).startsWith('Boa tarde'), 'às 14:30 diz "Boa tarde"');
 
   // __MAIS__

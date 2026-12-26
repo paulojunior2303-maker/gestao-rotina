@@ -98,5 +98,5 @@ const Replan = {
 };
 
 Object.assign(Actions, {
-  replanOpen() { Replan.open(typeof Agenda !== 'undefined' && App.route === 'agenda' ? Agenda.day() : U.today()); },
+  replanOpen() { Replan.open(Agenda.day()); },
 });

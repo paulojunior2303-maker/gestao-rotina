@@ -53,13 +53,13 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.evaluate(() => document.querySelector('#fab').dataset.act) === 'quickAdd', 'o "+" de Tarefas é o mesmo das outras telas');
   // 4. Tarefa com horário x rotina
   await useRoutine12(p);
-  await p.evaluate(() => { S.days = {}; S.settings.breakMode = 'fixo'; commit(); location.hash = '#agenda'; App.ui.agendaDate = U.today(); });
+  await p.evaluate(() => { S.days = {}; S.settings.breakMode = 'fixo'; commit(); Agenda.abrir(); });
   await W(400);
   await p.evaluate(() => Actions.quickAdd({}));  await W(300);
   await p.locator(`${M} #cap-t`).fill('Visita no cliente às 14h, 60 min'); await W(200);
   await p.tap(`${M} [data-save]`); await W(400);
   check((await p.locator('.toast').last().textContent()).includes('Bate com') && await p.locator('.toast .toast-chip:has-text("Reorganizar")').count() === 1 && await p.evaluate(() => [...document.querySelectorAll('.toast-chip')].every(c => c.getBoundingClientRect().right <= innerWidth)), 'tarefa com horário que bate com a rotina avisa e oferece "Reorganizar"');
-  check(await p.locator('.ag-bate').count() === 1 && await p.locator('.blk-it:has-text("Visita no cliente") .badge:has-text("Conflito")').count() === 1, 'Agenda mostra o aviso e marca a tarefa como Conflito');
+  check(await p.locator('.ag-bate').count() === 1 && await p.locator('.ag-tar:has-text("14:00 – 15:00") .badge:has-text("Conflito")').count() === 1, 'a linha do tempo mostra o aviso e marca a tarefa como Conflito');
   const plano = await p.evaluate(() => Replan.plan(U.today()).map(x => [x.b.title, x.start, x.end]));
   const bateu = plano.filter(([, s, e]) => s < '15:00' && e > '14:00');
   check(!bateu.length, 'Reorganizar: nenhuma atividade da rotina fica entre 14:00 e 15:00 (desvia da tarefa)');
@@ -69,22 +69,18 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // Imprevistos em destaque (vêm antes de tudo)
   await p.evaluate(() => { S.occurrences = []; S.tasks.forEach(t => { if (t.status === 'andamento') t.status = 'pendente'; });
     S.tasks.push({ id: 'trun', title: 'Tarefa rodando', status: 'andamento', priority: 'media', category: 'administrativo', dueDate: U.today(), dueTime: '08:00', createdAt: '' },
-      { id: 'trun2', title: 'Segunda rodando', status: 'andamento', priority: 'media', category: 'administrativo', dueDate: U.today(), dueTime: '', createdAt: '' }); commit(); location.hash = '#agenda'; });
+      { id: 'trun2', title: 'Segunda rodando', status: 'andamento', priority: 'media', category: 'administrativo', dueDate: U.today(), dueTime: '', createdAt: '' }); commit(); App.go('dashboard'); });
   await W(400);
-  await p.evaluate(() => { location.hash = '#tarefas'; }); await W(300);
-  check(await p.locator('.oc-card').count() === 0 && await p.locator('.oc-painel').count() === 0 && await p.locator('.tk-oc').count() === 0, 'sem imprevisto: nada de quadro nem botão repetido em Tarefas');
+  check(await p.locator('.oc-card').count() === 0 && await p.locator('.oc-painel').count() === 0 && await p.locator('.tk-oc').count() === 0, 'sem imprevisto: nada de quadro em Hoje');
   await p.evaluate(() => Actions.quickAdd({})); await W(300);
   await p.tap(`${M} [data-outro]`); await p.tap(`${M} [data-type=imprevisto]`); await W(200);
   check((await p.textContent(`${M} .modal-head h2`)) === 'Registrar imprevisto' && await p.locator(`${M} #cap-odue`).count() === 0, '"+" → Imprevisto, sem prazo');
   await p.locator(`${M} #cap-t`).fill('Câmera do portão caiu'); await p.tap(`${M} [data-dur="0"]`); await p.tap(`${M} [data-save]`); await W(400);
-  check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, 'imprevisto registrado aparece em destaque no topo de Tarefas');
-  await p.evaluate(() => { location.hash = '#agenda'; }); await W(300);
-  check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, '…e no topo da agenda do dia');
-  await p.evaluate(() => { location.hash = '#dashboard'; }); await W(300);
-  check(await p.locator('.oc-card').count() === 0 && (await p.textContent('#bottom-nav a[href="#mais"] .nav-badge')) === '1 imprevisto aberto', '…mas não na tela inicial (Fase 2): lá fica só o número em Mais, na barra');
-  await p.tap('.in-tab[data-v=mes]'); await W(300);
-  check(await p.locator('.calx-d.today.has-occ').count() === 1, 'na aba Mês, o dia de hoje fica marcado em vermelho');
-  await p.evaluate(() => { location.hash = '#agenda'; }); await W(300);
+  check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, 'imprevisto registrado aparece em destaque no topo de Hoje');
+  check((await p.textContent('#bottom-nav a[href="#dashboard"] .nav-badge')).includes('1 imprevisto aberto'), '…com o número em Hoje, na barra');
+  await p.evaluate(() => { App.ui.tkAba = 'mes'; location.hash = '#tarefas'; }); await W(300);
+  check(await p.locator('.oc-card').count() === 0 && await p.locator('.calx-d.today.has-occ').count() === 1, 'em Tarefas ele não se repete: no Mês, o dia de hoje só fica marcado em vermelho');
+  await p.evaluate(() => { App.ui.tkAba = 'lista'; location.hash = '#dashboard'; }); await W(300);
   check(await p.locator('.toast').count() === 1 && await p.evaluate(() => { const r = document.querySelector('.oc-card [data-act=occComecar]').getBoundingClientRect(); return !document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('.toast'); }), 'fica só o último aviso, e ele não tapa o "Começar" do imprevisto');
   const antesOc = await p.evaluate(() => JSON.stringify(D.dayBlocks(U.today())));
   await p.tap('.oc-card [data-act=occComecar]'); await W(400);
@@ -100,8 +96,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await p.evaluate(() => S.tasks.find(t => t.id === 'trun').status)) === 'andamento', 'com o imprevisto em andamento, a tarefa começa do mesmo jeito (Fase 3: antes era bloqueada)');
   await p.evaluate(() => Actions.tkSet({ id: 'trun2', s: 'concluida' })); await W(200);
   check((await p.evaluate(() => { const o = S.tasks.find(t => t.id === 'trun2'); return o.status + '|' + !!o.pausada; })) === 'concluida|false', '…e a pausada conclui direto, sem retomar antes');
-  await p.tap('.oc-card.run [data-s=concluida]'); await W(400);
-  check(await p.locator('.oc-card').count() === 0 && (await p.evaluate(() => S.occurrences[0].status)) === 'concluida', '"Resolvido" tira o imprevisto do destaque');
+  await p.tap('.hj-ag.oc [data-s=concluida]'); await W(400);
+  check(await p.locator('.oc-card, .hj-ag.oc').count() === 0 && (await p.evaluate(() => S.occurrences[0].status)) === 'concluida', '"Resolvido" tira o imprevisto do destaque');
   // O outro caminho: imprevisto registrado já com tempo ("+ Imprevisto" → 30 min) também pausa todas, diz quais e desfaz
   await p.evaluate(() => { S.tasks = ['Ronda A', 'Ronda B', 'Ronda C'].map((title, i) => ({ id: 'rd' + i, title, status: 'andamento', priority: 'media', category: 'administrativo', dueDate: '', dueTime: '', createdAt: '' })); commit(); Capture.open({ type: 'imprevisto' }); }); await W(300);
   await p.locator(`${M} #cap-t`).fill('Switch queimou'); await p.tap(`${M} [data-dur="30"]`); await p.tap(`${M} [data-save]`); await W(400);
@@ -116,29 +112,28 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     mk('pb1', 'Simples hoje 1', 'baixa', t, '09:00'); mk('pm1', 'Média hoje', 'media', t, '09:30'); mk('pa1', 'Alta hoje', 'alta', t, '16:00');
     mk('pu1', 'Urgente hoje', 'urgente', t, '17:00'); mk('pa2', 'Alta atrasada', 'alta', U.addDays(t, -1), '10:00'); mk('pa3', 'Alta sem hora', 'alta', t, '');
     mk('pa4', 'Alta quatro', 'alta', t, '15:00'); mk('pb2', 'Simples hoje 2', 'baixa', t, '11:00'); mk('pb3', 'Simples amanhã', 'baixa', tm, '09:00');
-    localStorage.removeItem('ff-tk-visao'); App.ui.tkVisao = ''; commit(); location.hash = '#tarefas';
+    localStorage.removeItem('ff-tk-visao'); App.ui.tkVisao = ''; App.ui.hjTl = false; commit(); location.hash = '#dashboard';
   }); await W(400);
   const foco = await p.locator('.tk-foco .fc-body strong').allTextContents();
   check(foco.length === 3 && foco[0].startsWith('Urgente hoje') && foco[1].startsWith('Alta atrasada'), 'Foco de hoje: as 3 mais importantes (urgente primeiro, depois a alta atrasada)');
   check((await p.textContent('.tk-foco .fc-mais')).includes('2 outras importantes'), '…e avisa quantas importantes ficaram de fora');
-  const hoje = await p.locator('.task-list .task .tk-title').allTextContents();
-  check(!hoje.some(x => foco.includes(x)) && hoje[0].startsWith('Alta hoje') && hoje[1].startsWith('Alta sem hora') && hoje[2].startsWith('Média hoje'), 'no grupo de hoje as importantes vêm primeiro e o que está no foco não se repete');
-  check(await p.locator('.task-list .tk-simples').count() === 1 && !hoje.some(x => x.startsWith('Simples hoje')), 'as de prioridade baixa ficam recolhidas quando há mais importantes no dia');
-  check((await p.textContent('.task-list .tk-simples')).includes('2 tarefas de prioridade baixa'), '…com a contagem');
-  check(await p.locator('.tk-grp.g-amanha + .task .tk-title', { hasText: 'Simples amanhã' }).count() === 1, 'num dia só com tarefas de prioridade baixa, elas aparecem normalmente');
+  const hoje = await p.locator('.hj-lista .task .tk-title').allTextContents();
+  check(!hoje.some(x => foco.includes(x)) && hoje.some(x => x.startsWith('Média hoje')) && await p.locator('#view').evaluate(v => ['Urgente hoje', 'Alta sem hora', 'Média hoje', 'Simples hoje 1'].every(n => v.textContent.split(n).length === 2)), 'o que está no foco não se repete na lista de Hoje');
+  // Em Tarefas: importantes primeiro em cada grupo, baixas recolhidas
+  await p.evaluate(() => { const tm = U.addDays(U.today(), 1); S.tasks.forEach(x => { x.dueDate = tm; }); S.tasks.find(x => x.id === 'pb3').dueDate = U.addDays(tm, 1); commit(); Actions.goTasks({ status: 'abertas' }); }); await W(400);
+  const lst = await p.locator('.task-list .task .tk-title').allTextContents();
+  check(lst[0].startsWith('Urgente hoje') && lst.slice(1, 5).every(x => x.startsWith('Alta')) && lst[5].startsWith('Média hoje'), 'em Tarefas, as importantes vêm primeiro no grupo');
+  check((await p.textContent('.task-list .tk-simples')).includes('2 tarefas de prioridade baixa') && !lst.some(x => x.startsWith('Simples hoje')), 'as de prioridade baixa ficam recolhidas, com a contagem');
+  check(await p.locator('.tk-grp.g-semana + .task .tk-title', { hasText: 'Simples amanhã' }).count() === 1, 'num grupo só com tarefas de prioridade baixa, elas aparecem normalmente');
   await p.tap('.task-list .tk-simples'); await W(300);
   check(await p.locator('.task-list .task .tk-title', { hasText: 'Simples hoje 1' }).count() === 1, 'um toque mostra as de prioridade baixa');
   await p.tap('[data-act=tkVisao][data-v=prio]'); await W(300);
   const grps = await p.locator('.task-list .tk-grp').evaluateAll(l => l.map(g => g.className.match(/g-(\S+)/)[1]));
-  check(grps.join() === 'pr-urgente,pr-alta,pr-media,pr-baixa' && await p.locator('.tk-foco').count() === 0, '"Por prioridade": grupos Urgente, Alta, Média e Baixa (sem o quadro do foco)');
-  check((await p.textContent('.task-list .task:has-text("Média hoje") .tk-meta')).includes('hoje'), '…e cada tarefa mostra o dia');
+  check(grps.join() === 'pr-urgente,pr-alta,pr-media,pr-baixa', '"Por prioridade": grupos Urgente, Alta, Média e Baixa');
+  check((await p.textContent('.task-list .task:has-text("Média hoje") .tk-meta')).includes('amanhã'), '…e cada tarefa mostra o dia');
   await p.reload(); await W(600);
   check(await p.locator('[data-act=tkVisao][data-v=prio].on').count() === 1, 'a escolha da visão fica guardada');
   await p.tap('[data-act=tkVisao][data-v=dia]'); await W(200);
-  await p.evaluate(() => { App.ui.inicio = 'hoje'; location.hash = '#dashboard'; }); await W(400);
-  check(await p.locator('.tk-foco .fc-it').count() === 3, 'o Foco de hoje também aparece na aba Hoje');
-  await p.tap('.tk-foco .fc-mais'); await W(400);
-  check(await p.evaluate(() => location.hash) === '#tarefas' && await p.locator('[data-act=tkVisao][data-v=prio].on').count() === 1, '"ver por prioridade" abre Tarefas por prioridade');
   // Horários livres conforme a prioridade
   const L = await p.evaluate(() => { const k = U.addDays(U.today(), 2); S.tasks = []; return ['urgente', 'alta', 'media', 'baixa'].map(pr => Agenda.livres(k, 30, { prio: pr }).map(x => x.h)); });
   check(L[0][0] === '08:00' && L[1][0] === '08:00' && L[3][L[3].length - 1] === '17:30' && L[3][0] > '15:00' && L[2][0] === '08:00' && L[2][5] > '15:00', 'horários livres: urgente/alta começam o mais cedo, baixa no fim do dia, média espalhada');
@@ -153,24 +148,23 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     const mk = (id, title, priority, dueTime, dur) => S.tasks.push({ id, title, priority, status: 'pendente', category: 'administrativo', dueDate: t, dueTime, dur, createdAt: '' });
     mk('r1', 'Rápida média', 'media', '10:00', 15); mk('r2', 'Rápida urgente', 'urgente', '10:30', 15); mk('r3', 'Normal', 'media', '11:00', 30);
     mk('g1', 'Grande alta', 'alta', '13:00', 120); mk('g2', 'Longa média', 'media', '15:00', 60);
-    commit(); App.ui.tkVisao = 'dia'; location.hash = '#tarefas'; App.render();
+    mk('r4', 'Rápida solta', 'media', '', 10); mk('r5', 'Rápida solta 2', 'media', '', 15);
+    commit(); location.hash = '#dashboard'; App.render();
   }); await W(400);
-  check(await p.locator('.tk-grp.g-rapidas + .task .tk-title', { hasText: 'Rápida média' }).count() === 1 && await p.locator('.tk-grp.g-rapidas ~ .task', { hasText: 'Rápida urgente' }).count() === 0, 'Rápidas (até 15 min) juntas; urgente/alta continua entre as importantes');
+  check(await p.locator('.tk-grp.g-rapidas ~ .task').count() === 2 && await p.locator('.tk-grp.g-rapidas ~ .task', { hasText: 'Rápida solta' }).count() === 2, 'Rápidas (até 15 min, sem horário) juntas; com horário ou urgente ficam no lugar delas');
   check(await p.locator('.tk-foco .fc-it', { hasText: 'Grande alta' }).locator('.tk-grande').count() === 1 && await p.locator('.task', { hasText: 'Longa média' }).locator('.tk-grande').count() === 0, '"tarefa grande" só nas de 1 h ou mais com prioridade alta/urgente');
-  // Tarefas sem data fora do calendário (pedido do usuário: poluíam o dia) → uma linha só
+  // Tarefas sem data não entram em Hoje nem no Mês: só na Caixa de entrada
   await p.evaluate(() => {
     const t = U.today(); S.tasks = [];
     ['Sem data 1', 'Sem data 2', 'Sem data 3'].forEach((title, n) => S.tasks.push({ id: 'sd' + n, title, priority: 'media', status: 'pendente', category: 'administrativo', dueDate: '', dueTime: '', createdAt: '' }));
     S.tasks.push({ id: 'cd1', title: 'Com data', priority: 'media', status: 'pendente', category: 'administrativo', dueDate: t, dueTime: '15:00', dur: 30, createdAt: '' });
     S.tasks.push({ id: 'at1', title: 'Atrasada de ontem', priority: 'media', status: 'pendente', category: 'administrativo', dueDate: U.addDays(t, -1), dueTime: '09:00', dur: 30, createdAt: '' });
-    commit(); App.ui.inicio = 'mes'; location.hash = '#dashboard';
+    commit(); App.render();
   }); await W(400);
-  check(await p.locator('.calx-day .calx-it', { hasText: 'Sem data' }).count() === 0 && await p.locator('.calx-day .calx-it', { hasText: 'Com data' }).count() === 1 && await p.locator('.calx-day .calx-it', { hasText: 'Atrasada de ontem' }).count() === 1, 'Calendário: tarefas sem data saem da lista do dia (as com data e as atrasadas ficam)');
-  check((await p.textContent('.calx-day .calx-semdata')).includes('3 tarefas sem data'), '…e viram uma linha só');
-  await p.tap('.calx-day .calx-semdata'); await W(400);
-  check(await p.evaluate(() => location.hash) === '#tarefas' && await p.locator('.task-list .task').count() === 3, 'a linha abre Tarefas só com as sem data');
-  await p.evaluate(() => { App.ui.agendaDate = U.today(); location.hash = '#agenda'; }); await W(400);
-  check(await p.locator('.blk-it', { hasText: 'Sem data' }).count() === 0 && await p.locator('.calx-semdata').count() === 1, 'na Agenda do dia também: só a linha');
+  const hj2 = await p.textContent('.hj');
+  check(!hj2.includes('Sem data') && hj2.includes('Com data') && hj2.includes('Atrasada de ontem'), 'Hoje: as com data e as atrasadas, sem as sem data');
+  await p.evaluate(() => Actions.tkSemData({})); await W(400);
+  check(await p.evaluate(() => location.hash) === '#tarefas' && await p.locator('.g-semdata ~ .task').count() === 3 && await p.locator('.task').count() === 3, 'em Tarefas, só as três sem data');
   check(!errs.length, 'sem erros' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
 })().catch(e => { console.error(e.message); process.exit(1); });

@@ -45,8 +45,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const M = '.modal-wrap.open';
   const tap = async sel => { await p.locator(sel).first().tap(); await W(); };
   const go = async r => { await p.evaluate(r => { location.hash = '#' + r; }, r); await W(); };
-  // Gravar saiu da barra de baixo (Fase 4): fica em Mais → Gravações
-  const gravacoes = async () => { await tap('#bottom-nav a[href="#mais"]'); await tap('.mais-it[href="#gravacoes"]'); };
+  const gravacoes = () => tap('#bottom-nav a[href="#gravacoes"]');
   const gravar = async () => { await gravacoes(); await tap('.gv-rec-big'); };
   const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('gestao-rotina-wibicam:v1:teste')));
   const rapido = () => p.evaluate(() => { Gravador.SEG_MS = 3000; Gravador.SLICE_MS = 500; });
@@ -59,16 +58,16 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[1] Telas enxutas');
   check(await p.locator('.teste-tag', { hasText: 'TESTE' }).count() === 1, 'marca TESTE no topo (dados separados)');
-  check(await p.locator('.in-tab.active[data-v=hoje]').count() === 1 && await p.locator('.cal-home, .gv-rec-big, .gv-rel-btn, .gv-att').count() === 0, 'abre na aba Hoje, sem calendário nem gravações');
-  await tap('.in-tab[data-v=mes]');
-  check(await p.locator('.cal-home .calx-month').count() === 1 || await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'aba Mês é o calendário do mês inteiro');
-  await tap('#bottom-nav a[href="#mais"]'); await tap('.mais-it[href="#gravacoes"]');
-  check(await p.locator('.gv-rec-big').isVisible(), 'Mais → Gravações: o botão grande de gravar (saiu da barra de baixo)');
+  check(await p.locator('.in-topo').count() === 1 && await p.locator('.in-tab, .cal-home, .gv-rec-big, .gv-rel-btn, .gv-att').count() === 0, 'abre em Hoje, sem calendário nem gravações');
+  await tap('#bottom-nav a[href="#tarefas"]'); await tap('.in-tab[data-v=mes]');
+  check(await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'Tarefas → Mês é o calendário do mês inteiro');
+  await fits('Calendário'); await p.screenshot({ path: OUT + '/enxuto-1-calendario.png' });
+  await tap('#bottom-nav a[href="#gravacoes"]');
+  check(await p.locator('.gv-rec-big').isVisible(), 'Gravações na barra: um toque e o botão grande de gravar está à vista');
   const menu = await p.$$eval('#nav a', as => as.map(a => a.getAttribute('href')));
-  check(!menu.some(h => /jornada|indicadores|projetos|equipe|checklists|pessoas|semana|reunioes/.test(h)) && menu.length === 7, `menu enxuto (${menu.length} telas): ${menu.join(' ')}`);
-  await go('jornada'); check(await p.locator('.cal-home').count() === 1, 'telas retiradas voltam para a tela inicial');
+  check(!menu.some(h => /jornada|indicadores|projetos|equipe|checklists|pessoas|semana|reunioes/.test(h)) && menu.length === 5, `menu enxuto (${menu.length} telas): ${menu.join(' ')}`);
+  await go('jornada'); check(await p.locator('.in-topo').count() === 1, 'telas retiradas voltam para a tela inicial');
   check(await p.locator('.jg-card').count() === 0, 'sem cartão do jogo');
-  await p.screenshot({ path: OUT + '/enxuto-1-calendario.png' }); await fits('Calendário');
 
   console.log('\n[2] Gravar com um toque');
   await gravar();
@@ -96,9 +95,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(ev && ev.reuniao && ev.registro.ata.includes('Escala') && ev.registro.transcricao.includes('Trecho 1'), 'reunião criada com resumo e transcrição');
   const nAudio = await p.evaluate(id => AudioDB.all('partes', [id]).then(l => l.length), g.id);
   check(nAudio === g.partes.length, `áudio guardado no aparelho (${nAudio} partes)`);
-  await go('dashboard');
-  check(await p.locator('.calx-day .calx-it.t-gravacao').count() === 1 && await p.locator('.calx-day .calx-it.t-reuniao').count() === 0, 'a gravação aparece no dia do calendário (sem repetir a reunião)');
-  await tap('.calx-day .calx-it.t-gravacao');
+  await go('dashboard'); await p.evaluate(() => { App.ui.hjTl = true; App.render(); });
+  check(!(await p.textContent('#view')).includes(await p.evaluate(id => S.gravacoes.find(x => x.id === id).titulo || 'Reunião', g.id)), 'a gravação não se repete em Hoje: fica em Gravações');
+  await go('gravacoes'); await tap(`[data-act=gvOpen][data-id="${g.id}"]`);
   check(await p.locator('.ata.pre', { hasText: 'Escala do sábado' }).count() === 1, 'detalhe com o resumo');
   await p.locator('.gv-tx summary').tap(); await W(400);
   check((await p.textContent('.gv-tx-body')).includes('[0:00]'), 'transcrição completa com o tempo de cada parte');
@@ -187,9 +186,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(s.tasks.some(x => x.title === 'Organizar o almoxarifado' && x.dueDate === amanha), 'pendência sem horário vira tarefa para o próximo dia útil');
   check(!s.tasks.some(x => x.title === 'Ajustar o NVR do cliente X'), 'o que já foi feito (desmarcado) fica só no relatório');
   check(await p.locator('.rl-it.done').count() === 5 && await p.locator('[data-act=gvItApply]').count() === 0, 'itens marcados como anotados (não duplica)');
-  await go('dashboard');
-  await p.evaluate(() => { App.ui.inicio = 'mes'; const s = Cal.st('home'); s.sel = U.today(); App.render(); });
-  check(await p.locator('.calx-day .calx-it', { hasText: 'Relatório do dia' }).count() === 1, 'o relatório aparece no calendário do dia');
+  await tap('#bottom-nav a[href="#gravacoes"]');
+  check(await p.locator('[data-act=gvOpen]', { hasText: 'Relatório do dia' }).count() === 1, 'o relatório fica em Gravações');
 
   console.log('\n[8] Gravar feedback');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
