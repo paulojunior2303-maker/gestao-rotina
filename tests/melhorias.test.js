@@ -113,13 +113,14 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator('.tk-grp.g-semana + .task .tk-title', { hasText: 'Simples amanhã' }).count() === 1, 'num grupo só com tarefas de prioridade baixa, elas aparecem normalmente');
   await p.tap('.task-list .tk-simples'); await W(300);
   check(await p.locator('.task-list .task .tk-title', { hasText: 'Simples hoje 1' }).count() === 1, 'um toque mostra as de prioridade baixa');
-  await p.tap('[data-act=tkVisao][data-v=prio]'); await W(300);
+  const ordem = async v => { await p.tap('.tk-fbtn'); await W(300); await p.tap(`[data-act=tkVisao][data-v=${v}]`); await p.tap('[data-ver]'); await W(400); };
+  await ordem('prio');
   const grps = await p.locator('.task-list .tk-grp').evaluateAll(l => l.map(g => g.className.match(/g-(\S+)/)[1]));
   check(grps.join() === 'pr-urgente,pr-alta,pr-media,pr-baixa', '"Por prioridade": grupos Urgente, Alta, Média e Baixa');
   check((await p.textContent('.task-list .task:has-text("Média hoje") .tk-meta')).includes('amanhã'), '…e cada tarefa mostra o dia');
   await p.reload(); await W(600);
-  check(await p.locator('[data-act=tkVisao][data-v=prio].on').count() === 1, 'a escolha da visão fica guardada');
-  await p.tap('[data-act=tkVisao][data-v=dia]'); await W(200);
+  check((await p.textContent('.tk-valendo')).includes('por prioridade'), 'a escolha da visão fica guardada');
+  await ordem('dia');
   // Horários livres conforme a prioridade
   const L = await p.evaluate(() => { const k = U.addDays(U.today(), 2); S.tasks = []; return ['urgente', 'alta', 'media', 'baixa'].map(pr => Agenda.livres(k, 30, { prio: pr }).map(x => x.h)); });
   check(L[0][0] === '08:00' && L[1][0] === '08:00' && L[3][L[3].length - 1] === '17:30' && L[3][0] > '15:00' && L[2][0] === '08:00' && L[2][5] > '15:00', 'horários livres: urgente/alta começam o mais cedo, baixa no fim do dia, média espalhada');

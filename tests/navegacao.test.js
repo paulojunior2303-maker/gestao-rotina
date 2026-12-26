@@ -45,15 +45,15 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.screenshot({ path: OUT + '/nav-1-hoje.png', fullPage: true });
   await aba('tarefas'); const l = await olha('Tarefas');
   check((await p.locator('.tk-grp').allTextContents()).join('|') === 'Caixa de entrada3|Amanhã1 + 1 prevista|Próximos 7 dias1 + 1 prevista|Mais adiante1', 'Lista: Caixa de entrada, Amanhã, Próximos 7 dias e Mais adiante; sem seção Hoje');
-  check((await p.locator('.task .tk-title').first().textContent()) === 'Tarefa caixaalta' && await p.locator('.tk-tri').count() === 3, 'a importante sem data vem primeiro, e a triagem continua nas três');
-  check(/^7 tarefas de hoje, atrasadas ou em execução estão em Hoje$/.test(await txt('.tk-emhoje')), 'uma linha diz onde estão as outras 7');
+  check((await p.locator('.task .tk-title').first().textContent()) === 'Tarefa caixaalta' && await p.locator('.task.cx[data-dz]').count() === 3, 'a importante sem data vem primeiro, e as três são de deslizar');
+  check(await txt('.tk-conta') === 'Fora da conta: 7 de hoje, atrasadas ou em execução (na aba Hoje) e 2 previstas (repetições que ainda vão chegar).' && await p.locator('.tk-emhoje').count() === 0, 'uma linha explica a conta, sem botão que repete a aba Hoje');
   await p.screenshot({ path: OUT + '/nav-2-tarefas.png', fullPage: true });
   // Repetida diária na lista padrão: amanhã e uma linha só para os outros dias, sem círculo e sem criar nada nos dados
   const pv = (await p.locator('.task.prevista').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim());
   check(pv.length === 2 && /Tarefa remedio.*20:00.*· prevista ·.*todo dia/.test(pv[0]) && /prevista sex, sáb, dom, seg, ter e qua · .*todo dia/.test(pv[1]), `repetida: amanhã + uma linha com os outros dias: ${pv}`);
   check(await p.locator('.task.prevista .tk-ck, .task.prevista .tk-mais').count() === 0 && await p.evaluate(() => S.tasks.filter(x => x.title === 'Tarefa remedio').length) === 1, 'prevista não se conclui nem vira cópia nos dados');
   await p.locator('.task.prevista .tk-body').last().tap(); await W(400); check(/próximos dias.*Abrir a da vez: quarta, 11\/11/.test(await txt('.modal-wrap.open')) && await p.locator('.sheet-item', { hasText: 'Ver em Tarefas' }).count() === 0, 'tocar explica e abre a da vez'); await p.keyboard.press('Escape'); await W(400);
-  await p.tap('[data-act=tkVisao][data-v=prio]'); await W(); check(await p.locator('.task.prevista').count() === 0, 'Por prioridade: cada tarefa uma vez só'); await p.tap('[data-act=tkVisao][data-v=dia]'); await W();
+  await p.evaluate(() => Actions.tkVisao({ v: 'prio' })); await W(); check(await p.locator('.task.prevista').count() === 0, 'Por prioridade: cada tarefa uma vez só'); await p.evaluate(() => Actions.tkVisao({ v: 'dia' })); await W();
   await p.evaluate(() => { S.__t = S.tasks; S.tasks = S.tasks.filter(x => x.id === 'remedio'); App.render(); }); check(await p.locator('.task.prevista').count() === 2 && await p.locator('.vazio').count() === 0, 'só com a repetida, a lista não diz que está vazia'); await p.evaluate(() => { S.tasks = S.__t; delete S.__t; App.render(); });
   await p.tap('[data-act=tkStatusF][data-v=concluida]'); await W(); await olha('Tarefas (concluídas)');
   await p.tap('[data-act=tkStatusF][data-v=arquivada]'); await W(); await olha('Tarefas (arquivadas)');
@@ -92,7 +92,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // hoje: hoje, hora, foco, rapida, remedio = 5; amanha, sexta = 2; remédio quinta, sexta, sábado e DOMINGO = 4
   check(await p.evaluate(() => Tasks.ateDomingo().total) === 11, 'até domingo: 5 de hoje + 2 + 4 do remédio = 11');
   await p.evaluate(() => Actions.goTasks({ status: 'abertas', period: 'semana' })); await W();
-  check((await p.locator('.tk-grp').allTextContents()).join('|') === 'amanhã2|sexta, 13/112|sábado, 14/111|domingo, 15/111' && /Tarefa remedio/.test(await p.locator('.task').last().textContent()) && /^5 tarefas de hoje estão/.test(await txt('.tk-emhoje')), 'a lista bate com o número, dia por dia, até o domingo');
+  check((await p.locator('.tk-grp').allTextContents()).join('|') === 'amanhã2|sexta, 13/112|sábado, 14/111|domingo, 15/111' && /Tarefa remedio/.test(await p.locator('.task').last().textContent()) && /^5 são de hoje/.test(await txt('.tk-conta')), 'a lista bate com o número, dia por dia, até o domingo');
   await p.screenshot({ path: OUT + '/nav-4-domingo.png', fullPage: true });
   await p.locator('.task.prevista .tk-body').last().tap(); await W(400); check(/Abrir a da vez/.test(await txt('.sheet')), 'tocar na prevista explica e abre a da vez'); await p.keyboard.press('Escape'); await W(400);
   await aba('dashboard'); await aba('tarefas'); check(await p.locator('.g-semdata').count() === 1, 'voltar em Tarefas mostra a lista normal, sem ficar preso no filtro');
@@ -105,7 +105,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await pc.$$eval('#nav a', l => l.map(e => e.getAttribute('href')))).join() === '#dashboard,#tarefas,#gravacoes,#config,#guia', 'menu lateral: as mesmas telas');
   await pc.click('#nav a[href="#tarefas"]'); await pc.waitForTimeout(300);
   check((await pc.locator('.tk-col header b').allTextContents()).join() === 'Caixa de entrada,Próximos dias,Mais adiante' && await pc.locator('.tk-cols .task').count() === 8 && await pc.locator('.tk-cols .prevista').count() === 2, 'Tarefas em três colunas, sem a de hoje e com as previstas');
-  check(!(await pc.locator('.tk-filtros').isVisible()) && await pc.locator('.tk-fbtn').isVisible(), 'no computador os filtros também ficam atrás do botão'); await pc.click('.tk-fbtn'); check(await pc.locator('.tk-filtros').isVisible(), '…e abrem com um clique');
+  check(!(await pc.locator('.tk-filtros').isVisible()) && await pc.locator('.tk-fbtn').isVisible(), 'no computador os filtros também ficam atrás do botão'); await pc.click('.tk-fbtn'); check(await pc.locator('.tk-filtros').isVisible(), '…e abrem com um clique'); await pc.click('[data-ver]'); await pc.waitForTimeout(400);
   await pc.click('#nav a[href="#gravacoes"]'); await pc.click('#fab'); await pc.waitForTimeout(300);
   const lk = await pc.locator('#nav a[href="#tarefas"]').boundingBox(); await pc.mouse.click(lk.x + 30, lk.y + lk.height / 2); await pc.waitForTimeout(400);
   check(await pc.locator('.modal-wrap').count() === 0 && await pc.evaluate(() => App.route) === 'tarefas', 'com a folha Capturar aberta, um clique em outra aba fecha e já vai');

@@ -214,7 +214,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   s = await st(); check(s.tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', 'botão ▶ marca em execução');
   await p.evaluate(() => { S.tasks.push({ id: 'outra', title: 'Outra tarefa', status: 'pendente', priority: 'media', category: 'administrativo', createdAt: '' }); commit(); }); await W(300);
   // Fase 3: antes o ▶ das outras ficava apagado e "Uma tarefa por vez" barrava a segunda
-  await p.locator('.task', { hasText: 'Outra tarefa' }).locator('.tk-ini').tap(); await W(300);
+  await p.locator('.task', { hasText: 'Outra tarefa' }).locator('.tk-mais').tap(); await W(300); await p.locator('.sheet-item', { hasText: 'Começar' }).tap(); await W(300);
   check((await st()).tasks.filter(t => t.status === 'andamento').length === 2 && await p.locator('.task', { hasText: /Outra tarefa|Conferir estoque/ }).count() === 0 && (await p.locator('.toast').last().textContent()).includes('agora está em Hoje'), 'começou em Tarefas: passa para Hoje, e o aviso diz isso');
   await tap('.toast .link'); check(await p.locator('.hj-lista .task.andamento').count() === 2, 'duas tarefas em execução ao mesmo tempo, as duas destacadas');
   await overflow('15-duas-em-execucao');

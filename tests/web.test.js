@@ -108,7 +108,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await p.evaluate(() => Tasks.form(null)); await p.waitForTimeout(200);
   await fill('title', 'Atualizar planilha de materiais'); await fill('dueDate', '2026-12-20'); await fill('dueTime', '10:00'); await submit();
   await p.click('[data-act=tkFiltros]'); await p.waitForTimeout(150);   // no computador também ficam atrás do botão
-  await p.selectOption('select[data-k=priority]', 'alta'); await p.waitForTimeout(150);
+  await p.selectOption('select[data-k=priority]', 'alta'); await p.click('[data-ver]'); await p.waitForTimeout(400);
   assert(await p.locator('.task').count() === 1, 'filtro por prioridade');
   await p.click('[data-act=tkClear]'); await p.waitForTimeout(150);
   await p.fill('[data-input=tkSearch]', 'planilha'); await p.waitForTimeout(500);
@@ -125,7 +125,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   s = await state();
   assert(s.tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'concluida' && s.tasks.find(t => t.title === 'Cobrar relatório do técnico').completedAt, 'concluir tarefa registra data de conclusão');
   await p.click('[data-act=tkStatusF][data-v=concluida]'); await p.waitForTimeout(150);
-  assert(await p.locator('.task').count() === 0 && (await p.textContent('.tk-emhoje')).includes('1 concluída hoje'), 'a concluída hoje fica em Hoje');
+  assert(await p.locator('.task').count() === 0 && (await p.textContent('.tk-conta')).includes('1 concluída hoje'), 'a concluída hoje fica em Hoje');
   await p.evaluate(() => { S.tasks.find(x => x.status === 'concluida').completedAt = '2026-11-10T12:00:00Z'; commit(); }); await p.waitForTimeout(150);
   assert(await p.locator('.task').count() === 1, 'filtro por status concluída (dias anteriores)');
   await p.locator('.task').first().locator('[data-act=tkMore]').click(); await p.waitForTimeout(250); await p.click('.sheet-item.danger:has-text("Excluir")'); await p.waitForTimeout(200);

@@ -40,7 +40,7 @@ e diga o que mudou e como testar no celular.
     O resumo do topo (`.in-resumo`, "8 hoje · 1 atrasada") conta **exatamente as linhas da tela** (menos o intervalo); qualquer texto novo tem de sair de `dia()`, para não contradizer a lista.
     **Lista | Horários** (`App.ui.hjTl`) são dois modos da mesma lista; Horários (`Agenda.linhaTempo(k, { dia })`) dá o tamanho do tempo, os vãos livres, Intervalo e Reorganizar.
     Mais de 2 atividades da rotina que já passaram viram uma linha (`hjVelhas`). Testes: `tests/hoje.test.js`, `tests/contadores.test.js`.
-  - **Tarefas** organiza o resto. **Lista**: Caixa de entrada (sem data, com triagem), Amanhã, Próximos 7 dias (os dois com as repetidas **previstas**), Mais adiante, Concluídas (de outros dias), Arquivadas; sem seção de hoje, só a linha `.tk-emhoje` que leva para lá.
+  - **Tarefas** organiza o resto. **Lista**: Caixa de entrada (sem data), Amanhã, Próximos 7 dias (os dois com as repetidas **previstas**), Mais adiante, Concluídas (de outros dias), Arquivadas; sem seção de hoje, só a linha de texto `.tk-conta` ("Fora da conta: 7 de hoje… e 2 previstas"), **sem botão** que repita a aba Hoje.
     A busca acha todas. **Mês** (`Cal`, abre em amanhã): lista do dia escolhido + "Rotina do dia" (`App.ui.mesRot`). O dia de hoje no Mês só tem o atalho para Hoje.
   - **Gravações** a um toque, **só arquivo e fila** (auditoria; condição do usuário: continua na barra): situação, detalhe, tentar de novo, excluir. **Nenhum botão de gravar ali**: capturar tem uma porta só, o "+".
     **Mais** (`js/views/mais.js`): só Configurações e Guia. Imprevistos abertos (e o em andamento) ficam no quadro vermelho de Hoje; o histórico (`#imprevistos`) abre no fim de Hoje, com Hoje aceso, já nos **encerrados** (os abertos viram uma linha que leva a Hoje).
@@ -119,8 +119,8 @@ e diga o que mudou e como testar no celular.
   Testes: `tests/agenda-mes.test.js`; arrastar para trocar de mês, "Hoje". Reuniões têm cor própria (`--t-reuniao`). Gravações não entram: ficam só em Gravações.
 - **Intervalo de almoço**: `settings.breakMode` = flexivel (padrão; "+" → "Intervalo agora" na Agenda, empurra o resto) | fixo (bloco da rotina) | nenhum.
 - **Tarefas**: botões na linha (círculo conclui/reabre à esquerda; ▶ Começar, Pausar ou Retomar à direita; ⋯ Editar, Pausar ou reagendar e Excluir); não há seletor de status na lista.
-  A tela abre direto na lista: situações numa linha que rola para o lado (`.stat-chips`, `aria-pressed`), busca à vista (`.tk-busca`) e os demais filtros
-  atrás do botão **Filtros** (`tkFiltros`, `App.ui.taskFOpen`; escondidos no celular e no computador, a não ser que algum esteja ligado).
+  **Só duas fileiras de controle** (auditoria; não voltar atrás): Lista | Mês + busca (`.tk-topo`; buscar no Mês leva à Lista) e Abertas · Concluídas · Arquivadas + botão de filtro (`.tk-fila`).
+  `Tasks.filtros()` é uma folha: Ordem (Por dia | Por prioridade), Categoria, Prioridade e, recolhido em "Mais filtros", Quando/De/Até. Fechou, sumiu; o que está valendo fica escrito em `.tk-valendo`.
 - **Revisão de design (v1.1.22, aprovada pelo usuário)**: semana do calendário começa no **domingo** (`Cal.inicioSemana`; `U.weekStart` continua segunda para dados antigos);
   gravação com cor própria (`--t-gravacao`, verde-azulado) e gravação pronta/reunião registrada **sem risco** (`Cal.feito` → `ok`); "+" discreto (superfície, ícone roxo,
   sem brilho) que, no computador, sai da frente ao rolar para baixo (`body.fab-off`; no celular ele fica na barra); toques de 44 px no celular; tema **"Sol forte"** (`settings.theme = 'sol'` → tema claro +
@@ -188,7 +188,7 @@ e diga o que mudou e como testar no celular.
   até 3 tarefas **pendentes** urgentes/altas de hoje ou atrasadas ganham a marca "foco" na lista de Hoje
   (a importante sem data fica no topo da Caixa de entrada). (2) A lista ordena por prioridade **dentro de cada grupo** (depois atraso, dia e horário);
   na visão por dia as de prioridade **baixa** ficam recolhidas (`.tk-simples`, `tkSimples`, `App.ui.tkSimples`) quando o grupo tem outras mais importantes (não em Atrasadas/Em execução).
-  (4) Troca **"Por dia / Por prioridade"** (`.tk-visao`, `tkVisao`, guardada em `localStorage['ff-tk-visao']`, sempre com try: no link do claude.ai o LocalStorage é bloqueado):
+  (4) Troca **"Por dia / Por prioridade"** (na folha de filtros; `.tk-visao`, `tkVisao`, guardada em `localStorage['ff-tk-visao']`, sempre com try: no link do claude.ai o LocalStorage é bloqueado):
   grupos Urgente · Alta · Média · Baixa, cada tarefa com o dia ("hoje", "amanhã"…); sem colunas no computador. (5) `Agenda.livres(..., { prio })`: urgente = os mais cedo
   (mesmo sobre a rotina), alta = os livres mais cedo, média = espalhados, baixa = fim do expediente; no `Tasks.form` a Prioridade fica antes do horário e refaz as
   sugestões (`Tasks.livresDica`). (3) **Rápidas** (`Tasks.rapida`: pendente, até 15 min, média/baixa, de hoje, sem horário) ficam juntas no fim de "Sem horário", com a marca "rápida", e **tarefa grande** (`Tasks.grande`: 1 h ou mais e alta/urgente) ganha a marca `.tk-grande` na lista.
@@ -211,7 +211,8 @@ e diga o que mudou e como testar no celular.
     compromissos, Google, intervalo e horário fixo não andam. A prévia e o aviso mostram os novos horários; "Desfazer imprevisto" devolve tudo. Fica no quadro vermelho até "Resolvido". Testes: `tests/imprevisto.test.js`.
   - **Avisos** (`UI.toast`, `UI.limparAvisos`): um por vez; os que têm botão somem quando os dados mudam (`commit`) e quando uma janela abre. Todo "Desfazer" tem nome ("Desfazer mudança de dia") e `feito`. Testes: `tests/avisos.test.js`.
   - **Contadores**: o resumo de Hoje é a regra acima. "Até domingo" (`Tasks.ateDomingo`, em Tarefas → Filtros) = de hoje ao próximo domingo, sem atrasadas e **com cada ocorrência prevista das repetidas** (a de domingo também). Atividade de exemplo (`D.exemplo`: nome termina em "(exemplo)") não conta em nada e só aparece em Horários. Testes: `tests/contadores.test.js`.
-  - **Triagem** (`Tasks.triar`, caixa de entrada e Sem data): Hoje, Amanhã, Semana (segunda que vem, com a data no botão) e Arquivar; idade (`Tasks.idade`). `status: 'arquivada'` não é aberta nem apagada:
+  - **Caixa de entrada** (`Tasks.linhaCaixa`): **uma linha por item**, sem ▶ e sem botões de dia (era uma parede de 52 botões). Deslizar: direita = hoje, esquerda = amanhã (`Tasks.deslizar`, genérico para qualquer `[data-dz]`);
+    "Escolher várias" (`App.ui.cxSel`, `cx*`) aplica Hoje, Amanhã, a próxima segunda (com a data) ou Arquivar a todas, com um Desfazer só. O mesmo por item no ⋯. Idade em `Tasks.idade`. `status: 'arquivada'` não é aberta nem apagada:
     aba Arquivadas em Tarefas, "Desarquivar" no ⋯, e ganhar um dia a traz de volta. Testes: `tests/triagem.test.js`.
 - **Testes antes do APK**: o `android-apk.yml` tem o job `testes` (Playwright 1.63 + `tests/run.sh`); o job `apk` só roda se ele passar.
 - **Lembretes** (`js/lembretes.js`, `Reminders`): calculados de novo a cada gravação (`Store.save`). Android: `@capacitor/local-notifications`

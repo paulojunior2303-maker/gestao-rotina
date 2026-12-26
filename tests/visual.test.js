@@ -58,8 +58,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator('select[data-k=priority]').isVisible(), '"Filtros" abre os filtros');
   await p.selectOption('select[data-k=priority]', 'alta'); await W();
   check((await p.textContent('[data-act=tkFiltros]')).includes('1'), 'o botão mostra quantos filtros estão ligados');
-  await p.locator('[data-act=tkFiltros]').tap(); await W();
-  check(await p.locator('select[data-k=priority]').isVisible(), 'com filtro ligado, os filtros continuam à vista');
+  await p.tap('[data-ver]'); await W(400);
+  check(await p.locator('select[data-k=priority]').count() === 0 && (await p.textContent('.tk-valendo')).includes('Mostrando: Alta'), 'a folha fecha e uma linha diz o que está valendo');
+  await p.tap('#tk-tab-mes'); await W(); await p.tap('#tk-tab-lista'); await W(); check(await p.locator('.tk-filtros').count() === 0, 'ir ao Mês e voltar não abre os filtros');
   await p.tap('[data-act=tkClear]'); await W();
   await p.fill('[data-input=tkSearch]', 'Tarefa 3'); await W(500);
   check(await p.locator('.task').count() === 1, 'a busca continua à vista e funciona');

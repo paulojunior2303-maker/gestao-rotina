@@ -61,10 +61,10 @@ Views.guia = {
       'O app separa o tipo sozinho: "Reunião com a equipe amanhã 10h" vira compromisso. A prévia mostra, e dá para trocar na hora ou ao editar.',
     ]))}
     ${sec('tarefas', 'tasks', 'Tarefas: organizar o resto', li([
-      'Em <strong>Tarefas</strong> fica o que <strong>não</strong> é de hoje. O que é de hoje, está atrasado ou em execução fica em Hoje; uma linha no fim da lista diz quantas são e leva até lá.',
-      'A <strong>Caixa de entrada</strong> junta as tarefas sem data e diz há quanto tempo cada uma espera. Escolha <strong>Hoje</strong>, <strong>Amanhã</strong>, <strong>Semana</strong> (segunda que vem) ou <strong>Arquivar</strong>. Arquivar não apaga: fica em <strong>Arquivadas</strong>.',
+      'Em <strong>Tarefas</strong> fica o que <strong>não</strong> é de hoje. O que é de hoje, está atrasado ou em execução fica em Hoje; uma linha no fim da lista diz quantas ficaram fora da conta.',
+      'A <strong>Caixa de entrada</strong> junta as tarefas sem data, uma por linha. Deslize para a direita e ela vai para <strong>hoje</strong>; para a esquerda, para <strong>amanhã</strong>. Para mandar várias (ou todas) de uma vez, toque em <strong>Escolher várias</strong>. Arquivar não apaga: fica em <strong>Arquivadas</strong>.',
       'Em <strong>Mês</strong> você planeja os próximos dias: pontinhos para até 3 itens, o número quando há mais; vermelho é atrasada ou imprevisto. Toque num dia para ver o que há nele e abrir a <strong>Rotina do dia</strong>.',
-      'A busca procura em todas as tarefas, também nas de hoje e nas concluídas. Em <strong>Filtros</strong> você escolhe categoria, prioridade e datas.',
+      'A busca procura em todas as tarefas, também nas de hoje e nas concluídas. O botão de filtro, ao lado de Arquivadas, muda a ordem (por dia ou por prioridade) e escolhe categoria, prioridade e datas.',
       'Terminou? Toque no <strong>círculo</strong>: a tarefa é concluída, mesmo sem ter sido começada. Errou? <strong>Desfazer</strong>. As concluídas hoje ficam no fim de Hoje; as de outros dias, em Tarefas → Concluídas.',
       'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>.',
       'O ⋯ edita, reagenda ou exclui. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você reagendar, ela volta a avisar.',

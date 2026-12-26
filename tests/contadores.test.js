@@ -18,7 +18,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await txt('.in-resumo') === '4 hoje · 1 atrasada' && await p.locator('.hj-lista > .task').count() === 4 && await p.locator('.hj-atr .task').count() === 1, `topo: ${await txt('.in-resumo')} = as linhas da tela (3 tarefas, 1 compromisso e a atrasada)`);
   check((await txt('.task.prox')).includes('Tarefa h1'), 'a próxima fica destacada no lugar dela');
   await p.evaluate(() => Actions.goTasks({ status: 'abertas', period: 'semana' })); await W();
-  check(await p.locator('.task').count() === 2 && (await txt('.tk-emhoje')).startsWith('3 tarefas de hoje') && (await p.locator('select[data-k=period] option:checked').textContent()) === 'De hoje até domingo', '"até domingo" abre as mesmas 5: 2 na lista e 3 que estão em Hoje');
+  check(await p.locator('.task').count() === 2 && (await txt('.tk-conta')).startsWith('3 são de hoje') && (await txt('.tk-valendo')).includes('De hoje até domingo'), '"até domingo" abre as mesmas 5: 2 na lista e 3 que estão em Hoje');
   await p.evaluate(() => { App.ui.taskF = null; location.hash = '#dashboard'; }); await W();
   // Atrasada dentro do próprio horário (pausada): continua na faixa vermelha, e diz que é agora
   await p.evaluate(() => { S.tasks.push({ id: 'pz', title: 'Tarefa pausada', priority: 'media', status: 'pendente', pausada: true, tempo: 60000, dueDate: U.today(), dueTime: '13:45', dur: 30, createdAt: '' }); commit(); }); await W();

@@ -9,7 +9,9 @@ Views.tarefas = {
   render() {
     const aba = this.aba();
     const tab = (v, l) => `<button class="in-tab ${aba === v ? 'active' : ''}" id="tk-tab-${v}" role="tab" aria-selected="${aba === v}" aria-controls="tk-painel" data-act="tkAba" data-v="${v}">${l}</button>`;
-    return `<div class="in-tabs" role="tablist" aria-label="Organizar">${tab('lista', 'Lista')}${tab('mes', 'Mês')}</div>
+    const q = (App.ui.taskF || {}).q || '';
+    return `<div class="tk-topo"><div class="in-tabs" role="tablist" aria-label="Organizar">${tab('lista', 'Lista')}${tab('mes', 'Mês')}</div>
+        <input type="search" placeholder="Buscar" value="${U.esc(aba === 'lista' ? q : '')}" data-input="tkSearch" aria-label="Buscar em todas as tarefas"></div>
       <div class="in-painel" id="tk-painel" role="tabpanel" aria-labelledby="tk-tab-${aba}">${aba === 'mes' ? `${GCal.aviso()}<section class="card cal-card cal-home">${Cal.render()}${Cal.day()}</section>` : this.lista()}</div>`;
   },
   lista() {
@@ -39,13 +41,12 @@ Views.tarefas = {
     list.sort((a, b) => (OPEN(b.status) - OPEN(a.status)) || P(a) - P(b) || (D.taskLate(b) - D.taskLate(a)) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (a.dueTime || '99').localeCompare(b.dueTime || '99') || (b.createdAt || '').localeCompare(a.createdAt || ''));
 
     const stat = (k, l, cls = '') => `<button class="stat-chip ${cls} ${f.status === k ? 'active' : ''}" aria-pressed="${f.status === k}" data-act="tkStatusF" data-v="${k}"><strong>${counts[k]}</strong><span>${l}</span></button>`;
-    const sel = (name, opts, label) => `<select data-change="tkFilter" data-k="${name}" aria-label="${label}"><option value="">${label}</option>${UI.opts(opts, f[name])}</select>`;
     const filtersOn = f.priority || f.category || f.period || f.from || f.to || f.q;
     const nFiltros = [f.priority, f.category, f.period, f.from || f.to].filter(Boolean).length;
 
     // Sugestão 1 (lista de papel): linha sem cartão, círculo para concluir, agrupada por quando
     const tm = U.addDays(t, 1), d7 = U.addDays(t, 7);
-    const row = x => Tasks.linha(x, { porPrio, triagem: !x.dueDate && !porPrio && !Tasks.deHoje(x) });
+    const row = x => !x.dueDate && !porPrio && OPEN(x.status) && !Tasks.deHoje(x) && !Tasks.pausada(x) ? Tasks.linhaCaixa(x, App.ui.cxSel) : Tasks.linha(x, { porPrio });
     const fechadas = x => x.status === 'concluida' ? 'feitas' : x.status === 'arquivada' ? 'arquivadas' : 'canceladas';
     const grupoDe = x => !OPEN(x.status) ? fechadas(x) : Tasks.deHoje(x) ? 'dehoje' : !x.dueDate ? 'semdata' : x.dueDate === tm ? 'amanha' : x.dueDate <= d7 ? 'semana' : 'depois';
     const grupoP = x => !OPEN(x.status) ? fechadas(x) : 'pr-' + (PRIORITY_RANK[x.priority] === undefined ? 'media' : x.priority);
@@ -59,13 +60,14 @@ Views.tarefas = {
         if (Tasks.prevista(x, tm)) prev.amanha.push(Tasks.linhaPrevista(x, tm));
         const ks = U.daysInRange(U.addDays(t, 2), d7).filter(k => Tasks.prevista(x, k)); if (ks.length) prev.semana.push(Tasks.linhaPrevista(x, ks));
       });
+    const sel = this.escolha(list.filter(x => grupoDe(x) === 'semdata'));
     const nPrev = prev.amanha.length + prev.semana.length;
     const grupos = (ks, l, semNome) => ks.map(k => {
       const it = l.filter(x => (porPrio ? grupoP : grupoDe)(x) === k), pv = prev[k] || []; if (!it.length && !pv.length) return '';
-      const head = semNome ? '' : `<div class="tk-grp g-${k}">${NOMES[k]}<span>${[it.length || '', pv.length ? U.plural(pv.length, 'prevista') : ''].filter(Boolean).join(' + ')}</span></div>`;
+      const head = semNome ? (k === 'semdata' ? sel : '') : k === 'semdata' ? `<div class="tk-grp g-semdata">${NOMES[k]}<span>${it.length}</span></div>${sel}` : `<div class="tk-grp g-${k}">${NOMES[k]}<span>${[it.length || '', pv.length ? U.plural(pv.length, 'prevista') : ''].filter(Boolean).join(' + ')}</span></div>`;
       const simples = x => x.priority === 'baixa' && !Tasks.pausada(x);   // a pausada nunca fica escondida: precisa do Retomar à vista
       const imp = it.filter(x => !simples(x)), baixas = it.filter(simples);
-      if (porPrio || !RECOLHE.includes(k) || !imp.length || !baixas.length) return head + it.map(row).join('') + pv.join('');
+      if (porPrio || (k === 'semdata' && App.ui.cxSel) || !RECOLHE.includes(k) || !imp.length || !baixas.length) return head + it.map(row).join('') + pv.join('');
       const aberto = (App.ui.tkSimples || {})[k];
       return head + imp.map(row).join('') + `<button class="tk-simples" data-act="tkSimples" data-g="${k}" aria-expanded="${!!aberto}">${aberto ? 'Esconder as de prioridade baixa' : `+ ${U.plural(baixas.length, 'tarefa', 'tarefas')} de prioridade baixa`}</button>` + (aberto ? baixas.map(row).join('') : '') + pv.join('');
     }).join('');
@@ -81,31 +83,33 @@ Views.tarefas = {
       ? H.vazio('Nada para organizar.', nome ? `Pode respirar, ${U.esc(nome)}.` : 'Calma, Pae.', all.length ? 'Tudo já tem dia. O que for de hoje aparece na tela Hoje.' : 'Sua lista começa aqui. Anote o que precisa fazer e o app lembra por você.',
         [['plus', 'Toque no + e escreva em poucas palavras'], ['mic', 'Ou grave um áudio: o app anota sozinho']], counts.concluida ? `${U.plural(counts.concluida, 'tarefa concluída', 'tarefas concluídas')} até ontem` : '')
       : H.empty('Nenhuma tarefa com esses filtros.');
-    // O que não aparece aqui de propósito: uma linha só, que leva para Hoje
-    const nHoje = f.status === 'concluida' ? all.filter(feitaHoje).length : f.status === 'abertas' ? all.filter(Tasks.deHoje).length : 0;
-    const emHoje = nHoje && !tudo ? `<button class="tk-emhoje" data-act="goHoje">${U.icon('calendar', 16)}<span>${f.status === 'concluida' ? U.plural(nHoje, 'concluída hoje está', 'concluídas hoje estão') : U.plural(nHoje, 'tarefa de hoje, atrasada ou em execução está', 'tarefas de hoje, atrasadas ou em execução estão')} em <strong>Hoje</strong></span>${U.icon('right', 15)}</button>` : '';
+    // O número da aba conta o que está nesta lista. O que fica de fora é dito numa linha só, sem botão (a aba Hoje já está na barra)
+    const nHoje = tudo ? 0 : f.status === 'concluida' ? all.filter(feitaHoje).length : f.status === 'abertas' ? all.filter(Tasks.deHoje).length : 0;
+    const fora = [nHoje ? (f.status === 'concluida' ? U.plural(nHoje, 'concluída hoje', 'concluídas hoje') : `${nHoje} de hoje, ${nHoje > 1 ? 'atrasadas' : 'atrasada'} ou em execução`) + ' (na aba Hoje)' : '',
+      nPrev ? `${U.plural(nPrev, 'prevista', 'previstas')} (${nPrev > 1 ? 'repetições que ainda vão' : 'repetição que ainda vai'} chegar)` : ''].filter(Boolean);
+    const conta = fora.length ? `<p class="muted small tk-conta">Fora da conta: ${fora.join(' e ')}.</p>` : '';
     const semana = f.period === 'semana' && f.status === 'abertas' && !tudo;
 
+    const PER = Object.fromEntries(Tasks.PERIODOS), valendo = [f.category && (H.catOptions().find(o => o[0] === f.category) || [])[1], f.priority && D.prio(f.priority).label, PER[f.period], f.from && `de ${U.fmtShort(f.from)}`, f.to && `até ${U.fmtShort(f.to)}`, porPrio && 'por prioridade'].filter(Boolean);
+
     return `
-    <div class="toolbar">
-      <div class="stat-chips tk-abas" role="tablist">${stat('abertas', 'A organizar')}${stat('concluida', 'Concluídas', 'c-green')}${counts.arquivada || f.status === 'arquivada' ? stat('arquivada', 'Arquivadas') : ''}${counts.cancelada || f.status === 'cancelada' ? stat('cancelada', 'Canceladas') : ''}</div>
+    <div class="tk-fila">
+      <div class="stat-chips tk-abas" role="tablist">${stat('abertas', 'Abertas')}${stat('concluida', 'Concluídas', 'c-green')}${stat('arquivada', 'Arquivadas')}${counts.cancelada || f.status === 'cancelada' ? stat('cancelada', 'Canceladas') : ''}</div>
+      <button class="icon-btn tk-fbtn ${nFiltros || porPrio ? 'on' : ''}" data-act="tkFiltros" aria-label="Filtros e ordem${nFiltros ? `: ${U.plural(nFiltros, 'ligado')}` : ''}">${U.icon('filter', 18)}${nFiltros ? `<b class="tk-fn">${nFiltros}</b>` : ''}</button>
     </div>
-    <div class="tk-busca">
-      <input type="search" placeholder="Buscar em todas as tarefas" value="${U.esc(f.q)}" data-input="tkSearch" aria-label="Buscar em todas as tarefas">
-      <button class="btn ghost tk-fbtn ${App.ui.taskFOpen ? 'on' : ''}" data-act="tkFiltros" aria-expanded="${App.ui.taskFOpen || nFiltros ? 'true' : 'false'}">${U.icon('filter', 16)} Filtros${nFiltros ? ` <b class="tk-fn">${nFiltros}</b>` : ''}</button>
-    </div>
-    <div class="filters card tk-filtros ${App.ui.taskFOpen || (nFiltros && !semana) ? 'aberto' : ''}">
-      ${sel('category', H.catOptions(), 'Todas as categorias')}
-      ${sel('priority', H.prioOptions(), 'Todas as prioridades')}
-      ${sel('period', [['semana', 'De hoje até domingo'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Sem data']], 'Qualquer dia')}
-      <label class="inline">De <input type="date" value="${f.from}" data-change="tkFilter" data-k="from"></label>
-      <label class="inline">Até <input type="date" value="${f.to}" data-change="tkFilter" data-k="to"></label>
-      ${filtersOn ? '<button class="btn sm ghost" data-act="tkClear">Limpar filtros</button>' : ''}
-    </div>
-    ${semana ? this.ateDomingo(f, row) : `<div class="tk-visao" role="group" aria-label="Organizar as tarefas">${[['dia', 'calendar', 'Por dia'], ['prio', 'flag', 'Por prioridade']].map(([v, ic, l]) => `<button class="${(porPrio ? 'prio' : 'dia') === v ? 'on' : ''}" data-act="tkVisao" data-v="${v}" aria-pressed="${(porPrio ? 'prio' : 'dia') === v}">${U.icon(ic, 14)} ${l}</button>`).join('')}</div>
-    ${filtersOn ? `<p class="muted small">${U.plural(list.length, 'tarefa encontrada', 'tarefas encontradas')}${nPrev ? ` e ${U.plural(nPrev, 'repetida prevista', 'repetidas previstas')}` : ''}</p>` : ''}
+    ${valendo.length ? `<p class="muted small tk-valendo">Mostrando: ${U.esc(valendo.join(', '))}. <button class="link" data-act="tkClear">Voltar ao normal</button></p>` : ''}
+    ${semana ? this.ateDomingo(f, row) : `${filtersOn ? `<p class="muted small">${U.plural(list.length, 'tarefa encontrada', 'tarefas encontradas')}${nPrev ? ` e ${U.plural(nPrev, 'repetida prevista', 'repetidas previstas')}` : ''}</p>` : ''}
     ${colunas ? `<div class="tk-cols">${col('Caixa de entrada', 'sem data', ['semdata'], '')}${col('Próximos dias', 'até ' + U.fmtShort(d7), ['amanha', 'semana'], tm)}${col('Mais adiante', 'depois de ' + U.fmtShort(d7), ['depois'])}</div>`
-      : `<div class="task-list">${list.length || nPrev ? grupos(ORDEM, list) : vazio}</div>`}${emHoje}`}`;
+      : `<div class="task-list">${list.length || nPrev ? grupos(ORDEM, list) : vazio}</div>`}${conta}`}`;
+  },
+  /* Caixa de entrada, embaixo do título: escolher várias (ou todas) e dar o dia de uma vez. Uma por vez, é só deslizar */
+  escolha(l) {
+    const s = App.ui.cxSel; if (!l.length) { App.ui.cxSel = null; return ''; }
+    if (!s) return `<div class="cx-dica"><span>Deslize: direita é hoje, esquerda é amanhã.</span><button class="btn sm ghost" data-act="cxModo">Escolher várias</button></div>`;
+    const ids = l.map(x => x.id), n = ids.filter(i => s.has(i)).length, seg = Tasks.semanaQueVem();
+    const bt = (v, rot) => `<button data-act="cxAplicar" data-v="${v}" ${n ? '' : 'disabled'}>${rot}</button>`;
+    return `<div class="cx-barra" role="group" aria-label="Escolhidas"><div><strong aria-live="polite">${n ? U.plural(n, 'escolhida') : 'Toque nas tarefas'}</strong><button class="btn sm ghost" data-act="cxTodas">${n === ids.length ? 'Nenhuma' : `Todas (${ids.length})`}</button><button class="btn sm ghost" data-act="cxModo">Cancelar</button></div>
+      <div class="tk-tri">${bt('hoje', 'Hoje')}${bt('amanha', 'Amanhã')}${bt('semana', `Seg ${U.fmtShort(seg)}`)}${bt('arq', 'Arquivar')}</div></div>`;
   },
   /* "Até domingo" (número do topo de Hoje): dia por dia, com as repetições que ainda vão chegar. As de hoje entram na conta numa linha só */
   ateDomingo(f, row) {
@@ -114,8 +118,8 @@ Views.tarefas = {
       const l = [...r.itens.filter(x => x.dueDate === k && serve(x)).map(x => [x, row(x)]), ...r.previstas.filter(p => p.k === k && serve(p.x)).map(p => [p.x, Tasks.linhaPrevista(p.x, k)])].sort(([a], [b]) => (a.dueTime || '99').localeCompare(b.dueTime || '99'));
       return l.length ? `<div class="tk-grp g-dia">${Capture.dia(k)}<span>${l.length}</span></div>${l.map(i => i[1]).join('')}` : '';
     }).join('');
-    return `<p class="muted small">De hoje até ${Capture.dia(r.fim)}: ${U.plural(r.total, 'tarefa', 'tarefas')}, contando as que se repetem. <button class="link" data-act="tkClear">Ver todas</button></p>
-      ${r.hoje ? `<button class="tk-emhoje" data-act="goHoje">${U.icon('calendar', 16)}<span>${U.plural(r.hoje, 'tarefa de hoje está', 'tarefas de hoje estão')} em <strong>Hoje</strong></span>${U.icon('right', 15)}</button>` : ''}
+    return `<p class="muted small">De hoje até ${Capture.dia(r.fim)}: ${U.plural(r.total, 'tarefa', 'tarefas')}, contando as que se repetem.</p>
+      ${r.hoje ? `<p class="muted small tk-conta">${U.plural(r.hoje, 'é de hoje e está', 'são de hoje e estão')} na aba Hoje.</p>` : ''}
       <div class="task-list">${dias || H.empty('Nada marcado de amanhã até domingo.')}</div>`;
   },
 };
@@ -137,7 +141,7 @@ const Tasks = {
     return `<div class="task prevista"><span class="hj-ic">${U.icon('repeat', 15)}</span><div class="tk-body" role="button" tabindex="0" data-act="tkPrevista" data-id="${x.id}" data-k="${l[0]}" data-n="${l.length}"><div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div><div class="tk-meta">${[x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '', quando, x.responsible ? U.esc(x.responsible) : '', this.selo(x)].filter(Boolean).join(' · ')}</div></div></div>`;
   },
   /* Uma linha da lista (telas Tarefas e Hoje): círculo, título, situação, ▶ e ⋯ */
-  linha(x, { porPrio = false, triagem = false, hoje = false, tag = '', cls = '', foco = false } = {}) {
+  linha(x, { porPrio = false, hoje = false, tag = '', cls = '', foco = false } = {}) {
     const t = U.today(), tm = U.addDays(t, 1);
     const dl = D.deadline(x.dueDate, x.dueTime, !OPEN(x.status));
     const quando = !x.dueDate ? (porPrio ? 'sem data' : '') : x.dueDate === t ? (porPrio ? 'hoje' : '') : x.dueDate === tm ? (porPrio ? 'amanhã' : '') : x.dueDate === U.addDays(t, -1) ? 'ontem' : `${U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase()} ${U.fmtShort(x.dueDate)}`;
@@ -147,7 +151,6 @@ const Tasks = {
     const meta = [foco ? `<span class="tk-em-foco">${U.icon('target', 13)} foco</span>` : '', prio, Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hoje && x.dueDate === t ? '' : hora].filter(Boolean).join(', '),
       hoje && Tasks.rapida(x) ? `<span class="tk-rapida">rápida, ${x.dur} min</span>` : '',
       Tasks.estado(x), x.status === 'cancelada' ? 'cancelada' : x.status === 'arquivada' ? 'arquivada' : '',
-      triagem && OPEN(x.status) ? Tasks.idade(x) : '',
       x.responsible ? U.esc(x.responsible) : '', Tasks.selo(x)].filter(Boolean).join(' · ');
     return `<div class="task ${x.status} p-${x.priority || 'media'} ${dl ? 'dl-row-' + dl.level : ''} ${cls}">
       ${Tasks.botao(x, late)}
@@ -158,21 +161,75 @@ const Tasks = {
       </div>
       ${Tasks.iniciar(x)}
       <button class="icon-btn tk-mais" data-act="tkMore" data-id="${x.id}" title="Mais opções" aria-label="Mais opções">${U.icon('more', 16)}</button>
-      ${triagem && OPEN(x.status) ? Tasks.triar(x) : ''}
     </div>`;
   },
-  /* Triagem da caixa de entrada: um toque dá o dia (ou arquiva). "Semana" é a segunda-feira que vem, com a data escrita no botão */
-  semanaQueVem() { let k = U.addDays(U.today(), 2); while (U.weekday(k) !== 1) k = U.addDays(k, 1); return k; },
-  triar(x) {
-    const seg = this.semanaQueVem(), nome = U.esc(x.title);
-    const bt = (v, rot, sub = '') => `<button data-act="tkTriar" data-id="${x.id}" data-v="${v}" aria-label="${rot}${sub ? ' que vem, ' + sub : ''}: ${nome}">${rot}${sub ? ` <small>${sub}</small>` : ''}</button>`;
-    return `<div class="tk-tri" role="group" aria-label="Quando fazer">${bt('hoje', 'Hoje')}${bt('amanha', 'Amanhã')}${bt('semana', 'Semana', 'seg ' + U.fmtShort(seg))}${bt('arq', 'Arquivar')}</div>`;
+  /* Caixa de entrada: uma linha por item. Deslizar para a direita põe em hoje; para a esquerda, em amanhã. sel (Set) = escolhendo várias */
+  linhaCaixa(x, sel) {
+    const on = !!sel && sel.has(x.id), nome = U.esc(x.title), im = x.priority === 'alta' || x.priority === 'urgente';
+    const fim = [im ? `<span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>` : '', x.repeat ? U.icon('repeat', 13) : '', this.idade(x, true)].filter(Boolean).join(' ');
+    return sel ? `<button class="task pendente cx p-${x.priority || 'media'} ${on ? 'on' : ''}" data-act="cxMarca" data-id="${x.id}" role="checkbox" aria-checked="${on}"><span class="cx-q">${on ? U.icon('check', 14) : ''}</span><span class="tk-title">${nome}</span>${fim}</button>`
+      : `<div class="task pendente cx p-${x.priority || 'media'}" data-dz="tkTriar" data-id="${x.id}" data-dir="hoje" data-esq="amanha">${this.botao(x)}<div class="tk-body" data-act="tkEdit" data-id="${x.id}"><div class="tk-title">${nome}${H.demo(x)}</div></div>${fim}<button class="icon-btn tk-mais" data-act="tkMore" data-id="${x.id}" aria-label="Mais opções: ${nome}">${U.icon('more', 16)}</button></div>`;
   },
+  /* Deslizar uma linha [data-dz]: chama a ação com v = data-dir (direita) ou data-esq (esquerda). Passou de 90 px, vale ao soltar */
+  DZ: { hoje: 'Hoje', amanha: 'Amanhã' },
+  deslizar() {
+    let d = null, acabou = 0;
+    document.addEventListener('pointerdown', e => {
+      const el = e.button ? null : e.target.closest && e.target.closest('[data-dz]');
+      d = el ? { el, x: e.clientX, y: e.clientY, id: e.pointerId, v: '' } : null;
+    });
+    document.addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.on) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { d = null; return; }   // está rolando a tela
+        if (Math.abs(dx) < 12) return;
+        d.on = true; d.el.classList.add('dz'); d.el.insertAdjacentHTML('beforeend', '<i class="dz-rot" aria-hidden="true"></i>');
+        try { d.el.setPointerCapture(d.id); } catch (err) { /* o dedo já saiu */ }
+      }
+      const v = dx > 0 ? d.el.dataset.dir : d.el.dataset.esq, r = d.el.querySelector('.dz-rot');
+      d.v = v && Math.abs(dx) >= 90 ? v : '';
+      d.el.style.transform = `translateX(${v ? Math.max(-150, Math.min(150, dx)) : 0}px)`;
+      r.textContent = v ? Tasks.DZ[v] : ''; r.className = `dz-rot ${dx > 0 ? 'dir' : 'esq'} ${d.v ? 'vale' : ''}`;
+    });
+    const fim = e => {
+      if (!d || e.pointerId !== d.id) return;
+      const { el, on, v } = d; d = null; if (!on) return;
+      acabou = Date.now(); el.classList.remove('dz'); el.style.transform = ''; el.querySelector('.dz-rot').remove();
+      if (v && e.type === 'pointerup') Actions[el.dataset.dz]({ id: el.dataset.id, v });
+    };
+    document.addEventListener('pointerup', fim); document.addEventListener('pointercancel', fim);
+    document.addEventListener('click', e => { if (Date.now() - acabou < 300) { e.stopPropagation(); e.preventDefault(); } }, true);   // soltar não é tocar
+  },
+  PERIODOS: [['semana', 'De hoje até domingo'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Sem data']],
+  /* Filtros e ordem numa folha só. Vale na hora; fechar a folha não desliga nada */
+  filtros() {
+    const f = App.ui.taskF, mais = !!(f.period || f.from || f.to);
+    const sel = (name, opts, label, todas) => `<label class="field"><span class="lbl">${label}</span><select data-change="tkFilter" data-k="${name}"><option value="">${todas}</option>${UI.opts(opts, f[name])}</select></label>`;
+    const m = UI.modal({
+      title: 'Filtros e ordem',
+      body: `<div class="tk-filtros">
+        <span class="lbl">Ordem</span><div class="tk-visao" role="group" aria-label="Ordem">${[['dia', 'calendar', 'Por dia'], ['prio', 'flag', 'Por prioridade']].map(([v, ic, l]) => `<button type="button" class="${App.ui.tkVisao === v ? 'on' : ''}" data-act="tkVisao" data-v="${v}" aria-pressed="${App.ui.tkVisao === v}">${U.icon(ic, 14)} ${l}</button>`).join('')}</div>
+        ${sel('category', H.catOptions(), 'Categoria', 'Todas')}${sel('priority', H.prioOptions(), 'Prioridade', 'Todas')}
+        <details ${mais ? 'open' : ''}><summary>Mais filtros</summary>${sel('period', Tasks.PERIODOS, 'Quando', 'Qualquer dia')}
+          <div class="tk-datas"><label class="field"><span class="lbl">De</span><input type="date" value="${f.from}" data-change="tkFilter" data-k="from"></label><label class="field"><span class="lbl">Até</span><input type="date" value="${f.to}" data-change="tkFilter" data-k="to"></label></div></details>
+      </div>`,
+      footer: '<button type="button" class="btn ghost" data-limpa>Limpar</button><button type="button" class="btn primary" data-ver>Ver tarefas</button>',
+    });
+    m.el.addEventListener('click', e => {
+      const v = e.target.closest('[data-act=tkVisao]'); if (v) m.el.querySelectorAll('[data-act=tkVisao]').forEach(b => { b.classList.toggle('on', b === v); b.setAttribute('aria-pressed', b === v); });
+      if (e.target.closest('[data-ver]')) m.close();
+      if (e.target.closest('[data-limpa]')) { Actions.tkClear(); m.close(); }
+    });
+  },
+  /* "Semana" é a segunda-feira que vem, sempre com a data escrita */
+  diaDe(v) { return v === 'hoje' ? U.today() : v === 'amanha' ? U.addDays(U.today(), 1) : this.semanaQueVem(); },
+  semanaQueVem() { let k = U.addDays(U.today(), 2); while (U.weekday(k) !== 1) k = U.addDays(k, 1); return k; },
   /* Há quanto tempo está anotada (sem data de criação guardada, não diz nada) */
-  idade(x) {
+  idade(x, curta) {
     const d = x.createdAt ? new Date(x.createdAt) : null; if (!d || isNaN(d)) return '';
     const n = U.diffDays(U.key(d), U.today());
-    return `<span class="tk-idade ${n >= 7 ? 'velha' : ''}">${n <= 0 ? 'anotada hoje' : 'há ' + U.plural(n, 'dia')}</span>`;
+    return `<span class="tk-idade ${n >= 7 ? 'velha' : ''}" title="${n <= 0 ? 'Anotada hoje' : 'Anotada há ' + U.plural(n, 'dia')}">${curta ? (n <= 0 ? 'nova' : n + ' d') : n <= 0 ? 'anotada hoje' : 'há ' + U.plural(n, 'dia')}</span>`;
   },
   /* Formulário enxuto (pedido do usuário): tudo numa tela só, sem "Mais opções".
      Categoria, status e data de início saem do formulário (ficam como estão; o status muda pelos botões ▶ ✓ ✕ da lista).
@@ -472,7 +529,7 @@ Object.assign(Actions, {
       return UI.toast(`Arquivada: “${x.title}”. Fica em Tarefas, Arquivadas.`, 'ok', { label: 'Desfazer arquivamento', feito: `Desfeito: “${x.title}” voltou para a lista.`, onClick: desfazer });
     }
     const antes = { dueDate: x.dueDate, dueTime: x.dueTime };
-    x.dueDate = v === 'hoje' ? U.today() : v === 'amanha' ? U.addDays(U.today(), 1) : Tasks.semanaQueVem(); commit();
+    x.dueDate = Tasks.diaDe(v); commit();
     const quando = v === 'hoje' ? 'hoje' : `${v === 'amanha' ? 'amanhã, ' : ''}${U.WD[U.weekday(x.dueDate)].toLowerCase()}, ${U.fmtShort(x.dueDate)}`;
     UI.toast(`“${x.title}” ficou para ${quando}.`, 'ok', { label: 'Desfazer mudança de dia', feito: `Desfeito: “${x.title}” voltou para a Caixa de entrada.`, onClick: () => { const y = S.tasks.find(z => z.id === id); if (y) { Object.assign(y, antes); commit(); } } });
   },
@@ -491,9 +548,10 @@ Object.assign(Actions, {
     const aberta = OPEN(x.status);
     UI.sheet(x.title, [
       { label: 'Editar', icon: 'edit', onClick: () => Tasks.form(x) },
+      ...(x.status === 'pendente' ? [{ label: Tasks.pausada(x) ? 'Retomar' : 'Começar', hint: 'Mostra que você está fazendo isso agora', icon: 'play', onClick: () => Actions.tkSet({ id, s: 'andamento' }) }] : []),
       ...(aberta ? [{ label: x.status === 'andamento' ? 'Pausar ou reagendar' : 'Reagendar', hint: x.status === 'andamento' ? 'Para agora e continua mais tarde ou em outro dia' : 'Outro horário hoje ou outro dia', icon: 'calendar', onClick: () => Tasks.reagendar(x) }] : []),
       ...(x.status === 'arquivada' ? [{ label: 'Desarquivar', hint: 'Volta para a lista de tarefas', icon: 'archive', onClick: () => Actions.tkDesarquivar({ id }) }]
-        : aberta && !x.dueDate ? [{ label: 'Arquivar', hint: 'Sai da lista sem apagar; fica em Arquivadas', icon: 'archive', onClick: () => Actions.tkTriar({ id, v: 'arq' }) }] : []),
+        : aberta && !x.dueDate ? [{ label: 'Hoje', icon: 'calendar', onClick: () => Actions.tkTriar({ id, v: 'hoje' }) }, { label: 'Amanhã', icon: 'calendar', onClick: () => Actions.tkTriar({ id, v: 'amanha' }) }, { label: `Segunda, ${U.fmtShort(Tasks.semanaQueVem())}`, icon: 'calendar', onClick: () => Actions.tkTriar({ id, v: 'semana' }) }, { label: 'Arquivar', hint: 'Sai da lista sem apagar; fica em Arquivadas', icon: 'archive', onClick: () => Actions.tkTriar({ id, v: 'arq' }) }] : []),
       { label: 'Excluir', icon: 'trash', danger: true, onClick: () => Actions.tkDelete({ id }) },
     ]);
   },
@@ -504,14 +562,26 @@ Object.assign(Actions, {
       UI.toast(`Tarefa excluída: “${x.title}”.`, 'ok', { label: 'Desfazer exclusão', feito: `Desfeito: “${x.title}” voltou para a lista.`, onClick: () => { S.tasks.splice(i, 0, x); commit(); } });
     }, { danger: true, okLabel: 'Excluir' });
   },
-  tkStatusF({ v }) { App.ui.taskF.status = v; App.render(); },
+  /* Várias da caixa de uma vez: um aviso e um Desfazer para todas */
+  cxModo() { App.ui.cxSel = App.ui.cxSel ? null : new Set(); App.render(); },
+  cxMarca({ id }) { const s = App.ui.cxSel; if (!s) return; if (!s.delete(id)) s.add(id); App.render(); },
+  cxTodas() { const s = App.ui.cxSel, ids = [...document.querySelectorAll('[data-act=cxMarca]')].map(b => b.dataset.id); App.ui.cxSel = ids.every(i => s.has(i)) ? new Set() : new Set(ids); App.render(); },
+  cxAplicar({ v }) {
+    const l = S.tasks.filter(x => App.ui.cxSel && App.ui.cxSel.has(x.id) && OPEN(x.status) && !x.dueDate); if (!l.length) return;
+    const volta = l.map(x => { const antes = { dueDate: x.dueDate, dueTime: x.dueTime }, m = v === 'arq' ? Tasks.mudar(x, 'arquivada') : null; if (!m) x.dueDate = Tasks.diaDe(v); return () => { if (m) return m.desfazer(); const y = S.tasks.find(z => z.id === x.id); if (y) Object.assign(y, antes); }; });
+    App.ui.cxSel = null; commit();
+    const n = U.plural(l.length, 'tarefa');
+    UI.toast(v === 'arq' ? `${n} em Arquivadas.` : `${n} para ${Capture.dia(Tasks.diaDe(v))}.`, 'ok', { label: v === 'arq' ? 'Desfazer arquivamento' : 'Desfazer mudança de dia', feito: `Desfeito: ${n} de volta na Caixa de entrada.`, onClick: () => { volta.forEach(f => f()); commit(); } });
+  },
+  tkStatusF({ v }) { App.ui.taskF.status = v; App.ui.cxSel = null; App.render(); },
   tkFilter({ k }, el) { App.ui.taskF[k] = el.value; App.render(); },
-  tkSearch(_, el) { App.ui.taskF.q = el.value; App.render({ keepFocus: true }); },
-  tkFiltros() { App.ui.taskFOpen = !App.ui.taskFOpen; App.render(); },
+  tkSearch(_, el) { App.ui.taskF = App.ui.taskF || { status: 'abertas', priority: '', category: '', period: '', from: '', to: '' }; App.ui.taskF.q = el.value; App.ui.tkAba = 'lista'; App.render({ keepFocus: true }); },
+  tkFiltros() { Tasks.filtros(); },
   tkVisao({ v }) { App.ui.tkVisao = v === 'prio' ? 'prio' : 'dia'; try { localStorage.setItem('ff-tk-visao', App.ui.tkVisao); } catch (e) { /* ignora */ } App.render(); },
   tkSimples({ g }) { App.ui.tkSimples = { ...(App.ui.tkSimples || {}), [g]: !(App.ui.tkSimples || {})[g] }; App.render(); },
-  tkAba({ v }) { App.ui.tkAba = v; App.render({ resetScroll: true }); },
+  tkAba({ v }) { App.ui.tkAba = v; App.ui.cxSel = null; App.render({ resetScroll: true }); },
   /* Caixa de entrada: é a primeira parte da Lista */
   tkSemData() { App.ui.tkVisao = 'dia'; Actions.goTasks({ status: 'abertas' }); },
-  tkClear() { Object.assign(App.ui.taskF, { q: '', priority: '', category: '', period: '', from: '', to: '' }); App.render(); },
+  tkClear() { Object.assign(App.ui.taskF, { q: '', priority: '', category: '', period: '', from: '', to: '' }); Actions.tkVisao({ v: 'dia' }); },
 });
+Tasks.deslizar();

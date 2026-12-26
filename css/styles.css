@@ -1163,14 +1163,7 @@ body.intro .day-card { animation-delay: .14s; }
 }
 
 /* Tarefas: busca + botão "Filtros"; no celular os filtros ficam escondidos até a pessoa abrir (ou se algum estiver ligado) */
-.tk-busca { display: flex; gap: 8px; align-items: center; }
-.tk-busca input[type=search] { flex: 1; min-width: 0; min-height: 44px; padding: 9px 13px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; }
-.tk-busca input[type=search]::placeholder { color: var(--muted); }
-.tk-busca input[type=search]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); outline: none; }
-.tk-fbtn { min-height: 44px; gap: 6px; flex-shrink: 0; }
-.tk-fbtn.on { border-color: var(--accent); color: var(--text); }
 .tk-fn { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--primary); color: #fff; font-size: 12px; }
-.tk-filtros:not(.aberto) { display: none; }
 @media (max-width: 900px) {
   .stat-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
   .stat-chips::-webkit-scrollbar { display: none; }
@@ -1504,15 +1497,52 @@ body.intro .day-card { animation-delay: .14s; }
 .cap-opts .cap-det { align-self: flex-start; min-height: 44px; padding: 0; }
 .cap-opts .cap-chip { min-height: 44px; }
 
-/* Triagem da caixa de entrada: Hoje · Amanhã · Semana · Arquivar numa linha só, embaixo da tarefa */
-.task:has(.tk-tri) { flex-wrap: wrap; }
-.task:has(.tk-tri) .tk-body { flex: 1 1 0; }
-.tk-tri { flex: 1 0 100%; display: flex; gap: 6px; margin-top: -4px; }
-.tk-tri button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 4px 6px; border-radius: 11px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 550; line-height: 1.15; cursor: pointer; white-space: nowrap; }
-.tk-tri button small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); }
-.tk-tri button:last-child { background: transparent; border-color: transparent; color: var(--muted); }
-.tk-tri button:hover { border-color: var(--accent); }
-@media (min-width: 901px) { .tk-tri { justify-content: flex-start; padding-left: 37px; } .tk-tri button { flex: 0 1 auto; min-height: 36px; padding: 4px 12px; } }
+/* Caixa de entrada: uma linha por item, deslizar e escolher várias */
+.cx-dica { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--muted); font-size: 13px; }
+.cx-dica span { flex: 1; min-width: 0; }
+.cx-dica .btn { flex: none; min-height: 44px; }
+.cx-barra { position: sticky; top: calc(62px + env(safe-area-inset-top)); z-index: 5; display: flex; flex-direction: column; gap: 6px; margin: 4px 0; padding: 8px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface-2); }
+.cx-barra > div:first-child { display: flex; align-items: center; gap: 4px; }
+.cx-barra strong { flex: 1; padding-left: 6px; font-size: 14px; }
+.cx-barra .btn { min-height: 44px; }
+.tk-tri { display: flex; gap: 6px; }
+.tk-tri button { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 4px 6px; border-radius: 11px; border: 1px solid var(--border-strong); background: var(--surface-3); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tk-tri button:disabled { opacity: .5; }
+.tk-tri button:last-child { background: transparent; border-color: transparent; color: var(--text-2); }
+.task-list .task.cx, .tk-col .task.cx { align-items: center; width: 100%; min-height: 48px; gap: 10px; padding: 4px 6px 4px 14px; color: var(--muted); font: inherit; font-size: 13px; text-align: left; touch-action: pan-y; }
+.task.cx .tk-body { padding: 11px 0; }
+.task.cx .tk-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.task.cx .tk-ck, .task.cx .tk-mais, .task.cx .tk-prio { margin-top: 0; margin-bottom: 0; }
+.task.cx .tk-mais { margin-right: 0; min-width: 40px; min-height: 40px; }
+.task.cx .tk-idade { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.task-list button.task.cx, .tk-col button.task.cx { cursor: pointer; padding-right: 14px; }
+.task.cx.on { border-color: var(--accent); background: color-mix(in srgb, var(--primary) 18%, var(--surface)); }
+.cx-q { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1.7px solid var(--muted); border-radius: 7px; color: #fff; }
+.task.cx.on .cx-q { background: var(--primary); border-color: var(--primary); }
+.task.dz { user-select: none; transition: none; }
+.dz-rot { position: absolute; top: 50%; transform: translateY(-50%); padding: 0 14px; font-style: normal; font-size: 14px; font-weight: 650; white-space: nowrap; color: var(--muted); }
+.dz-rot.dir { right: 100%; } .dz-rot.esq { left: 100%; }
+.dz-rot.vale { color: var(--accent); }
+.task-list, .tk-col { overflow-x: clip; }
+.tk-topo { display: flex; align-items: center; gap: 8px; }
+.tk-topo .in-tabs { flex: none; width: 168px; }
+.tk-topo input[type=search] { flex: 1; min-width: 0; min-height: 50px; padding: 9px 13px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; }
+.tk-topo input[type=search]::placeholder { color: var(--muted); }
+.tk-topo input[type=search]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); outline: none; }
+.tk-fila { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.tk-fila .stat-chips { flex: 1; min-width: 0; margin: 0; padding: 0; gap: 16px; border: 0; }
+.tk-fbtn { position: relative; flex: none; width: 44px; height: 44px; }
+.tk-fbtn.on { color: var(--accent); }
+.tk-fbtn .tk-fn { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; font-size: 11px; }
+.tk-conta { margin: 12px 2px 0; }
+.tk-valendo { margin: 0; } .tk-valendo .link { min-height: 32px; }
+.tk-filtros { display: flex; flex-direction: column; gap: 12px; }
+.tk-filtros select, .tk-filtros input { width: 100%; min-height: 46px; }
+.tk-filtros summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; }
+.tk-filtros details[open] { display: flex; flex-direction: column; gap: 12px; }
+.tk-filtros .tk-visao { align-self: stretch; } .tk-filtros .tk-visao button { flex: 1; min-height: 44px; justify-content: center; }
+.tk-datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+@media (min-width: 901px) { .tk-topo input[type=search] { max-width: 420px; } .tk-col .task.cx { min-height: 44px; } }
 .tk-idade.velha { color: var(--yellow-text); }
 
 /* Cores do widget "Relógio da agenda" do Android: repetidas em res/values/widget_cores.xml (tests/widget.test.js confere) */
@@ -1556,7 +1586,6 @@ body.intro .day-card { animation-delay: .14s; }
 input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 
 .cfg-g .row-actions + p, .cfg .row-actions + p { margin-top: 10px; }
-@media (min-width: 901px) { .tk-tri { flex-wrap: wrap; } .tk-col .tk-tri { padding-left: 0; } .tk-col .tk-tri button { padding: 4px 9px; } }
 
 /* Hoje: linha do tempo (fechada, os próximos; aberta, o dia inteiro) */
 .hj-dobra .ag-day { padding-top: 10px; }
