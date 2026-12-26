@@ -1191,9 +1191,8 @@ body.intro .day-card { animation-delay: .14s; }
 .tk-fbtn { min-height: 44px; gap: 6px; flex-shrink: 0; }
 .tk-fbtn.on { border-color: var(--accent); color: var(--text); }
 .tk-fn { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--primary); color: #fff; font-size: 12px; }
-@media (min-width: 901px) { .tk-fbtn { display: none; } }
+.tk-filtros:not(.aberto) { display: none; }
 @media (max-width: 900px) {
-  .tk-filtros:not(.aberto) { display: none; }
   .stat-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
   .stat-chips::-webkit-scrollbar { display: none; }
   .stat-chip { min-width: 0; flex-shrink: 0; flex-direction: row; align-items: baseline; gap: 6px; padding: 10px 14px; min-height: 44px; }
@@ -1448,8 +1447,12 @@ body.intro .day-card { animation-delay: .14s; }
 .oc-btn.ghost { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); padding: 0 12px; }
 .oc-btn:active { transform: scale(.96); }
 /* Bloco do imprevisto na linha do tempo e o dia de hoje no calendário */
-.blk.blk-occ { background: color-mix(in srgb, var(--red) 16%, var(--surface)) !important; box-shadow: inset 4px 0 0 var(--red) !important; }
-.blk.blk-occ .blk-title { font-weight: 700; }
+.ag-tar.ag-occ { border: 1px solid transparent; background: color-mix(in srgb, var(--red) 16%, var(--surface)); box-shadow: inset 4px 0 0 var(--red); color: var(--text); }
+.ag-tar.ag-occ b { color: var(--text); }
+.modal .ia-falta { flex-wrap: wrap; align-items: flex-start; margin-bottom: 12px; text-align: left; }
+.modal .ia-falta .ic { flex: none; margin-top: 2px; }
+.modal .ia-falta span { flex: 1 1 calc(100% - 40px); min-width: 0; }
+.modal .ia-falta .link { margin-left: 21px; }
 .calx-d.has-occ .calx-n { box-shadow: 0 0 0 2px var(--red); }
 @media (prefers-reduced-motion: reduce) { .oc-card.run { animation: none; } }
 /* Botão ⚠ de imprevisto ao lado da busca, na tela Tarefas */
@@ -2274,9 +2277,10 @@ const UI = (() => {
       setFooter(html) { const f = el.querySelector('.modal-foot'); f.innerHTML = html; f.style.display = html ? '' : 'none'; },
       /* Fechamento pedido pelo usuário (fora, X, Esc, voltar, Cancelar): pode ser barrado */
       tryClose() { if (canClose && !canClose()) return; api.close(); },
-      close() {
+      /* agora: some sem a transição, para quem já vai abrir outra tela */
+      close(agora) {
         const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1);
-        el.classList.remove('open'); setTimeout(() => el.remove(), 150);
+        el.classList.remove('open'); if (agora === true) el.remove(); else setTimeout(() => el.remove(), 150);
         if (onClose) onClose();
       },
     };
@@ -3074,7 +3078,7 @@ Actions.updLater = () => { if (Updater.info) localStorage.setItem('gr-update-lat
 </script>
   <script>/* js/ia.js */
 'use strict';
-/* IA (Google Gemini) com a chave do próprio usuário (Configurações → Outros ajustes → IA).
+/* IA (Google Gemini) com a chave do próprio usuário (Configurações → Outros ajustes → Leitura por IA (Gemini)).
    O app chama o Gemini direto, sem servidor. Nada é enviado sem o usuário tocar em "Preencher com IA". */
 const IA = {
   // Ordem de tentativa: se um modelo estiver sobrecarregado (503/429) ou indisponível, tenta o próximo.
@@ -3085,10 +3089,15 @@ const IA = {
   key() { return (S.settings.ia && S.settings.ia.key) || ''; },
   ready() { return !!this.key() && this.supported(); },
   supported() { return !Cloud.available(); },   // o link do Claude bloqueia chamadas a outros sites
+  /* Aviso para o topo de quem depende da leitura (montar pacote, falar o pedido): aparece ANTES, para ninguém descobrir no fim. Vazio quando está tudo certo */
+  avisoChave(guarda, botao = '') {
+    if (this.ready()) return '';
+    return `<div class="alert a-yellow ia-falta">${U.icon('info')} <span>${this.supported() ? `<strong>A leitura por IA ainda não está configurada.</strong> ${guarda} A leitura e a revisão só acontecem depois que você puser a chave em Configurações → Outros ajustes → Leitura por IA (Gemini).` : '<strong>A leitura por IA não funciona no link do Claude.</strong> Use o app ou o site do FlowFire.'}</span>${this.supported() ? botao : ''}</div>`;
+  },
 
   /* Chamada genérica. schema = JSON Schema da resposta (devolve o objeto já lido). */
   async call({ system, parts, schema, timeout = 60000, models }) {
-    if (!this.key()) throw new Error('Cadastre a chave da IA em Configurações → Outros ajustes → IA.');
+    if (!this.key()) throw new Error('Cadastre a chave da IA em Configurações → Outros ajustes → Leitura por IA (Gemini).');
     const body = { contents: [{ role: 'user', parts }], ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
       generationConfig: { temperature: 0.2, ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}) } };
     let last = null;
@@ -3117,8 +3126,8 @@ const IA = {
   },
   explain(status, d) {
     const msg = (d && d.error && d.error.message) || '';
-    if (status === 400 && /api key/i.test(msg)) return 'Chave da IA inválida. Confira em Configurações → Outros ajustes → IA.';
-    if (status === 401 || status === 403) return 'A chave da IA foi recusada. Confira em Configurações → Outros ajustes → IA ou crie outra no AI Studio.';
+    if (status === 400 && /api key/i.test(msg)) return 'Chave da IA inválida. Confira em Configurações → Outros ajustes → Leitura por IA (Gemini).';
+    if (status === 401 || status === 403) return 'A chave da IA foi recusada. Confira em Configurações → Outros ajustes → Leitura por IA (Gemini) ou crie outra no AI Studio.';
     if (status === 429) return 'Limite de uso da IA atingido por agora. Tente daqui a alguns minutos.';
     if (status >= 500) return 'A IA está sobrecarregada no momento. Tente de novo em instantes.';
     return 'Erro da IA: ' + (msg || status);
@@ -3137,7 +3146,7 @@ const IA = {
 
   async test() { const t = await this.call({ parts: [{ text: 'Responda apenas: ok' }], timeout: 30000 }); return /ok/i.test(t); },
 
-  /* Instruções do agente do usuário (Configurações → Outros ajustes → IA). Sem elas, um estilo padrão enxuto. */
+  /* Instruções do agente do usuário (Configurações → Outros ajustes → Leitura por IA (Gemini)). Sem elas, um estilo padrão enxuto. */
   agent() { return ((S.settings.ia && S.settings.ia.agente) || '').trim(); },
   level() { return (S.settings.ia && S.settings.ia.nivel) || 'detalhada'; },
   LEVELS: { detalhada: 'ATA detalhada: registre os assuntos com contexto, problemas identificados, propostas, decisões e encaminhamentos', compacta: 'ATA compacta: mantenha apenas os principais assuntos, decisões e orientações', resumida: 'ATA resumida: apresente uma síntese geral da reunião, sem perder informações essenciais' },
@@ -4954,7 +4963,8 @@ Views.dashboard = {
     const oc = D.dayBlocks(t).filter(b => b.occurrenceId && !D.blockDone(b)).map(b => ({ b, o: S.occurrences.find(o => o.id === b.occurrenceId) })).filter(({ b, o }) => o && o.status === 'andamento' && U.toMin(b.start) <= n)
       .map(({ b, o }) => ({ id: o.id, title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: true, correndo: true }));
     const com = [
-      ...D.dayBlocks(t).filter(b => !D.isBreak(b) && !D.exemplo(b) && !D.blockDone(b) && !oc.some(i => i.id === b.occurrenceId)).map(b => ({ bid: b.id, title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: !!b.occurrenceId })),
+      // Imprevisto aberto que não está em andamento fica só no quadro vermelho, com o botão Começar
+      ...D.dayBlocks(t).filter(b => !D.isBreak(b) && !D.exemplo(b) && !D.blockDone(b) && !Occ.aberto(b)).map(b => ({ bid: b.id, title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: !!b.occurrenceId })),
       ...Relogio.itens(t).filter(i => !i.done && !run.some(x => x.id === i.id)).filter(i => { const e = i.tipo === 'agenda' && S.events.find(y => y.id === i.id); return !e || (!e.registro && !e.gravacaoId); }),
     ].sort((a, b) => a.s - b.s || a.e - b.e);
     return { run, agora: [...oc, ...com.filter(i => i.s <= n && n < i.e)], prox: com.find(i => i.s > n) || null };
@@ -5004,7 +5014,7 @@ Views.dashboard = {
     const vazio = !cima && !lista ? `<div class="vazio-menor">${H.vazio('Nada para hoje.', nome ? `Pode respirar, ${nome}.` : 'Dia livre.', nCaixa ? 'Se quiser adiantar algo, <button class="link" data-act="tkSemData">abra a Caixa de entrada</button> em Tarefas.' : 'Toque em <strong>+</strong> e escreva o que precisa fazer.')}</div>` : '';
     return `<div class="hj ${lista ? 'duas' : ''}"><div class="hj-col">${vazio}${cima}${tempo}</div><div class="hj-col">${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}
       ${dobra('hjFeitas', 'check', 'Concluídas hoje', feitas)}
-      ${S.occurrences.length ? '<a class="link hj-hist" href="#imprevistos">Histórico de imprevistos</a>' : ''}</div></div>`;
+      ${S.occurrences.length ? `<a class="link hj-hist" href="#imprevistos">Histórico de imprevistos (${U.plural(S.occurrences.filter(o => !OPEN(o.status)).length, 'encerrado')})</a>` : ''}</div></div>`;
   },
   /* Avisos de configuração (somem depois de respondidos): no fim, para não passar na frente do dia */
   avisos() {
@@ -5063,7 +5073,7 @@ const Agenda = {
     const blocosBatendo = new Set([...bate.values()].flat().map(b => b.id));
     const nBate = [...bate.values()].filter(l => l.length).length;
     const prog = D.progress(k);
-    const late = blocks.filter(b => D.blockLate(b, k));
+    const late = blocks.filter(b => D.blockLate(b, k) && !Occ.aberto(b));
     // Imprevisto aberto tem o quadro dele no topo de Hoje; aqui só aparece o que tem hora na agenda (a atividade "Imprevisto: …")
     const items = Cal.itemsOn(k).filter(i => i.type !== 'imprevisto' && !i.semData);
 
@@ -5072,6 +5082,8 @@ const Agenda = {
     const nowM = U.nowMin();
     const linhaAgora = (s0, e0) => `<span class="ag-agora" style="top:${Math.round(Math.max(4, Math.min(96, (nowM - s0) / Math.max(1, e0 - s0) * 100)))}%" aria-hidden="true"></span>`;
     const row = b => {
+      // Imprevisto aberto está em Agora ou no quadro vermelho, com nome e botões: aqui só o horário que ele ocupa
+      if (k === t && Occ.aberto(b)) return `<div class="ag-tar ag-occ" role="button" tabindex="0" data-act="agEdit" data-id="${b.id}" aria-label="${U.esc(`Abrir: ${b.title}`)}"><b>${b.start} – ${b.end}</b><span>imprevisto aberto</span></div>`;
       const c = D.cat(b.category);
       const isLate = D.blockLate(b, k), isNow = D.blockNow(b, k);
       if (D.isBreak(b)) {
@@ -5083,7 +5095,7 @@ const Agenda = {
         conflicts.has(b.id) || blocosBatendo.has(b.id) ? '<span class="badge b-yellow">Conflito</span>' : '',
         b.status === 'andamento' && !isNow ? H.status('andamento') : '',
       ].join('');
-      return `<div class="blk st-${b.status} ${isLate ? 'late' : ''} ${isNow ? 'now' : ''} ${b.occurrenceId && OPEN(b.status) ? 'blk-occ' : ''}" style="--c:${c.color};${alto(U.toMin(b.start), U.toMin(b.end))}">${isNow ? linhaAgora(U.toMin(b.start), U.toMin(b.end)) : ''}
+      return `<div class="blk st-${b.status} ${isLate ? 'late' : ''} ${isNow ? 'now' : ''}" style="--c:${c.color};${alto(U.toMin(b.start), U.toMin(b.end))}">${isNow ? linhaAgora(U.toMin(b.start), U.toMin(b.end)) : ''}
         <div class="blk-time"><strong>${b.start}</strong><span>${b.end}</span></div>
         <div class="blk-body" data-act="agEdit" data-id="${b.id}">
           <div class="blk-head"><span class="blk-title">${U.esc(b.title)}${H.demo({ demo: D.exemplo(b) })}</span>${badges}</div>
@@ -5137,7 +5149,7 @@ const Agenda = {
   proximos(k, fora = new Set(), max = 3) {
     const n = U.nowMin();
     const l = [
-      ...D.dayBlocks(k).filter(b => !D.exemplo(b) && !D.blockDone(b) && !fora.has(b.id) && !fora.has(b.occurrenceId)).map(b => ({ s: U.toMin(b.start), e: U.toMin(b.end), h: b.start, f: b.end, t: b.title, cor: D.cat(b.category).color })),
+      ...D.dayBlocks(k).filter(b => !D.exemplo(b) && !D.blockDone(b) && !fora.has(b.id) && !Occ.aberto(b)).map(b => ({ s: U.toMin(b.start), e: U.toMin(b.end), h: b.start, f: b.end, t: b.title, cor: D.cat(b.category).color })),
       ...Cal.itemsOn(k).filter(i => !i.task && !i.semData && i.type !== 'imprevisto' && !i.done && !fora.has(i.id)).map(i => ({ s: i.time ? U.toMin(i.time) : -1, e: i.end ? U.toMin(i.end) : i.time ? U.toMin(i.time) + Relogio.MIN_FIM : 1440, h: i.time, f: i.end, t: i.label, cor: `var(--t-${i.type})`, tipo: Cal.TYPES[i.type] })),
     ].filter(i => i.e > n).sort((a, b) => a.s - b.s || a.e - b.e);
     return { itens: l.slice(0, max), mais: Math.max(0, l.length - max) };
@@ -5380,7 +5392,7 @@ Views.imprevistos = {
   title: 'Imprevistos', icon: 'alert', nav: 'Imprevistos',
   fab: { act: 'capture', label: 'Registrar imprevisto', data: { type: 'imprevisto' } },
   render() {
-    const f = App.ui.occFilter || 'abertas';
+    const f = App.ui.occFilter || 'encerradas';   // os abertos já estão em Hoje: o histórico abre nos encerrados
     const all = S.occurrences;
     const list = all.filter(o => f === 'todas' ? true : f === 'abertas' ? OPEN(o.status) : !OPEN(o.status))
       .sort((a, b) => (OPEN(b.status) - OPEN(a.status)) || (D.occLate(b) - D.occLate(a)) || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || (b.date + b.time).localeCompare(a.date + a.time));
@@ -5421,17 +5433,21 @@ Views.imprevistos = {
     </div>
     ${nToday || minToday ? `<div class="occ-today card">${U.icon('alert', 18)}<span>Hoje: <strong>${U.plural(nToday, 'imprevisto')}</strong>${minToday ? ` · <strong>${U.fmtDur(minToday)}</strong> tomados da agenda` : ''}</span></div>` : ''}
     <p class="muted small">Aconteceu algo? Toque no <strong>+</strong>, escreva em poucas palavras e diga quanto tempo vai tomar: ele começa agora, e as tarefas com horário e a rotina andam para depois. Em <strong>Hoje</strong> há um botão só para isso.</p>
-    <div class="occ-list">${list.length ? list.map(card).join('') : (f === 'abertas' ? H.vazio('Nenhum imprevisto.', 'Dia sob controle.', all.length ? 'Tudo o que apareceu já foi resolvido.' : 'Quando algo sair do previsto, anote aqui: o app encaixa na agenda e empurra o resto do dia.', [['plus', 'Toque no + e diga quanto tempo vai tomar']]) : H.empty('Nenhum registro.'))}</div>`;
+    ${nOpen && f === 'encerradas' ? `<button class="tk-emhoje" data-act="goHoje">${U.icon('alert', 16)}<span>${U.plural(nOpen, 'imprevisto aberto está', 'imprevistos abertos estão')} em <strong>Hoje</strong></span>${U.icon('right', 15)}</button>` : ''}
+    <div class="occ-list">${list.length ? list.map(card).join('') : (f === 'abertas' ? H.vazio('Nenhum imprevisto.', 'Dia sob controle.', all.length ? 'Tudo o que apareceu já foi resolvido.' : 'Quando algo sair do previsto, anote aqui: o app encaixa na agenda e empurra o resto do dia.', [['plus', 'Toque no + e diga quanto tempo vai tomar']]) : H.empty(f === 'encerradas' ? 'Nenhum imprevisto encerrado ainda.' : 'Nenhum registro.'))}</div>`;
   },
 };
 
 const Occ = {
   /* Quadro de imprevistos em destaque (pedido do usuário: imprevisto vem antes de tudo).
      Fica no topo de Hoje, só quando há imprevisto aberto. fora: os que a tela já mostra em Agora. Registrar é pelo botão Imprevisto, logo acima, ou pelo "+". */
+  /* Imprevisto ainda aberto por trás de uma atividade da agenda. Em Hoje ele aparece uma vez só: em Agora ou no quadro vermelho */
+  aberto(b) { return b.occurrenceId ? S.occurrences.find(o => o.id === b.occurrenceId && OPEN(o.status)) : null; },
   emAndamento(exceto) { return S.occurrences.find(o => o.status === 'andamento' && o.id !== exceto); },
   painel(fora = new Set()) {
     const abertos = S.occurrences.filter(o => OPEN(o.status) && !fora.has(o.id)).sort((a, b) => (b.status === 'andamento') - (a.status === 'andamento') || (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
     if (!abertos.length) return '';
+    const mais = S.occurrences.filter(o => OPEN(o.status)).length > abertos.length ? 'Mais ' : '';   // o outro está em Agora
     const ha = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.floor(m / 1440)} d`; };
     const card = o => {
       const run = o.status === 'andamento';
@@ -5447,7 +5463,7 @@ const Occ = {
           : `<button class="oc-btn go" data-act="occComecar" data-id="${o.id}">${U.icon('play', 14)} Começar</button>`}</div>
       </div>`;
     };
-    return `<section class="oc-painel"><div class="oc-h"><span>${U.icon('alert', 15)} ${U.plural(abertos.length, 'imprevisto aberto', 'imprevistos abertos')}</span></div>${abertos.map(card).join('')}</section>`;
+    return `<section class="oc-painel"><div class="oc-h"><span>${U.icon('alert', 15)} ${mais}${U.plural(abertos.length, 'imprevisto aberto', 'imprevistos abertos')}</span></div>${abertos.map(card).join('')}</section>`;
   },
   /* Começar um imprevisto: vai para a agenda AGORA (30 min, empurrando o resto) e pausa todas as tarefas em execução.
      O aviso diz quantas e quais pausaram; "Desfazer" devolve tarefas, agenda e imprevistos como estavam. */
@@ -5588,7 +5604,7 @@ const Events = {
       const f = m.el.querySelector('form'), tema = f.elements.pautaTema.value.trim();
       const usePend = f.elements.pautaPend ? f.elements.pautaPend.checked : false;
       if (!tema && !usePend) { UI.toast('Escreva o tema da reunião.', 'warn'); f.elements.pautaTema.focus(); return; }
-      if (!IA.key()) { UI.toast('Cole a sua chave da IA em Configurações → Outros ajustes → IA.', 'warn'); return; }
+      if (!IA.key()) { UI.toast('Cole a sua chave da IA em Configurações → Outros ajustes → Leitura por IA (Gemini).', 'warn'); return; }
       gen.disabled = true; gen.innerHTML = '<span class="spinner"></span>';
       try {
         const itens = await IA.pauta({ title: f.elements.title.value, tema: tema || 'Retomar os assuntos pendentes.', pendencias: usePend ? pend : [] });
@@ -6076,7 +6092,7 @@ const Gravador = {
     rec.start(this.SLICE_MS);
     c.segTimer = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, this.SEG_MS);
   },
-  /* ---------- "Áudio ou texto": um ou vários áudios e/ou um texto recebido ---------- */
+  /* ---------- "Montar pacote": um ou vários áudios e/ou um texto recebido ---------- */
   MAX_ARQ: 19 * 1024 * 1024,   // limite da IA para um arquivo de áudio enviado de uma vez
   EXT_AUDIO: ['opus', 'ogg', 'oga', 'm4a', 'mp4', 'aac', 'mp3', 'wav', 'webm', 'flac', 'amr', '3gp'],
   ext: f => ((f.name || '').split('.').pop() || '').toLowerCase(),
@@ -6121,7 +6137,7 @@ const Gravador = {
     this.processar();
     return g;
   },
-  /* Chegou pelo "Compartilhar" do Android (WhatsApp → FlowFire): abre a tela "Áudio ou texto" já com os áudios/texto */
+  /* Chegou pelo "Compartilhar" do Android (WhatsApp → FlowFire): abre a tela "Montar pacote" já com os áudios/texto */
   compartilhado(d) {
     if (!d || (d.id && d.id === this.ultimoCompart)) return;
     this.ultimoCompart = d.id;
@@ -6242,7 +6258,7 @@ const Gravador = {
     for (const p of g.partes) {
       if (!['pend', 'erro'].includes(p.st)) continue;
       if (!navigator.onLine) { this.espera(g, 'Sem internet. A transcrição continua sozinha quando a conexão voltar.'); return false; }
-      if (!IA.ready()) { this.espera(g, 'Falta a chave da IA (Configurações → Outros ajustes → IA). O áudio está guardado.'); return false; }
+      if (!IA.ready()) { this.espera(g, 'Falta a chave da IA (Configurações → Outros ajustes → Leitura por IA (Gemini)). O áudio está guardado.'); return false; }
       const a = await AudioDB.get('partes', [g.id, p.n]);
       if (!a || !a.blob) { p.st = 'perdida'; continue; }
       try {
@@ -6474,7 +6490,7 @@ Views.gravacoes = {
         <span><strong>${Gravador.recording() ? 'Gravando… toque para abrir' : 'Gravar reunião ou feedback'}</strong><small>${Gravador.recording() ? 'A gravação continua enquanto você usa o app' : 'Escolha o tipo e fale. Você descreve depois.'}</small></span>
       </button>
       ${Gravador.recording() ? '' : `<button class="gv-rel-btn" data-act="gvRec" data-tipo="relatorio">${U.icon('spark', 20)}<span><strong>Gravar o relatório do dia</strong><small>Fale o que fez hoje e o que vem amanhã: o app escreve o relatório e você revisa o que anotar.</small></span>${U.icon('right', 16)}</button>`}
-      ${`<button class="gv-rel-btn gv-arq-btn" data-act="gvArq">${U.icon('upload', 20)}<span><strong>Áudio ou texto</strong><small>Junte áudios e textos do WhatsApp, na ordem: o app lê tudo como uma conversa e você revisa antes de anotar.</small></span>${U.icon('right', 16)}</button>`}
+      ${`<button class="gv-rel-btn gv-arq-btn" data-act="gvArq">${U.icon('upload', 20)}<span><strong>Montar pacote de áudios e textos</strong><small>Junte áudios e textos do WhatsApp, na ordem: o app lê tudo como uma conversa e você revisa antes de anotar.</small></span>${U.icon('right', 16)}</button>`}
       ${semDesc.length ? `<p class="muted small">${U.plural(semDesc.length, 'gravação sem descrição', 'gravações sem descrição')}. Toque para dizer se foi reunião, feedback ou relatório.</p>` : ''}
       ${lista.length ? `<div class="gv-list">${lista.map(card).join('')}</div>` : all.length ? '' : '<div class="vazio-menor">' + H.vazio('Nenhuma gravação.', 'É só apertar e falar.', 'Grave uma reunião, um feedback ou o relatório do dia. A IA escreve o resumo e anota o que for combinado.', [['mic', 'Toque em <strong>Gravar reunião ou feedback</strong>, aqui em cima'], ['upload', 'Ou envie um áudio do WhatsApp']]) + '</div>'}
       ${vozes.length ? `<details class="gv-vozes"><summary>${U.icon('mic', 15)} Áudios que viraram tarefa (${vozes.length})</summary><div class="gv-list">${vozes.map(card).join('')}</div></details>` : ''}`;
@@ -6554,7 +6570,7 @@ Object.assign(Actions, {
       { label: 'Feedback', hint: 'Conversa individual com alguém da equipe', icon: 'chat', onClick: () => Gravador.start({ tipo: 'feedback' }) },
       { label: 'Relatório do dia', hint: 'O que você fez hoje e o que vem amanhã', icon: 'list', onClick: () => Gravador.start({ tipo: 'relatorio' }) },
       { sep: true },
-      { label: 'Áudio ou texto', hint: 'Junte áudios e textos do WhatsApp: o app lê tudo como uma conversa e você revisa', icon: 'upload', onClick: () => Gravador.pedido() },
+      { label: 'Montar pacote de áudios e textos', hint: 'Junte áudios e textos do WhatsApp: o app lê tudo como uma conversa e você revisa', icon: 'upload', onClick: () => Gravador.pedido() },
     ]);
   },
   gvArq() { Gravador.pedido(); },
@@ -6633,14 +6649,14 @@ const Pacote = {
       if (avisos.length) UI.toast(avisos.join('; ') + '.', 'warn');
     };
     let certo = false;
-    const m = UI.modal({ title: 'Áudio ou texto', body: '<div class="pd"></div>',
-      footer: '<span class="grow"></span><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-go>Ler e revisar</button>',
+    const m = UI.modal({ title: 'Montar pacote', body: '<div class="pd"></div>',
+      footer: `<span class="grow"></span><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-go>${IA.ready() ? 'Ler e revisar' : 'Guardar pacote'}</button>`,
       canClose: () => { ler(); if (certo || !temAlgo()) return true; UI.confirm('Fechar sem ler? O que você juntou aqui não fica guardado (os originais continuam no WhatsApp ou no celular).', () => { certo = true; m.close(); }, { danger: true, okLabel: 'Fechar sem ler' }); return false; },
       onClose: () => { this.aberto = null; } });
     const box = m.el.querySelector('.pd');
     const paint = () => {
       const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB', N = st.pecas.length, dias = this.dias(st.pecas), mandado = i => dias[i] === U.today() ? '' : 'mandado em ' + U.fmtShort(dias[i]);
-      box.innerHTML = `
+      box.innerHTML = `${IA.avisoChave('Pode montar o pacote: ele fica guardado em Gravações.', '<button type="button" class="link" data-chave>Configurar agora</button>')}
         <p class="muted small">Junte os áudios e os textos do pedido, <strong>na ordem em que foram mandados</strong>. O app lê tudo como uma conversa só, e a última correção vale.</p>
         ${N ? `<ol class="pd-list">${st.pecas.map((p, i) => { const nome = p.f ? U.esc(p.f.name) : 'texto ' + (i + 1); return `<li><b class="pd-n">${i + 1}</b>${p.f ? `<span>${U.icon('mic', 14)} ${nome}<small>${kb(p.f.size)}${mandado(i) ? ' · ' + mandado(i) : ''}</small></span>`
           : `<textarea data-tx="${i}" name="pdTexto" class="cap-in" rows="3" placeholder="Cole ou escreva o texto" aria-label="Texto ${i + 1}">${U.esc(p.texto)}</textarea>${mandado(i) ? `<small class="pd-dia">${mandado(i)}, como os áudios</small>` : ''}`}
@@ -6650,6 +6666,11 @@ const Pacote = {
         <label class="cap-l" for="pd-de">De quem é? (opcional)</label>
         <input id="pd-de" name="pdDe" class="cap-in" value="${U.esc(st.de)}" placeholder="Ex.: meu chefe, Carlos, cliente X" list="pd-dl" autocomplete="off"><datalist id="pd-dl">${D.techNames().map(n => `<option value="${U.esc(n)}">`).join('')}</datalist>
         <div class="form-error" hidden></div>`;
+    };
+    const guardar = async (b, depois) => {
+      b.disabled = true;
+      try { const g = await G.importarPedido({ pecas: st.pecas.filter(p => p.f || p.texto.trim()), de: st.de }); certo = true; m.close(true); depois(g); }
+      catch (err) { b.disabled = false; UI.toast('Não foi possível guardar: ' + err.message, 'error'); }
     };
     this.aberto = { m, add: (l, t) => { ler(); add(l, t); paint(); } };
     add(arquivos, texto); paint();
@@ -6675,9 +6696,12 @@ const Pacote = {
         ler();
         const pecas = st.pecas.filter(p => p.f || p.texto.trim());
         if (!pecas.length || (pecas.every(p => !p.f) && pecas.map(p => p.texto.trim()).join('').length < 3)) { const er = box.querySelector('.form-error'); er.textContent = 'Escolha pelo menos um áudio ou cole um texto.'; er.hidden = false; return; }
-        b.disabled = true;
-        try { const g = await G.importarPedido({ pecas, de: st.de }); certo = true; m.close(); Actions.gvOpen({ id: g.id }); }
-        catch (err) { b.disabled = false; UI.toast('Não foi possível guardar: ' + err.message, 'error'); }
+        await guardar(b, g => Actions.gvOpen({ id: g.id }));
+      }
+      if (b.hasAttribute('data-chave')) {   // o que já foi montado não se perde
+        ler();
+        if (temAlgo()) await guardar(b, () => { Actions.cfgJump({ id: 'ia' }); UI.toast('O pacote está guardado em Gravações. Ele é lido quando a chave estiver salva.'); });
+        else { m.close(true); Actions.cfgJump({ id: 'ia' }); }
       }
     });
     return m;
@@ -6971,7 +6995,7 @@ const Voz = {
     let h;
     if (viva) {
       titulo('Falar o pedido');
-      h = `<div class="gv-big"><span class="gv-dot lg"></span><span class="gv-clock">${Gravador.fmt(Gravador.elapsed())}</span></div>
+      h = `${IA.avisoChave('Pode falar: o áudio fica guardado em Gravações.')}<div class="gv-big"><span class="gv-dot lg"></span><span class="gv-clock">${Gravador.fmt(Gravador.elapsed())}</span></div>
         <p>Pode falar. Ex.: <strong>“marca dentista amanhã às dez”</strong>. Dá para dizer duração, repetição e detalhes, e mais de um pedido.</p>
         ${g.notas ? `<p class="muted small">Junto com o que você escreveu: “${U.esc(g.notas)}”</p>` : ''}
         ${AudioDB.persistente() ? '' : '<p class="c-yellow small">Este navegador não deixa guardar o áudio: não feche o app até terminar.</p>'}
@@ -7005,10 +7029,12 @@ const Voz = {
   },
   /* Reserva sem IA: o leitor de datas do "+" lê a transcrição */
   local(fs) {
-    const txt = fs.map(f => f.texto.replace(/^— /gm, '')).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), p = Capture.parse(Pacote.digitos(txt), fs[0].dia);
+    const tudo = fs.map(f => f.texto.replace(/^— /gm, '')).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    // "… observação: levar a escada": o que vem depois é a observação, não o nome
+    const ob = /^(.{3,}?)[\s,.;]+(?:com a |e a |na )?observaç(?:ão|ões)\s*[:,.]?\s+(.{2,})$/i.exec(tudo), txt = ob ? ob[1] : tudo, p = Capture.parse(Pacote.digitos(txt), fs[0].dia);
     const tit = (p.titulo || txt).replace(/[\s.,;]+$/, ''), curto = tit.length > 90 ? tit.slice(0, 88).trim() + '…' : tit;
-    return [{ id: U.uid(), tipo: 'tarefa', titulo: curto[0].toUpperCase() + curto.slice(1), data: p.repeat ? '' : p.date || '', hora: p.time || '', duracao: p.dur || 0, responsavel: p.who || '', situacao: 'futuro', observacao: tit.length > 90 ? txt : '',
-      repete: p.repeat || '', dias: p.repeatDias || [], trechos: [{ fonte: fs[0].n, texto: txt.slice(0, 240) }], pergunta: 'A IA não respondeu; li do jeito simples. Confira.' }];
+    return [{ id: U.uid(), tipo: 'tarefa', titulo: curto[0].toUpperCase() + curto.slice(1), data: p.repeat ? '' : p.date || '', hora: p.time || '', duracao: p.dur || 0, responsavel: p.who || '', situacao: 'futuro', observacao: [tit.length > 90 ? txt : '', ob ? ob[2] : ''].filter(Boolean).join(' '),
+      repete: p.repeat || '', dias: p.repeatDias || [], trechos: [{ fonte: fs[0].n, texto: tudo.slice(0, 240) }], pergunta: 'A IA não respondeu; li do jeito simples. Confira.' }];
   },
   /* Falou só o horário: vale a regra do "+" (hoje; se já passou, amanhã), sempre dito na prévia. Com um dia escolhido no Mês, é nele */
   dia(i, g) {
@@ -7076,21 +7102,29 @@ Views.tarefas = {
     const NOMES = { 'pr-urgente': 'Urgente', 'pr-alta': 'Alta', 'pr-media': 'Média', 'pr-baixa': 'Baixa', dehoje: 'Em Hoje', amanha: 'Amanhã', semana: 'Próximos 7 dias', depois: 'Mais adiante', semdata: 'Caixa de entrada', arquivadas: 'Arquivadas', feitas: 'Concluídas', canceladas: 'Canceladas' };
     // Na visão por dia, as de prioridade baixa ficam recolhidas ("+ 3 tarefas de prioridade baixa") quando o grupo tem outras mais importantes
     const RECOLHE = ['amanha', 'semana', 'depois', 'semdata'];
+    // Repetidas: as próximas ocorrências também aparecem na lista padrão. Só mostradas, nunca gravadas; uma linha por tarefa em cada grupo
+    const prev = { amanha: [], semana: [] };
+    if (f.status === 'abertas' && !porPrio && !tudo && f.period !== 'semprazo') all.filter(x => x.repeat && (!f.priority || x.priority === f.priority) && (!f.category || x.category === f.category))
+      .sort((a, b) => (a.dueTime || '99').localeCompare(b.dueTime || '99')).forEach(x => {
+        if (Tasks.prevista(x, tm)) prev.amanha.push(Tasks.linhaPrevista(x, tm));
+        const ks = U.daysInRange(U.addDays(t, 2), d7).filter(k => Tasks.prevista(x, k)); if (ks.length) prev.semana.push(Tasks.linhaPrevista(x, ks));
+      });
+    const nPrev = prev.amanha.length + prev.semana.length;
     const grupos = (ks, l, semNome) => ks.map(k => {
-      const it = l.filter(x => (porPrio ? grupoP : grupoDe)(x) === k); if (!it.length) return '';
-      const head = semNome ? '' : `<div class="tk-grp g-${k}">${NOMES[k]}<span>${it.length}</span></div>`;
+      const it = l.filter(x => (porPrio ? grupoP : grupoDe)(x) === k), pv = prev[k] || []; if (!it.length && !pv.length) return '';
+      const head = semNome ? '' : `<div class="tk-grp g-${k}">${NOMES[k]}<span>${[it.length || '', pv.length ? U.plural(pv.length, 'prevista') : ''].filter(Boolean).join(' + ')}</span></div>`;
       const simples = x => x.priority === 'baixa' && !Tasks.pausada(x);   // a pausada nunca fica escondida: precisa do Retomar à vista
       const imp = it.filter(x => !simples(x)), baixas = it.filter(simples);
-      if (porPrio || !RECOLHE.includes(k) || !imp.length || !baixas.length) return head + it.map(row).join('');
+      if (porPrio || !RECOLHE.includes(k) || !imp.length || !baixas.length) return head + it.map(row).join('') + pv.join('');
       const aberto = (App.ui.tkSimples || {})[k];
-      return head + imp.map(row).join('') + `<button class="tk-simples" data-act="tkSimples" data-g="${k}" aria-expanded="${!!aberto}">${aberto ? 'Esconder as de prioridade baixa' : `+ ${U.plural(baixas.length, 'tarefa', 'tarefas')} de prioridade baixa`}</button>` + (aberto ? baixas.map(row).join('') : '');
+      return head + imp.map(row).join('') + `<button class="tk-simples" data-act="tkSimples" data-g="${k}" aria-expanded="${!!aberto}">${aberto ? 'Esconder as de prioridade baixa' : `+ ${U.plural(baixas.length, 'tarefa', 'tarefas')} de prioridade baixa`}</button>` + (aberto ? baixas.map(row).join('') : '') + pv.join('');
     }).join('');
     const FIM = ['feitas', 'arquivadas', 'canceladas'];
     const ORDEM = porPrio ? ['pr-urgente', 'pr-alta', 'pr-media', 'pr-baixa', ...FIM] : ['dehoje', 'semdata', 'amanha', 'semana', 'depois', ...FIM];
     // No computador, três colunas: Caixa de entrada · Próximos dias · Mais adiante
     const pc = window.matchMedia && matchMedia('(min-width: 901px)').matches;
-    const colunas = pc && !porPrio && f.status === 'abertas' && !tudo && list.length;
-    const col = (titulo, sub, ks, add) => { const n = list.filter(x => ks.includes(grupoDe(x))).length; return `<section class="tk-col"><header><b>${titulo}</b><span>${sub}</span></header>${n ? grupos(ks, list, ks.length < 2) : '<p class="tk-col-vazio">Nada por aqui.</p>'}${add === undefined ? '' : `<button class="tk-add" data-act="quickAdd" data-k="${add}">+ Adicionar</button>`}</section>`; };
+    const colunas = pc && !porPrio && f.status === 'abertas' && !tudo && (list.length || nPrev);
+    const col = (titulo, sub, ks, add) => { const n = list.filter(x => ks.includes(grupoDe(x))).length + ks.reduce((s, k) => s + (prev[k] || []).length, 0); return `<section class="tk-col"><header><b>${titulo}</b><span>${sub}</span></header>${n ? grupos(ks, list, ks.length < 2) : '<p class="tk-col-vazio">Nada por aqui.</p>'}${add === undefined ? '' : `<button class="tk-add" data-act="quickAdd" data-k="${add}">+ Adicionar</button>`}</section>`; };
     const nome = ((S.settings.usuario || '').trim().split(' ')[0]) || '';
     // Sugestão 6: tela vazia com a voz do app
     const vazio = !all.length || (f.status === 'abertas' && !filtersOn && !list.length)
@@ -7119,9 +7153,9 @@ Views.tarefas = {
       ${filtersOn ? '<button class="btn sm ghost" data-act="tkClear">Limpar filtros</button>' : ''}
     </div>
     ${semana ? this.ateDomingo(f, row) : `<div class="tk-visao" role="group" aria-label="Organizar as tarefas">${[['dia', 'calendar', 'Por dia'], ['prio', 'flag', 'Por prioridade']].map(([v, ic, l]) => `<button class="${(porPrio ? 'prio' : 'dia') === v ? 'on' : ''}" data-act="tkVisao" data-v="${v}" aria-pressed="${(porPrio ? 'prio' : 'dia') === v}">${U.icon(ic, 14)} ${l}</button>`).join('')}</div>
-    ${filtersOn ? `<p class="muted small">${U.plural(list.length, 'tarefa encontrada', 'tarefas encontradas')}</p>` : ''}
+    ${filtersOn ? `<p class="muted small">${U.plural(list.length, 'tarefa encontrada', 'tarefas encontradas')}${nPrev ? ` e ${U.plural(nPrev, 'repetida prevista', 'repetidas previstas')}` : ''}</p>` : ''}
     ${colunas ? `<div class="tk-cols">${col('Caixa de entrada', 'sem data', ['semdata'], '')}${col('Próximos dias', 'até ' + U.fmtShort(d7), ['amanha', 'semana'], tm)}${col('Mais adiante', 'depois de ' + U.fmtShort(d7), ['depois'])}</div>`
-      : `<div class="task-list">${list.length ? grupos(ORDEM, list) : vazio}</div>`}${emHoje}`}`;
+      : `<div class="task-list">${list.length || nPrev ? grupos(ORDEM, list) : vazio}</div>`}${emHoje}`}`;
   },
   /* "Até domingo" (número do topo de Hoje): dia por dia, com as repetições que ainda vão chegar. As de hoje entram na conta numa linha só */
   ateDomingo(f, row) {
@@ -7146,8 +7180,11 @@ const Tasks = {
     const hoje = ab.filter(x => x.dueDate === t).length;
     return { fim, hoje, itens: ab.filter(x => x.dueDate > t), previstas, total: ab.length + previstas.length };
   },
-  linhaPrevista(x, k) {
-    return `<div class="task prevista"><span class="hj-ic">${U.icon('repeat', 15)}</span><div class="tk-body" role="button" tabindex="0" data-act="tkPrevista" data-id="${x.id}" data-k="${k}"><div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div><div class="tk-meta">${[x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '', 'prevista', x.responsible ? U.esc(x.responsible) : '', this.selo(x)].filter(Boolean).join(' · ')}</div></div></div>`;
+  /* ks: um dia (escrito no título do grupo) ou vários dias da semana, juntos numa linha só para não repetir a mesma tarefa */
+  linhaPrevista(x, ks) {
+    const l = [].concat(ks), dias = l.map(k => U.WD_SHORT[U.weekday(k)].toLowerCase());
+    const quando = !Array.isArray(ks) ? 'prevista' : l.length === 1 ? `prevista ${dias[0]} ${U.fmtShort(l[0])}` : `prevista ${dias.slice(0, -1).join(', ')} e ${dias[dias.length - 1]}`;
+    return `<div class="task prevista"><span class="hj-ic">${U.icon('repeat', 15)}</span><div class="tk-body" role="button" tabindex="0" data-act="tkPrevista" data-id="${x.id}" data-k="${l[0]}" data-n="${l.length}"><div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div><div class="tk-meta">${[x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '', quando, x.responsible ? U.esc(x.responsible) : '', this.selo(x)].filter(Boolean).join(' · ')}</div></div></div>`;
   },
   /* Uma linha da lista (telas Tarefas e Hoje): círculo, título, situação, ▶ e ⋯ */
   linha(x, { porPrio = false, triagem = false } = {}) {
@@ -7470,12 +7507,12 @@ const Tasks = {
 Object.assign(Actions, {
   tkEdit({ id }) { Tasks.form(S.tasks.find(x => x.id === id)); },
   /* Tocou numa repetição que ainda vai chegar: explica e leva à da vez */
-  tkPrevista({ id, k }) {
+  tkPrevista({ id, k, n }) {
     const x = S.tasks.find(y => y.id === id); if (!x) return;
     const dia = d => `${U.WD[U.weekday(d)].replace('-feira', '').toLowerCase()}, ${U.fmtShort(d)}`;
-    UI.sheet(`${x.title} · ${dia(k)}${x.dueTime ? `, às ${x.dueTime}` : ''}`, [
-      { label: `Abrir a da vez: ${dia(x.dueDate)}`, hint: `Esta de ${U.fmtShort(k)} ainda vai chegar. Aqui você muda nome, horário ou repetição de todas`, icon: 'edit', onClick: () => Tasks.form(x) },
-      { label: 'Ver em Tarefas', hint: 'Lá a repetida aparece uma vez só, com o selo', icon: 'tasks', onClick: () => Actions.goTasks({ status: 'abertas' }) },
+    UI.sheet(`${x.title} · ${n > 1 ? 'próximos dias' : dia(k)}${x.dueTime ? `, às ${x.dueTime}` : ''}`, [
+      { label: `Abrir a da vez: ${dia(x.dueDate)}`, hint: `${n > 1 ? 'As previstas ainda vão' : `Esta de ${U.fmtShort(k)} ainda vai`} chegar. Aqui você muda nome, horário ou repetição de todas`, icon: 'edit', onClick: () => Tasks.form(x) },
+      ...(App.route === 'tarefas' && Views.tarefas.aba() === 'lista' ? [] : [{ label: 'Ver em Tarefas', hint: 'Lá estão os próximos dias, com as previstas', icon: 'tasks', onClick: () => Actions.goTasks({ status: 'abertas' }) }]),
     ]);
   },
   /* Botões da lista (iguais em Hoje e no Mês): ✓ conclui, ↶ reabre, ⋯ mais opções */
@@ -7616,7 +7653,7 @@ Views.config = {
       <div class="row-actions"><button class="btn danger" data-act="dataReset">${U.icon('trash', 15)} Apagar todos os dados</button></div>`)}
 
     <section class="cfg-outros cfg" id="cfg-outros"><h2>Outros ajustes</h2><p class="muted small">Cada linha mostra como está hoje. Abra só se quiser mudar.</p>
-    ${dob(!IA.supported() ? 'Não disponível aqui' : IA.key() ? 'Chave cadastrada' : 'Sem chave')('ia', 'IA (Google Gemini)', IA.supported() ? 'Preenche o registro das reuniões a partir da gravação ou das suas anotações. Usa a sua própria chave do Google.' : '', !IA.supported() ? '<p class="muted small">A IA funciona no app Android e no site. No link do Claude ela não está disponível.</p>' : `
+    ${dob(!IA.supported() ? 'Não disponível aqui' : IA.key() ? 'Chave cadastrada' : 'Sem chave')('ia', 'Leitura por IA (Gemini)', IA.supported() ? 'Preenche o registro das reuniões a partir da gravação ou das suas anotações. Usa a sua própria chave do Google.' : '', !IA.supported() ? '<p class="muted small">A IA funciona no app Android e no site. No link do Claude ela não está disponível.</p>' : `
       ${IA.key() ? `<div class="lem-row ok">${U.icon('check', 16)}<span>Chave cadastrada (termina em <strong>${U.esc(IA.key().slice(-4))}</strong>)</span><button class="btn sm" data-act="iaTest">Testar</button><button class="btn sm ghost danger-text" data-act="iaRemove">Remover</button></div>` : ''}
       <form class="ia-key" data-submit="iaSave">
         <label for="ia-key">${IA.key() ? 'Trocar a chave' : 'Chave da API'}</label>
@@ -7828,8 +7865,8 @@ Views.guia = {
       'Para usar o app enquanto grava, toque em <strong>Continuar gravando e usar o app</strong>. A barra vermelha mostra o tempo; toque nela para voltar à gravação.',
       'No fim, toque em <strong>Encerrar gravação</strong> e diga o assunto da reunião ou com quem foi o feedback. Se estiver com pressa, complete depois.',
     ]), true)}
-    ${sec('audio', 'upload', 'Áudio ou texto do WhatsApp', li([
-      'Em <strong>Gravações → Áudio ou texto</strong>, junte todos os áudios e textos do pedido, na ordem em que foram mandados. As setas mudam a ordem.',
+    ${sec('audio', 'upload', 'Pacote de áudios e textos', li([
+      'Em <strong>Gravações → Montar pacote de áudios e textos</strong>, junte todos os áudios e textos do pedido, na ordem em que foram mandados. As setas mudam a ordem.',
       'O app lê tudo como uma conversa só: se disseram "amanhã" e depois "não, sexta", vale sexta. O que não foi dito, ele não inventa: avisa ou pergunta.',
       'Na revisão, cada item mostra o trecho de onde saiu. Toque em <strong>Aprovar tudo</strong>, ou aprove, edite e descarte um por um. <strong>Nada entra no app antes disso</strong>, e <strong>Desfazer</strong> tira o pacote inteiro.',
       'Os originais ficam guardados. Na tarefa, <strong>De onde saiu</strong> mostra o trecho e toca o áudio.',
@@ -7838,7 +7875,7 @@ Views.guia = {
     ${sec('transcricao', 'spark', 'Transcrição e resumo', li([
       'O app corta a gravação em <strong>partes de 10 minutos</strong> e transcreve cada parte assim que ela fecha.',
       'Com todas as partes prontas, a IA escreve o <strong>resumo</strong> (ata ou registro do feedback, no padrão do seu agente) e lista os <strong>combinados</strong>. <strong>Virar tarefas</strong> abre a revisão dos combinados, e só o que você aprovar vira tarefa.',
-      'A IA precisa da sua chave em <strong>Configurações → Outros ajustes → IA</strong>. Enquanto você não cadastra, o app guarda as gravações.',
+      'A IA precisa da sua chave em <strong>Configurações → Outros ajustes → Leitura por IA (Gemini)</strong>. Enquanto você não cadastra, o app avisa antes e guarda as gravações e os pacotes.',
       'Cadastre <strong>o seu nome</strong> em <strong>Configurações → Você</strong>. Quando você disser "eu vou…", o item entra na <strong>sua agenda</strong>; quando falar de alguém da equipe, o item vai com essa pessoa de responsável.',
     ]))}
     ${sec('seguro', 'check', 'Se o app fechar no meio', li([
@@ -7865,11 +7902,11 @@ Views.guia = {
       'Terminou? Toque no <strong>círculo</strong>: a tarefa é concluída, mesmo sem ter sido começada. Errou? <strong>Desfazer</strong>. As concluídas hoje ficam no fim de Hoje; as de outros dias, em Tarefas → Concluídas.',
       'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>.',
       'O ⋯ edita, reagenda ou exclui. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você reagendar, ela volta a avisar.',
-      'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e aparece nos próximos dias do Mês como "Tarefa prevista". Só a da vez se conclui: ao concluir, a próxima entra na lista.',
+      'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e aparece como <strong>prevista</strong> nos próximos dias, na Lista (uma linha por tarefa, com os dias) e no Mês. Só a da vez se conclui: ao concluir, a próxima entra na lista.',
     ]))}
     ${sec('mais', 'more', 'Mais e Configurações', li([
       'Em <strong>Mais</strong> ficam só as Configurações e este guia. No computador, essas telas estão no menu da esquerda.',
-      'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, Google, lembretes e dados. Em <strong>Google</strong> estão três coisas separadas: a conta (mesmos dados nos aparelhos), o backup no Drive (cópia manual) e o Calendar. IA, jornada, rotina, categorias e equipe ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
+      'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, Google, lembretes e dados. Em <strong>Google</strong> estão três coisas separadas: a conta (mesmos dados nos aparelhos), o backup no Drive (cópia manual) e o Calendar. Leitura por IA, jornada, rotina, categorias e equipe ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
     ]))}
     ${sec('dados', 'check', 'Seus dados', li([
       'O topo de todas as telas diz como estão os dados: <strong>Salvo</strong>, <strong>Sincronizando…</strong> ou <strong>Sem conexão, salvo no aparelho</strong>. Sem internet você continua anotando, e tudo sobe quando ela voltar.',
@@ -7887,7 +7924,7 @@ Views.guia = {
     ${sec('agenda', 'alert', 'Imprevistos', li([
       'Toque em <strong>Imprevisto</strong>, no topo de Hoje, escreva o que aconteceu e quanto tempo vai tomar. Ele começa na hora em que você registra, e o app mostra os novos horários do que vinha depois. <strong>Desfazer imprevisto</strong> devolve tudo.',
       'Imprevisto aberto fica num quadro vermelho em Hoje, e o número aparece no botão Hoje da barra. <strong>Começar</strong> põe na linha do tempo agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
-      'Os já resolvidos ficam em <strong>Histórico de imprevistos</strong>, no fim de Hoje.',
+      'Os já encerrados ficam em <strong>Histórico de imprevistos</strong>, no fim de Hoje.',
       'Se o dia atrasou, abra a linha do tempo e toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
     ]))}
     ${sec('widget', 'clock', 'Widgets na tela inicial do Android', li([
@@ -7899,7 +7936,7 @@ Views.guia = {
     ${sec('iphone', 'info', 'No iPhone', li([
       'Abra o link do FlowFire no <strong>Safari</strong>, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>. Ele abre como app, em tela cheia.',
       'Entre com a mesma <strong>conta FlowFire</strong> do Android para ver as mesmas tarefas nos dois aparelhos.',
-      'No iPhone, os lembretes só aparecem com o app aberto, e o compartilhar áudio do WhatsApp direto para o FlowFire não existe: use <strong>Gravações → Áudio ou texto</strong>.',
+      'No iPhone, os lembretes só aparecem com o app aberto, e o compartilhar áudio do WhatsApp direto para o FlowFire não existe: use <strong>Gravações → Montar pacote de áudios e textos</strong>.',
     ]))}`;
   },
   render() { return this.renderEnxuto(); },
@@ -8205,7 +8242,7 @@ const Capture = {
         <label><span class="cap-l">Prioridade</span><select id="cap-oprio" name="priority" class="cap-sel">${UI.opts(H.prioOptions(), st.oprio)}</select></label>
         <label class="cap-l" for="cap-obs">Observação</label><textarea id="cap-obs" class="cap-obs" rows="1" placeholder="Opcional">${U.esc(st.obs)}</textarea>`
         : `<button type="button" class="link cap-det" data-det>Acrescentar detalhes</button>${st.who ? `<span class="muted small">Quem resolve: ${U.esc(st.who)}</span>` : ''}`;
-      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> no histórico de imprevistos (fim da tela Hoje).</p>${det}`;
+      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> no histórico de imprevistos (fim da tela Hoje), em Abertos.</p>${det}`;
       return `<span class="cap-l">Vai tomar quanto tempo?</span>
         <div class="cap-chips">${Capture.DURS.map(([v, l]) => btn('dur', v, l, st.dur === v)).join('')}${Capture.DURS.some(([v]) => v === st.dur) || !st.dur ? '' : btn('dur', st.dur, U.fmtDur(st.dur), true)}${btn('dur', 0, 'Só anotar', !st.dur)}</div>
         ${st.dur ? `<div class="cap-prev">${prevHtml()}</div>` : ''}
@@ -8221,7 +8258,7 @@ const Capture = {
       : `<button type="button" class="link" data-outro aria-expanded="${st.outro}">Outro tipo</button>${st.outro ? `<div class="cap-chips">${Capture.TYPES.map(([v, l, ic]) => `<button type="button" class="cap-chip ct-${v}" data-type="${v}">${U.icon(ic, 15)}${l}</button>`).join('')}</div>` : ''}`;
     // Falar em vez de digitar (js/voz.js) e áudio recebido (js/pacote.js). Com uma gravação em andamento o microfone está ocupado
     const vozHtml = () => st.type !== 'tarefa' || !IA.supported() ? '' : `${Voz.pode() ? `<button type="button" class="cap-mic" data-voz ${Gravador.recording() ? 'disabled' : ''}>${U.icon('mic', 24)}<span>${Gravador.recording() ? 'Microfone em uso na gravação' : 'Falar o pedido'}</span></button>` : ''}
-      <button type="button" class="link" data-pacote>Enviar áudio ou texto recebido</button>`;
+      <button type="button" class="link" data-pacote>Montar pacote com áudios e textos recebidos</button>`;
     const titulo = () => st.type === 'imprevisto' ? 'Registrar imprevisto' : k === t ? 'Adicionar' : `Adicionar em ${Capture.onde({ dueDate: k })}`;
     const saveLabel = () => st.type === 'imprevisto' ? ('Registrar') : 'Salvar';
     const ph = () => st.type === 'imprevisto' ? 'O que aconteceu? Ex.: câmeras offline no cliente X' : 'O que precisa fazer? Ex.: ligar para o cliente amanhã às 10h';
