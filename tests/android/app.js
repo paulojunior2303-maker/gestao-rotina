@@ -40,7 +40,8 @@ const PASSOS = {
   // A folha abre preenchida, uma vez só, e nada é gravado; depois fecha
   async captura(js) { await dorme(2500); const ok = await js("document.querySelectorAll('.modal-wrap.open').length === 1 && document.querySelector('#cap-t').value === 'Comprar luvas amanhã' && !S.tasks.some(x => x.veio)"); await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))"); await dorme(500); return ok; },
 };
-(async () => {
+module.exports = { adb, dorme, conectar };
+if (require.main === module) (async () => {
   const p = process.argv[2], { js, fim } = await conectar();
   const ok = await PASSOS[p](js); fim();
   console.log(ok ? '  ok -' : '  XX -', p);

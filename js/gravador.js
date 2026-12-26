@@ -11,7 +11,10 @@
      partes: [{ n, ini, dur, st: gravando|pend|ok|erro|perdida, chars }], tipo: ''|reuniao|feedback, titulo, pessoa, notas,
      resumo, combinados: [], ref: { kind: ev|fb, id }, audio: bool, recuperada, dev }]
    A lista vai para todos os aparelhos da conta, mas o áudio não. Só o aparelho que tem o áudio (dev = Fire.dev, ou achado
-   no IndexedDB) transcreve, resume ou dá uma parte como perdida; nos outros a gravação só aparece (Gravador.deFora). */
+   no IndexedDB) transcreve, resume ou dá uma parte como perdida; nos outros a gravação só aparece (Gravador.deFora).
+   No app Android quem grava é o serviço do celular (GravacaoService.java, g.nativa), não a tela: sair do app ou apagar a tela não
+   para a gravação, e a notificação tem Pausar, Continuar e Encerrar. Aqui a tela acompanha (evento "estado"), reassume a que está
+   em andamento quando abre de novo (sincronizar) e busca o áudio, parte por parte (trazer). O Android só apaga depois disso. */
 
 const AudioDB = {
   NAME: 'flowfire-audio' + CANAL_SUF,
@@ -76,7 +79,10 @@ const Gravador = {
     }
   },
   supported() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) && !(typeof Cloud !== 'undefined' && Cloud.available()); },
-  elapsed() { return this.cur ? Math.floor((Date.now() - this.cur.t0) / 1000) : 0; },
+  /* Tempo gravado (sem as pausas): ms já somados + o trecho que está correndo */
+  ms() { const c = this.cur; return !c ? 0 : c.ms + (c.pausada ? 0 : Date.now() - c.desde); },
+  elapsed() { return Math.floor(this.ms() / 1000); },
+  pausada() { return !!this.cur && !!this.cur.pausada; },
   fmt(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}:${U.pad(m)}:${U.pad(s % 60)}` : `${m}:${U.pad(s % 60)}`; },
   nome(g) { return g.tipo === 'audio' ? this.nomePedido(g) : g.tipo === 'relatorio' ? `Relatório do dia ${U.fmtShort(g.date)}` : g.titulo || (g.tipo === 'feedback' ? `Feedback${g.pessoa ? ' com ' + g.pessoa : ''}` : g.tipo === 'reuniao' ? 'Reunião' : 'Gravação sem nome'); },
   nomePedido(g) {
@@ -98,20 +104,152 @@ const Gravador = {
   /* Uma porta só: a pilha do "+" (Pacote.pilha). g.pilha segura a leitura até a pessoa mandar ou soltar a gravação */
   async start() {
     if (this.cur) { this.tela(); return; }
+    if (this.abrindo) return;
     if (!this.supported()) return UI.toast('Este aparelho ou navegador não permite gravar áudio aqui.', 'error');
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-    catch (e) { return UI.toast('Sem acesso ao microfone. Permita o microfone para o app e tente de novo.', 'error'); }
-    await AudioDB.open();
-    const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
-    const g = { id: U.uid(), at: new Date().toISOString(), date: U.today(), time: U.nowTime(), dur: 0, status: 'gravando', motivo: '', partes: [], tipo: 'audio', titulo: '', pessoa: '', notas: '', resumo: '', combinados: [], ref: null, audio: true, dev: Fire.dev, voz: true, origem: 'voz', dia: '', pilha: true };
-    this.list().push(g);
-    this.cur = { g, stream, mime, t0: Date.now(), rec: null, chain: Promise.resolve() };
-    this.segmento();
-    this.cur.timer = setInterval(() => { g.dur = this.elapsed(); this.paintBar(); this.paintTela(); Capture.relogio(); }, 1000);
-    this.acordado(true);
-    Store.save(); App.render();
-    return g;
+    this.abrindo = true;
+    try {
+      const id = U.uid(), N = this.nat();
+      let stream = null, avisos = true;
+      if (N) {
+        if (!(await this.permissoes(N))) return;
+        try { await N.iniciar({ id }); avisos = (await N.estado()).avisos !== false; }
+        catch (e) { UI.toast(e.code === 'SEM_MICROFONE' ? 'Sem acesso ao microfone. Permita o microfone para o app e tente de novo.' : 'Não foi possível gravar: ' + e.message, 'error'); return; }
+      } else {
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+        catch (e) { UI.toast('Sem acesso ao microfone. Permita o microfone para o app e tente de novo.', 'error'); return; }
+      }
+      await AudioDB.open();
+      const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+      const g = { ...this.nova(id), pilha: true, ...(N ? { nativa: true } : {}) };
+      this.list().push(g);
+      this.cur = { g, stream, mime, ms: 0, desde: Date.now(), rec: null, chain: Promise.resolve(), nativa: !!N, avisos };
+      if (N) this.novaParte(g, 0, 0); else this.segmento();
+      this.contar();
+      this.acordado(true);
+      Store.save(); App.render();
+      return g;
+    } finally { this.abrindo = false; }
+  },
+  nova(id, at = new Date()) { return { id, at: at.toISOString(), date: U.key(at), time: `${U.pad(at.getHours())}:${U.pad(at.getMinutes())}`, dur: 0, status: 'gravando', motivo: '', partes: [], tipo: 'audio', titulo: '', pessoa: '', notas: '', resumo: '', combinados: [], ref: null, audio: true, dev: Fire.dev, voz: true, origem: 'voz', dia: '' }; },
+  contar() {
+    const c = this.cur, g = c.g;
+    c.timer = setInterval(() => {
+      g.dur = this.elapsed(); this.paintBar(); this.paintTela(); Capture.relogio();
+      // Android: a cada 10 minutos de áudio, uma parte vem para o app e já é transcrita
+      const p = g.partes[g.partes.length - 1];
+      if (c.nativa && !c.fim && p && this.ms() - p.ini * 1000 >= this.SEG_MS + 1000 && Date.now() > (c.espera || 0)) { c.espera = Date.now() + 15000; this.trazer(g, false).catch(() => {}); }
+    }, 1000);
+  },
+  /* Pausar e continuar: na tela e na notificação do Android, o mesmo estado */
+  async pausar(on) {
+    const c = this.cur; if (!c || c.fim || !!c.pausada === on) return;
+    if (c.nativa) {
+      try { this.acompanhar(await this.nat()[on ? 'pausar' : 'continuar']()); } catch (e) { UI.toast('O Android não respondeu: ' + e.message, 'error'); }
+      if (!on && c.pausada && !c.fim) UI.toast('O microfone não abriu. A gravação segue pausada, com o áudio salvo.', 'warn');
+      return;
+    }
+    if (on) { c.ms = this.ms(); c.pausada = true; clearTimeout(c.segTimer); c.rec.pause(); }
+    else { c.desde = Date.now(); c.pausada = false; c.rec.resume(); this.cortar(); }
+    this.pintar();
+  },
+  pintar() { this.paintBar(); this.paintTela(true); if (Capture.aberta) Capture.aberta.pinta(); },
+
+  /* ---------- Android: o serviço grava, a tela acompanha ---------- */
+  nat() { try { return (typeof Native !== 'undefined' && Native.available() && Native.P().Gravacao) || null; } catch (e) { return null; } },
+  /* Na primeira vez, diz para que serve cada permissão antes de o Android perguntar */
+  async permissoes(N) {
+    const tem = async () => { try { return (await N.checkPermissions()).microfone; } catch (e) { return 'prompt'; } };
+    const abrir = () => UI.toast('O microfone está bloqueado para o FlowFire.', 'warn', { label: 'Abrir ajustes', onClick: () => Actions.lemOpen({ tela: 'app' }) });
+    const p = await tem();
+    if (p !== 'granted') {
+      if (p !== 'denied' && !(await this.explicar())) return false;
+      let r; try { r = (await N.requestPermissions({ permissions: ['microfone'] })).microfone; } catch (e) { r = 'denied'; }
+      if (r !== 'granted') { abrir(); return false; }
+      const LN = Native.P().LocalNotifications;
+      try { if (LN && (await LN.checkPermissions()).display !== 'granted') await LN.requestPermissions(); } catch (e) { /* sem notificação grava do mesmo jeito; a tela avisa */ }
+    }
+    return true;
+  },
+  explicar() {
+    return new Promise(res => {
+      let ok = false;
+      const m = UI.modal({ title: 'Antes de gravar', body: `<div class="gv-perm"><p>${U.icon('mic', 18)}<span><strong>Microfone:</strong> só é usado enquanto você grava. Escolha “Durante o uso do app”.</span></p><p>${U.icon('clock', 18)}<span><strong>Notificação:</strong> mostra o tempo e os botões Pausar e Encerrar quando você sai do app ou apaga a tela.</span></p></div>`, footer: '<span class="grow"></span><button class="btn primary" data-ir>Entendi, continuar</button>', onClose: () => res(ok) });
+      m.el.querySelector('[data-ir]').onclick = () => { ok = true; m.close(true); };
+    });
+  },
+  novaParte(g, ini, de) { g.partes.push({ n: g.partes.length, ini, dur: 0, st: 'gravando', chars: 0, de }); },
+  /* Estado contado pelo serviço (evento "estado", resposta de um botão ou ao voltar para o app) */
+  acompanhar(e) {
+    const c = this.cur;
+    if (!e || !c || !c.nativa) return;
+    if (e.id !== c.g.id || !e.estado || e.estado === 'parada') { if (e.id === c.g.id || !e.id) this.parou(e.motivo); return; }
+    const mudou = c.pausada !== (e.estado === 'pausada') || !!c.mudo !== !!e.mudo;
+    Object.assign(c, { ms: e.ms, desde: Date.now(), pausada: e.estado === 'pausada', mudo: !!e.mudo }, e.avisos === undefined ? {} : { avisos: e.avisos });
+    if (mudou) this.pintar(); else this.paintBar();
+  },
+  /* Encerrou fora daqui (botão da notificação, 8 horas, falha): na folha do "+", vira uma peça da pilha; fora dela, vai para a leitura */
+  parou(motivo) {
+    const c = this.cur; if (!c || c.fim) return;
+    c.parou = true;
+    const f = c.g.pilha && Capture.aberta ? Capture.aberta.parar() : this.stop();
+    if (motivo) UI.toast(this.PAROU[motivo] || this.PAROU.sistema, 'warn');
+    if (this.telaM) this.telaM.close();
+    return f;
+  },
+  PAROU: { limite: 'A gravação chegou a 8 horas e foi encerrada. O áudio está salvo.', falha: 'O microfone falhou ou faltou espaço. O áudio até ali está salvo.', sistema: 'O Android encerrou a gravação. O áudio até ali está salvo.' },
+  /* Busca no Android o que falta desta gravação, em partes de 10 minutos. fim: já terminou, traz até o último pedaço */
+  trazer(g, fim) { return this.fila = (this.fila || Promise.resolve()).catch(() => {}).then(() => this.buscar(g, fim)); },
+  async buscar(g, fim) {
+    const N = this.nat();
+    for (;;) {
+      const p = g.partes[g.partes.length - 1];
+      if (!p || p.st !== 'gravando') return;
+      const r = await N.ler({ id: g.id, de: p.de || 0, ms: this.SEG_MS, fim });
+      if (!r.dados) {
+        if (!fim) return;
+        if (g.partes.length > 1) g.partes.pop(); else { p.st = 'perdida'; p.vazia = true; }
+        return this.salvar();
+      }
+      const blob = await (await fetch('data:audio/aac;base64,' + r.dados)).blob();
+      await AudioDB.put('partes', { g: g.id, n: p.n, blob, mime: 'audio/aac' });
+      Object.assign(p, { st: 'pend', dur: Math.round(r.ms / 1000), bytes: blob.size });
+      if (!fim || !r.acabou) this.novaParte(g, p.ini + p.dur, r.ate);
+      this.salvar(); this.processar();
+    }
+  },
+  /* Ao abrir e ao voltar para o app: reassume a que está gravando e busca as que terminaram sem o app. false: o Android não respondeu */
+  sincronizar() { return this.sinc = this.sinc || this.conferir().finally(() => { this.sinc = null; }); },
+  async conferir() {
+    const N = this.nat(); if (!N || this.abrindo) return true;
+    let e; try { e = await N.estado(); } catch (x) { return false; }
+    if (this.abrindo) return true;
+    if (this.cur) this.acompanhar(e);
+    else if (e.id) this.assumir(e);
+    let tudo = true;
+    for (const a of e.guardadas || []) if (!this.cur || this.cur.g.id !== a.id) try { await this.recolher(a); } catch (x) { tudo = false; }   // fica no Android; tenta de novo na próxima
+    return tudo;
+  },
+  achar(a) { let g = this.find(a.id); if (!g) { g = { ...this.nova(a.id, new Date(a.inicio || Date.now())), nativa: true }; this.list().push(g); } if (!g.partes.length) this.novaParte(g, 0, 0); return g; },
+  assumir(e) {
+    const g = this.achar(e);
+    delete g.pilha; g.status = 'gravando';
+    this.cur = { g, ms: e.ms, desde: Date.now(), pausada: e.estado === 'pausada', mudo: !!e.mudo, chain: Promise.resolve(), nativa: true, avisos: e.avisos !== false };
+    this.contar(); this.salvar(); App.render();
+  },
+  async recolher(a) {
+    const g = this.achar(a), last = g.partes[g.partes.length - 1];
+    if (last.st !== 'gravando') {   // já estava tudo aqui e só faltou apagar lá; se o áudio não chegou, começa de novo
+      if (g.status === 'pronta' || await this.temAudio(g, last.n)) return this.nat().apagar({ id: g.id });
+      g.partes = []; this.novaParte(g, 0, 0);
+    }
+    await this.trazer(g, true);
+    g.dur = g.partes.reduce((s, p) => s + p.dur, 0); g.status = 'processando'; g.motivo = '';
+    const f = new Date(a.fim || Date.now()), hora = `${U.pad(f.getHours())}:${U.pad(f.getMinutes())}`;
+    delete g.pilha; if (a.motivo) { g.recuperada = true; g.parouAs = hora; }
+    this.salvar();
+    await this.nat().apagar({ id: g.id });
+    if (a.motivo === 'sistema') UI.toast(`O Android fechou o app e a gravação parou às ${hora}. O áudio até ali (${this.fmt(g.dur)}) está salvo.`, 'warn', { label: 'Evitar isso', onClick: () => Actions.cfgJump({ id: 'lembretes' }) });
+    else if (a.motivo) UI.toast(this.PAROU[a.motivo] || this.PAROU.sistema, 'warn');
   },
   segmento() {
     const c = this.cur, g = c.g, n = g.partes.length;
@@ -119,21 +257,23 @@ const Gravador = {
     g.partes.push(p);
     let i = 0;
     const rec = c.rec = new MediaRecorder(c.stream, { ...(c.mime ? { mimeType: c.mime } : {}), audioBitsPerSecond: 24000 });
-    const t0 = Date.now();
+    const t0 = this.ms();
     rec.ondataavailable = ev => {
       if (!ev.data || !ev.data.size) return;
       const piece = { g: g.id, n, i: i++, blob: ev.data, type: rec.mimeType || c.mime || 'audio/webm' };
       c.chain = c.chain.then(() => AudioDB.put('pedacos', piece)).catch(() => {});
     };
     rec.onstop = () => {
-      p.dur = Math.round((Date.now() - t0) / 1000);
+      p.dur = Math.round((this.ms() - t0) / 1000);
       const still = this.cur === c && c.running !== false;
       if (still) this.segmento();   // a próxima parte começa na hora, sem buraco
       c.chain = c.chain.then(() => this.fecharParte(g, n)).then(() => { if (!still && c.onEnd) c.onEnd(); });
     };
     rec.start(this.SLICE_MS);
-    c.segTimer = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, this.SEG_MS);
+    c.t0 = t0; this.cortar();
   },
+  /* Marca o fim da parte atual; depois de uma pausa, só o que falta dela */
+  cortar() { const c = this.cur, rec = c.rec; clearTimeout(c.segTimer); c.segTimer = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, Math.max(0, this.SEG_MS - (this.ms() - c.t0))); },
   /* ---------- Pilha do "+": áudios gravados, arquivos e textos ---------- */
   SEM_CHAVE: 'Falta a chave da IA (Configurações → Leitura por IA (Gemini)). Está tudo guardado e é lido quando a chave existir.',
   MAX_ARQ: 19 * 1024 * 1024,   // limite da IA para um arquivo de áudio enviado de uma vez
@@ -237,8 +377,20 @@ const Gravador = {
     this.salvar();
     this.processar();
   },
-  stop() {
-    const c = this.cur; if (!c) return Promise.resolve();
+  /* Devolve sempre a mesma espera: pode ser pedido pela tela e pela notificação quase juntos */
+  stop() { const c = this.cur; return !c ? Promise.resolve() : c.fim = c.fim || (c.nativa ? this.pararNativa(c) : this.pararWeb(c)); },
+  async pararNativa(c) {
+    const g = c.g, N = this.nat(); let ok = true;
+    if (!c.parou) try { await N.encerrar(); } catch (e) { /* o que foi gravado é buscado do mesmo jeito */ }
+    clearInterval(c.timer);
+    try { await this.trazer(g, true); g.dur = g.partes.reduce((s, p) => s + p.dur, 0); } catch (e) { ok = false; }
+    g.status = ok ? 'processando' : 'pendente'; g.motivo = ok ? '' : 'O áudio está guardado no celular. O app busca de novo quando você abrir.';
+    this.cur = null;
+    this.salvar(); this.processar();
+    if (ok) N.apagar({ id: g.id }).catch(() => {});
+    return g;
+  },
+  pararWeb(c) {
     c.running = false;
     clearInterval(c.timer); clearTimeout(c.segTimer);
     const g = c.g;
@@ -253,8 +405,9 @@ const Gravador = {
       if (c.rec && c.rec.state !== 'inactive') c.rec.stop(); else c.chain.then(() => c.onEnd());
     });
   },
-  /* Tela acesa durante a gravação */
+  /* Tela acesa durante a gravação: só onde quem grava é a tela. No Android o serviço continua com ela apagada (e poupa bateria) */
   async acordado(on) {
+    if (this.nat()) return;
     try { if (typeof Recorder !== 'undefined') Recorder.keepScreen(on); } catch (e) { /* ignorado */ }
     try {
       if (on && navigator.wakeLock) this.lock = await navigator.wakeLock.request('screen');
@@ -266,9 +419,10 @@ const Gravador = {
   /* O app fechou no meio da gravação: junta o que ficou guardado */
   async recuperar() {
     await AudioDB.carregarIds();
-    this.list().forEach(g => { if (g.pilha && !this.deFora(g)) { delete g.pilha; g.recuperada = true; } });   // o app fechou com a folha aberta: lê o que foi falado
+    const veio = await this.sincronizar();
+    this.list().forEach(g => { if (g.pilha && !this.deFora(g) && !(this.cur && this.cur.g === g)) { delete g.pilha; g.recuperada = true; } });   // o app fechou com a folha aberta: lê o que foi falado
     await this.reaver();
-    const soltas = this.list().filter(g => g.status === 'gravando' && (!this.cur || this.cur.g !== g) && !this.deFora(g));
+    const soltas = this.list().filter(g => g.status === 'gravando' && (!this.cur || this.cur.g !== g) && !this.deFora(g) && (veio || !g.nativa));
     for (const g of soltas) {
       for (const p of g.partes) if (p.st === 'gravando') await this.fecharParte(g, p.n);
       g.status = 'processando'; g.recuperada = true;
@@ -439,21 +593,27 @@ const Gravador = {
   /* ---------- Telas ---------- */
   barHtml() {
     if (!this.cur) return '';
-    return `<button class="gv-bar" data-act="gvTela"><span class="gv-dot"></span><strong>Gravando</strong><span class="gv-bar-t">${this.fmt(this.elapsed())}</span><span class="grow"></span><small>Toque para abrir</small></button>`;
+    return `<button class="gv-bar" data-act="gvTela"><span class="gv-dot ${this.pausada() ? 'off' : ''}"></span><strong class="gv-bar-n">${this.situacao()}</strong><span class="gv-bar-t">${this.fmt(this.elapsed())}</span><span class="grow"></span><small>Toque para abrir</small></button>`;
   },
   paintBar() {
     if (!this.cur) return document.querySelectorAll('.gv-bar').forEach(b => b.remove());   // encerrou: some sem esperar a troca de tela
-    const b = document.querySelector('.gv-bar-t'); if (b) b.textContent = this.fmt(this.elapsed());
+    const b = document.querySelector('.gv-bar'); if (!b) return;
+    b.querySelector('.gv-bar-t').textContent = this.fmt(this.elapsed()); b.querySelector('.gv-bar-n').textContent = this.situacao(); b.querySelector('.gv-dot').classList.toggle('off', this.pausada());
   },
+  situacao() { return this.pausada() ? 'Pausada' : 'Gravando'; },
+  botaoPausa() { return `<button type="button" class="btn" data-pausa="${this.pausada() ? 0 : 1}">${this.pausada() ? U.icon('mic', 15) : '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>'} ${this.pausada() ? 'Continuar' : 'Pausar'}</button>`; },
+  /* O que pode atrapalhar agora, e só quando acontece */
+  alerta() { const c = this.cur; return !c || !c.nativa ? '' : c.mudo ? 'Outro app está usando o microfone: pode estar saindo sem som.' : c.avisos === false ? 'As notificações do FlowFire estão bloqueadas: fora do app a gravação continua, mas sem os botões.' : ''; },
   tela() {
     if (this.telaM) return;
     if (this.cur && this.cur.g.pilha) return;   // está sendo gravado na folha do "+", que já está aberta
-    const m = this.telaM = UI.modal({ title: 'Gravando', body: '<div class="gv-tela"></div>', onClose: () => { this.telaM = null; } });
+    const m = this.telaM = UI.modal({ title: 'Gravação', body: '<div class="gv-tela"></div>', onClose: () => { this.telaM = null; } });
     m.setFooter('');
     m.el.classList.add('gv-modal');
     this.paintTela(true);
     m.el.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.pausa) { b.disabled = true; await this.pausar(b.dataset.pausa === '1'); this.paintTela(true); }
       if (b.hasAttribute('data-stop')) {
         b.disabled = true; b.textContent = 'Encerrando…';
         const g = await this.stop();
@@ -477,16 +637,19 @@ const Gravador = {
       return;
     }
     box.innerHTML = `
-      <div class="gv-big"><span class="gv-dot lg"></span><span class="gv-clock">${this.fmt(s)}</span></div>
+      <div class="gv-big"><span class="gv-dot lg ${this.pausada() ? 'off' : ''}"></span><span class="gv-clock">${this.fmt(s)}</span></div>
       <p class="gv-st">${this.stHtml(g, feitas, salvas, nextIn)}</p>
       <p class="small">Pedido, reunião, feedback ou relatório do dia: o app separa sozinho quando você encerrar.</p>
-      <p class="muted small gv-tip">${U.icon('info', 13)} Pode deixar o celular na mesa com a tela acesa. O áudio é salvo no aparelho a cada 5 segundos: se o app fechar, nada se perde.${AudioDB.persistente() ? '' : ' <strong>Atenção: este navegador não deixa guardar o áudio; não feche o app.</strong>'}</p>
+      <p class="muted small gv-tip">${U.icon('info', 13)} <span>${c.nativa ? 'Pode sair do app ou apagar a tela: a gravação continua, e a notificação tem Pausar e Encerrar. O áudio vai sendo salvo no celular.' : 'Pode deixar o celular na mesa com a tela acesa. O áudio é salvo no aparelho a cada 5 segundos: se o app fechar, nada se perde.'}${AudioDB.persistente() ? '' : ' <strong>Atenção: este navegador não deixa guardar o áudio; não feche o app.</strong>'}</span></p>
+      ${this.botaoPausa()}
       <button class="btn danger gv-stop" data-stop>${U.icon('stop', 18)} Encerrar gravação</button>
       <button class="btn ghost" data-min>Continuar gravando e usar o app</button>`;
   },
   stHtml(g, feitas, salvas, nextIn) {
     const n = g.partes.length;
-    return `Parte ${n}${n > 1 ? ` · ${salvas} salva${salvas > 1 ? 's' : ''}${feitas ? `, ${feitas} transcrita${feitas > 1 ? 's' : ''}` : ''}` : ''} · próxima parte em ${this.fmt(nextIn)}${g.motivo ? `<br><span class="c-yellow small">${U.esc(g.motivo)}</span>` : ''}`;
+    const al = this.alerta();
+    if (this.pausada()) return 'Pausada. O microfone está desligado e o áudio está salvo.';
+    return `${al ? `<span class="c-yellow">${al}</span><br>` : ''}Parte ${n}${n > 1 ? ` · ${salvas} salva${salvas > 1 ? 's' : ''}${feitas ? `, ${feitas} transcrita${feitas > 1 ? 's' : ''}` : ''}` : ''} · próxima parte em ${this.fmt(nextIn)}${g.motivo ? `<br><span class="c-yellow small">${U.esc(g.motivo)}</span>` : ''}`;
   },
   refazendo(g) { return this.deFora(g) ? 'Salvo. O resumo é refeito no aparelho que tem o áudio, quando o FlowFire abrir nele.' : 'Refazendo o resumo…'; },
   /* Tipo e detalhes: aqui se corrige o que a IA entendeu. Mudou o tipo, lê de novo; o que já foi aprovado fica */
@@ -513,18 +676,30 @@ const Gravador = {
       },
     });
   },
+  /* Toque na notificação (flowfire://gravacao): volta para a gravação; se já terminou, para o que saiu dela */
+  abrirUrl(url) {
+    if (!/^flowfire:\/\/gravacao\/?$/.test(String(url || ''))) return false;
+    Promise.resolve(this.pronto).then(() => this.sincronizar()).then(() => {
+      if (this.cur) return this.tela();
+      if (document.querySelector('.modal-wrap')) return;
+      const u = this.list().filter(g => g.nativa && !g.pilha && !this.deFora(g)).sort((a, b) => b.at.localeCompare(a.at))[0];
+      if (u) Actions.gvOpen({ id: u.id });
+    });
+    return true;
+  },
   async apagarAudio(g) {
     await AudioDB.del('partes', [g.id]); await AudioDB.del('pedacos', [g.id]);
     g.audio = false; this.salvar();
   },
   async excluir(g) {
+    if (g.nativa && this.nat()) await this.nat().apagar({ id: g.id }).catch(() => {});
     await AudioDB.del('partes', [g.id]); await AudioDB.del('pedacos', [g.id]); await AudioDB.del('textos', [g.id]);
     S.gravacoes = this.list().filter(x => x !== g);
     this.salvar();
   },
   init() {
     window.addEventListener('online', () => this.processar());
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { this.processar(); if (this.cur) this.acordado(true); } });   // o navegador solta a "tela acesa" ao sair do app: pede de novo ao voltar
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { this.sincronizar().then(() => this.processar()); if (this.cur) this.acordado(true); } });   // o navegador solta a "tela acesa" ao sair do app: pede de novo ao voltar
     // Tenta de novo: a cada 10 s quando estava sem internet e ela voltou; a cada minuto nos outros casos
     let n = 0;
     setInterval(() => {
@@ -534,7 +709,9 @@ const Gravador = {
       if (n % 6 === 0 || falta.some(g => /internet/i.test(g.motivo || ''))) this.processar();
     }, 10000);
     window.addEventListener('beforeunload', e => { if (this.cur) { e.preventDefault(); e.returnValue = ''; } });
-    this.recuperar().then(() => this.processar());
+    const N = this.nat();
+    if (N) N.addListener('estado', e => { if (this.cur) this.acompanhar(e); else if (e.estado === 'parada') this.sincronizar().then(() => this.processar()); });
+    this.pronto = this.recuperar().then(() => { this.processar(); });
     this.ouvirCompartilhar();
   },
 };
@@ -584,7 +761,7 @@ Views.gravacoes = {
     const ok = g.partes.filter(p => p.st === 'ok').length;
     return `
       <div class="ps-head"><button class="icon-btn" data-act="gvBack" aria-label="Voltar">${U.icon('left', 18)}</button>
-        <div class="grow"><h2>${U.esc(Gravador.nome(g))}</h2><small class="muted">${U.fmtDate(g.date)} às ${g.time} · ${g.origem === 'texto' ? 'mensagem escrita' : g.origem === 'foto' ? 'foto' : Gravador.fmt(g.dur)}${g.veio ? ' · ' + U.esc(Externa.frase(g.veio)) : ''}${g.recuperada ? ' · recuperada' : ''}</small></div></div>
+        <div class="grow"><h2>${U.esc(Gravador.nome(g))}</h2><small class="muted">${U.fmtDate(g.date)} às ${g.time} · ${g.origem === 'texto' ? 'mensagem escrita' : g.origem === 'foto' ? 'foto' : Gravador.fmt(g.dur)}${g.veio ? ' · ' + U.esc(Externa.frase(g.veio)) : ''}${g.parouAs ? ` · parou sozinha às ${U.esc(g.parouAs)}, até ali está salvo` : g.recuperada ? ' · recuperada' : ''}</small></div></div>
       <div class="gv-acts">
         ${g.status === 'gravando' ? fora ? '' : `<button class="btn primary" data-act="gvTela">${U.icon('mic', 15)} Abrir gravação</button>` : done && g.tipo && !g.vazia ? '' : `<button class="btn ${g.tipo ? 'ghost' : 'primary'}" data-act="gvDesc" data-id="${g.id}">${U.icon('edit', 15)} ${g.tipo ? 'Tipo e detalhes' : 'Dizer o que é'}</button>`}
         ${done && g.resumo && g.tipo !== 'relatorio' && g.tipo !== 'audio' ? `<button class="btn ghost" data-act="gvCopy" data-id="${g.id}">${U.icon('download', 15)} Copiar resumo</button>` : ''}
@@ -650,7 +827,7 @@ Object.assign(Actions, {
     Pacote.dosCombinados(g); commit();
     const c = document.querySelector('.rl-card'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
-  async gvDown({ id, n }) { const a = await AudioDB.get('partes', [id, +n]); if (a && a.blob) U.download(`gravacao-${Gravador.find(id).date}-parte${+n + 1}.${/mp4/.test(a.mime) ? 'm4a' : /ogg/.test(a.mime) ? 'ogg' : 'webm'}`, a.blob); },
+  async gvDown({ id, n }) { const a = await AudioDB.get('partes', [id, +n]); if (a && a.blob) U.download(`gravacao-${Gravador.find(id).date}-parte${+n + 1}.${/mp4/.test(a.mime) ? 'm4a' : /ogg/.test(a.mime) ? 'ogg' : /aac/.test(a.mime) ? 'aac' : 'webm'}`, a.blob); },
   gvDelAudio({ id }) { const g = Gravador.find(id); UI.confirm('Apagar o áudio desta gravação? A transcrição e o resumo continuam.', () => Gravador.apagarAudio(g).then(() => UI.toast('Áudio apagado.')), { danger: true, okLabel: 'Apagar áudio' }); },
   gvDel({ id }) {
     const g = Gravador.find(id);

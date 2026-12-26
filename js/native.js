@@ -29,7 +29,10 @@ const Native = {
     const { App: CapApp } = this.P();
     if (!CapApp) return;
     // Botão "voltar": fecha a janela; das outras telas volta para Hoje; depois, Hoje com a linha do tempo recolhida; só então sai do app
+    // Gravando, "voltar" nunca encerra: na folha do "+" ou na tela inicial, o app só vai para trás e a gravação segue na notificação
     CapApp.addListener('backButton', () => {
+      const janelas = document.querySelectorAll('.modal-wrap.open').length;
+      if (Gravador.recording() && ((janelas === 1 && Capture.aberta && Gravador.cur.g.pilha) || (!janelas && App.route === 'dashboard' && !App.ui.hjTl))) { CapApp.minimizeApp(); return; }
       if (document.querySelector('.modal-wrap')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
       if (App.route !== 'dashboard') { App.ui.hjTl = false; location.replace('#dashboard'); return; }
       if (App.ui.hjTl) { App.ui.hjTl = false; App.render({ resetScroll: true }); return; }
@@ -41,8 +44,8 @@ const Native = {
     CapApp.addListener('pause', () => Widget.descarregar());
     CapApp.addListener('appUrlOpen', e => this.abrirUrl(e && e.url));
   },
-  /* flowfire://capturar?… (js/externa.js) ou o toque num widget */
-  abrirUrl(url) { if (!Externa.abrir(url)) Widget.abrir(url); },
+  /* flowfire://capturar?… (js/externa.js), a notificação da gravação ou o toque num widget */
+  abrirUrl(url) { if (!Externa.abrir(url) && !Gravador.abrirUrl(url)) Widget.abrir(url); },
 
   blobToBase64(blob) {
     return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });

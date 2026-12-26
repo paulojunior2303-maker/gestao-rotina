@@ -63,7 +63,7 @@ jobs:
         working-directory: android-app/android
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
 
-      - name: Conferir o widget no emulador
+      - name: Conferir o widget e a gravação no emulador
         run: |
           # Pasta fixa: o avdmanager e o emulador procuram em lugares diferentes nas máquinas do GitHub
           export ANDROID_AVD_HOME="$HOME/.android/avd" PATH="$ANDROID_HOME/platform-tools:$PATH"

@@ -40,3 +40,7 @@ adb shell am force-stop $PKG
 adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'flowfire://capturar?t=Comprar%20luvas%20amanh%C3%A3&id=emu-2' -p $PKG" >/dev/null
 node tests/android/app.js captura
 echo "Widgets conferidos no emulador."
+# Gravação fora do app: o serviço, a notificação e os botões de verdade
+adb shell pm grant $PKG android.permission.RECORD_AUDIO
+node tests/android/gravacao.js
+echo "Gravação em segundo plano conferida no emulador."

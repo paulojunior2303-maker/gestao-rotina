@@ -64,18 +64,18 @@ public class SistemaPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Liga/desliga o serviço que mantém a gravação viva com a tela bloqueada (aviso fixo "Gravando"). */
+    /** Gravação feita dentro da tela (formulários de reunião e feedback): liga/desliga o serviço que mantém o app acordado. */
     @PluginMethod
     public void gravando(PluginCall call) {
         final boolean ligada = Boolean.TRUE.equals(call.getBoolean("ligada", false));
         Context ctx = getContext();
-        Intent i = new Intent(ctx, GravacaoService.class);
         try {
             if (ligada) {
                 // O serviço do tipo microfone só pode começar com a permissão do microfone já dada (senão o Android derruba o app)
                 if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { call.reject("sem permissão do microfone"); return; }
+                Intent i = new Intent(GravacaoService.TELA, null, ctx, GravacaoService.class);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i); else ctx.startService(i);
-            } else ctx.stopService(i);
+            } else GravacaoService.telaFechou(ctx);
             call.resolve();
         } catch (Exception e) {
             call.reject(e.getMessage() == null ? "Não foi possível manter a gravação em segundo plano" : e.getMessage());
