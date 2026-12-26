@@ -163,7 +163,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .main { flex: 1; margin-left: var(--side-w); min-width: 0; display: flex; flex-direction: column; }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 36px 14px; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--line); }
 .topbar h1 { font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
-.top-clock { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* Situação dos dados: Salvo · Sincronizando… · Sem conexão */
 .sync-st { display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 4px; font-size: 13px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
 .sync-st small { display: block; font-size: 11.5px; }
@@ -252,7 +251,6 @@ label.inline input, .filters input, .filters select, .chart-ctrl select { min-he
 .topbar.is-hero h1 { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .th-greet { font-size: 12.5px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .th-date { font-size: 23px; font-weight: 600; letter-spacing: -.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.topbar.is-hero .top-clock { display: block; font-family: var(--font-d); font-size: 22px; color: var(--text-2); letter-spacing: -.01em; }
 /* Cartão "Hoje" da tela inicial: Jornada (XP e meta) + expediente e barra do dia */
 .day-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
 .day-card .jg-card { border: 0; border-radius: 0; background: transparent; }
@@ -485,9 +483,6 @@ label.check.radio input:checked + span, .cfg-form label.check input:checked + sp
 .table tr:hover td { background: var(--hover); }
 
 /* ---------- Configurações ---------- */
-.cfg-nav { display: flex; gap: 6px; flex-wrap: wrap; }
-.cfg-nav a { padding: 6px 13px; background: transparent; border: 1px solid var(--border); border-radius: 99px; font-size: 13px; font-weight: 550; color: var(--text-2); transition: border-color .15s, color .15s; }
-.cfg-nav a:hover { border-color: var(--accent); color: var(--link); }
 .cfg { scroll-margin-top: 80px; }
 .cfg .card-h h3 { font-size: 17px; }
 .cfg-outros { display: flex; flex-direction: column; }
@@ -661,7 +656,7 @@ body.intro .day-card { animation-delay: .14s; }
   .main { margin-left: 0; }
   .topbar { padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
   .view { padding: 18px 16px calc(120px + env(safe-area-inset-bottom)); gap: 16px; }
-  .fab { right: auto; left: calc(50% - 28px); bottom: calc(23px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border: 0; color: #fff; background: var(--primary); box-shadow: 0 0 0 4px var(--side-bg); }
+  .fab { right: auto; left: calc(16px + (100vw - 32px) * .625 - 28px); bottom: calc(23px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border: 0; color: #fff; background: var(--primary); box-shadow: 0 0 0 4px var(--side-bg); }
   .fab:hover { transform: none; box-shadow: 0 0 0 4px var(--side-bg); }
   .fab:active { transform: scale(.94); }
   .grid-2, .grid-3 { grid-template-columns: 1fr; }
@@ -684,10 +679,8 @@ body.intro .day-card { animation-delay: .14s; }
   .card.flat { padding: 16px 0 0; border-radius: 0; }
   .toolbar .btn { padding: 7px 11px; }
   .toolbar > .grow { display: none; }
-  .top-clock { display: none; }
   .topbar h1 { font-size: 19px; }
   .th-date { font-size: 18px; }
-  .topbar.is-hero .top-clock { font-size: 15px; color: var(--muted); }
   .row-actions { flex-wrap: wrap; }
   .row-actions .btn, .modal-foot .btn { white-space: normal; text-align: center; }
   .view { overflow-x: clip; }
@@ -754,7 +747,9 @@ body.intro .day-card { animation-delay: .14s; }
 .steps { margin: 0 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 
 /* ---------- Tutorial e guia ---------- */
-.help-btn { color: var(--muted); }
+.cfg-btn { color: var(--text-2); min-width: 44px; min-height: 44px; margin-right: -8px; }
+.cfg-btn[aria-current] { color: var(--accent); }
+@media (min-width: 901px) { .cfg-btn { display: none; } }
 .tour-wrap { align-items: center; }
 .tour { --tc: var(--primary); background: var(--surface); border: 1px solid var(--border); border-radius: 24px; width: 100%; max-width: 460px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: var(--shadow-pop); overflow: hidden; }
 .tour-top { display: flex; justify-content: space-between; align-items: center; padding: calc(12px + env(safe-area-inset-top)) 14px 0 22px; min-height: 40px; }
@@ -793,22 +788,6 @@ body.intro .day-card { animation-delay: .14s; }
 .tm-grid .ic { color: var(--accent); }
 .tm-grid small { color: var(--muted); font-size: 12px; }
 .tm-data { display: flex; gap: 8px; flex-wrap: wrap; }
-.guide-hero { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
-.guide-hero h2 { font-size: 21px; margin-bottom: 4px; letter-spacing: -.02em; }
-.guide-sec { padding: 0; scroll-margin-top: 80px; }
-.guide-sec summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 15px 18px; cursor: pointer; font-weight: 600; font-size: 15px; border-radius: var(--r-lg); }
-.guide-sec summary:hover { background: var(--hover); }
-.guide-sec summary::-webkit-details-marker { display: none; }
-.guide-sec summary > span { flex: 1; }
-.guide-sec summary .ic:first-child { color: var(--accent); }
-.guide-sec summary .ic:last-child { color: var(--muted); transition: transform .2s var(--ease); }
-.guide-sec[open] summary .ic:last-child { transform: rotate(90deg); }
-.guide-body { padding: 0 20px 16px 48px; font-size: 14px; color: var(--text-2); max-width: 760px; }
-.guide-body > p { margin: 10px 0 6px; }
-.guide-body > p:first-child { margin-top: 0; }
-.guide-body ul, .guide-body ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; }
-.guide-body li::marker { color: var(--lilac); }
-.guide-note { background: var(--blue-bg); border: 1px solid var(--blue-border); border-radius: 12px; padding: 10px 13px; margin-top: 12px; font-size: 13.5px; color: var(--text); }
 .faq dt { font-weight: 600; margin-top: 12px; color: var(--text); }
 .faq dt:first-child { margin-top: 0; }
 .faq dd { margin: 3px 0 0; color: var(--text-2); }
@@ -1067,15 +1046,6 @@ body.intro .day-card { animation-delay: .14s; }
 /* Barra de baixo: o espaço do "+" e a tela "Mais" */
 .bn-vao { flex: 1; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.mais-lista { display: flex; flex-direction: column; max-width: 560px; }
-.mais-it { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
-.mais-it > .ic { color: var(--muted); }
-.mais-it > span:not(.nav-badge) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.mais-it strong { font-size: 16px; font-weight: 600; }
-.mais-it small { font-size: 13px; color: var(--muted); }
-.mais-it .nav-badge { margin: 0; }
-.mais-it:active { opacity: .72; }
-.mais-dados { margin: 0; }
 /* Cópias de segurança (Configurações → Dados) */
 @media (max-width: 900px) { .cp-lista .btn { min-height: 44px; } .cp-lista .icon-btn { min-width: 44px; min-height: 44px; } }
 .btn.bloco { width: 100%; justify-content: center; min-height: 48px; margin: 4px 0 6px; }
@@ -1192,7 +1162,6 @@ body.intro .day-card { animation-delay: .14s; }
 /* Polimento (skill impeccable): abas, "Ver o mês inteiro", atalhos das Configurações e links dentro de avisos com área de toque maior no celular */
 @media (max-width: 900px) {
   .tab { min-height: 40px; }
-  .cfg-nav a { padding: 10px 14px; }
   .alert .link { display: inline-block; padding: 10px 4px; margin: -10px -4px; }
   .btn:not(.sm) { min-height: 44px; }
 }
@@ -1641,6 +1610,17 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 .hj-lista .ag-day { gap: 8px; padding: 4px 0; }
 @media (max-width: 900px) { .hj-lista .tk-pausa span { display: none; } .hj-lista .tk-pausa { min-width: 44px; justify-content: center; padding-inline: 0; } }
 
+/* Configurações num lugar só: linhas recolhidas; "Como funciona" é uma lista curta */
+.sync-st[hidden], .sidebar-foot[hidden] { display: none; }
+.cfg-st { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 14px; color: var(--text-2); }
+.cfg-dob .cfg-g:first-of-type { border-top: 0; }
+.cfg-sub { margin-top: 16px; } .cfg-sub p { margin: 0 0 10px; }
+.cfg-outros { margin-top: 10px; }
+.como { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; max-width: 640px; }
+.como li { display: flex; gap: 12px; font-size: 14.5px; line-height: 1.5; color: var(--text-2); }
+.como .ic { flex: none; margin-top: 2px; color: var(--accent); }
+.como strong { display: block; color: var(--text); }
+
 </style>
 </head>
 <body>
@@ -1658,8 +1638,7 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
         <h1 id="page-title">Dashboard</h1>
         <span class="grow"></span>
         <a href="#config" class="sync-st" id="sync-st" data-act="cfgJump" data-id="conta"></a>
-        <span id="top-clock" class="top-clock"></span>
-        <a href="#guia" class="icon-btn help-btn" aria-label="Guia de uso" title="Guia de uso"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></a>
+        <a href="#config" class="icon-btn cfg-btn" aria-label="Configurações" title="Configurações"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.88 1.2V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-2.9-1.2l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0-1.2-2.88H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.2-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 2.88-1.2V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 2.88 1.2l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0 1.2 2.88H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></a>
       </header>
       <main id="view" class="view"></main>
     </div>
@@ -1821,13 +1800,13 @@ const Store = {
         alertDays: 2,
         theme: 'escuro',  // escuro | claro | auto (segue o aparelho)
         showIndicadores: false,
-        showProjetos: false,     // tela Projetos oculta por padrão (Configurações → Aparência)
-        jogo: true,              // modo jogo: XP, sequência e conquistas (Configurações → Aparência)
+        showProjetos: false,     // tela Projetos oculta por padrão (Configurações → Geral)
+        jogo: true,              // modo jogo: XP, sequência e conquistas (Configurações → Geral)
         usuario: '',             // nome de quem usa o app (quem fala nas gravações e no relatório do dia)
-        empresa: '',             // nome da empresa/equipe mostrado no menu (opcional, Configurações → Aparência)
+        empresa: '',             // nome da empresa/equipe mostrado no menu (opcional, Configurações → Geral)
         metricNames: {},         // nomes personalizados dos indicadores (vazio = METRIC_DEFAULT_NAMES)
         lembretes: { on: true, antes: 15, repetir: true, resumo: true },   // avisos no celular/navegador
-        ia: { key: '', agente: '', nivel: 'detalhada' },   // chave do Google Gemini do próprio usuário (Configurações → IA)   // tela Indicadores oculta por padrão (Configurações → Aparência)
+        ia: { key: '', agente: '', nivel: 'detalhada' },   // chave do Google Gemini do próprio usuário (Configurações → IA)   // tela Indicadores oculta por padrão (Configurações → Geral)
         categories: [
           { id: 'demandas', name: 'Demandas', color: '#8e87a3' },
           { id: 'equipe', name: 'Equipe', color: '#b08cf5' },
@@ -2003,7 +1982,7 @@ const Store = {
       catch (e) {
         // Memória do navegador cheia (limite ~5 MB): continua tentando nas próximas gravações e avisa uma vez, com o que fazer
         let ok = false; try { localStorage.setItem('__teste__', '1'); localStorage.removeItem('__teste__'); ok = true; } catch (x) { /* sem armazenamento */ }
-        if (ok) { if (!this.cheio) { this.cheio = true; setTimeout(() => UI.toast('A memória deste navegador encheu e a última alteração pode não ter sido salva. Entre na conta FlowFire (Configurações → Conta) ou apague gravações antigas.', 'error'), 0); } }
+        if (ok) { if (!this.cheio) { this.cheio = true; setTimeout(() => UI.toast('A memória deste navegador encheu e a última alteração pode não ter sido salva. Entre na conta FlowFire (Configurações → Cópia de segurança) ou apague gravações antigas.', 'error'), 0); } }
         else this.persistent = false;
       }
     }
@@ -2613,10 +2592,9 @@ const Native = {
   init() {
     const { App: CapApp } = this.P();
     if (!CapApp) return;
-    // Botão "voltar": fecha a janela; das telas de "Mais" volta para "Mais"; depois, Hoje com a linha do tempo recolhida; só então sai do app
+    // Botão "voltar": fecha a janela; das outras telas volta para Hoje; depois, Hoje com a linha do tempo recolhida; só então sai do app
     CapApp.addListener('backButton', () => {
       if (document.querySelector('.modal-wrap')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
-      if (MAIS.includes(App.route)) { location.replace('#mais'); return; }
       if (App.route !== 'dashboard') { App.ui.hjTl = false; location.replace('#dashboard'); return; }
       if (App.ui.hjTl) { App.ui.hjTl = false; App.render({ resetScroll: true }); return; }
       CapApp.exitApp();
@@ -2759,7 +2737,7 @@ const Transfer = {
         <ol class="steps">
           <li>Toque em <strong>Copiar código</strong>${canShare ? ' ou <strong>Enviar código</strong>' : ''}.</li>
           <li>Mande o código para você mesmo, por exemplo pelo WhatsApp (conversa “Você”), e-mail ou Google Keep.</li>
-          <li>Na outra versão (site ou outro celular), abra <strong>Configurações → Dados → Receber dados</strong>, cole o código e confirme.</li>
+          <li>Na outra versão (site ou outro celular), abra <strong>Configurações → Cópia de segurança → Receber dados</strong>, cole o código e confirme.</li>
         </ol>
         <p class="muted small">Contém ${U.esc(this.summary(S))} · ${kb} KB.${big ? ' <strong>O código é grande:</strong> se o WhatsApp cortar a mensagem, use e-mail ou o arquivo de backup.' : ''}</p>
         <textarea class="code-box" readonly rows="4">${U.esc(code)}</textarea>`,
@@ -2768,7 +2746,7 @@ const Transfer = {
     const box = m.el.querySelector('.code-box');
     box.addEventListener('focus', () => box.select());
     m.el.querySelector('[data-copy]').onclick = async () => {
-      if (await this.copyText(code)) UI.toast('Código copiado. Cole na outra versão em Configurações → Dados → Receber dados.');
+      if (await this.copyText(code)) UI.toast('Código copiado. Cole na outra versão em Configurações → Cópia de segurança → Receber dados.');
       else { box.focus(); box.select(); UI.toast('Não foi possível copiar sozinho: o texto está selecionado. Use “Copiar” do teclado.', 'warn'); }
     };
     const sh = m.el.querySelector('[data-share]');
@@ -2997,8 +2975,8 @@ const Reminders = {
 
 /* Configurações → Lembretes */
 Object.assign(Reminders, {
-  section(sec) {
-    const c = this.cfg(), nat = Native.available();
+  section(dob) {
+    const c = this.cfg(), nat = Native.available(), sec = dob(!nat && !this.webSupported() ? 'Não disponível aqui' : !c.on ? 'Desligados' : `Ligados, ${Number(c.antes) ? (c.antes < 60 ? c.antes + ' min' : c.antes / 60 + ' h') + ' antes' : 'na hora'}`);
     if (!nat && !this.webSupported()) return sec('lembretes', 'Lembretes', '', `<p class="muted small">Os lembretes funcionam no app Android e no site aberto no navegador. Nesta versão eles não estão disponíveis.</p>`);
     const sw = (act, on, title, sub, cls = '') => `<label class="switch-row ${cls}"><span><strong>${title}</strong><small>${sub}</small></span><input type="checkbox" class="switch" data-change="${act}" ${on ? 'checked' : ''}></label>`;
     return sec('lembretes', 'Lembretes', nat ? 'Avisos no celular, mesmo com o app fechado.' : 'Avisos neste navegador enquanto o site estiver aberto (pode ser em outra aba).', `
@@ -3077,7 +3055,7 @@ Actions.updLater = () => { if (Updater.info) localStorage.setItem('gr-update-lat
 </script>
   <script>/* js/ia.js */
 'use strict';
-/* IA (Google Gemini) com a chave do próprio usuário (Configurações → Outros ajustes → Leitura por IA (Gemini)).
+/* IA (Google Gemini) com a chave do próprio usuário (Configurações → Leitura por IA (Gemini)).
    O app chama o Gemini direto, sem servidor. Nada é enviado sem o usuário tocar em "Preencher com IA". */
 const IA = {
   // Ordem de tentativa: se um modelo estiver sobrecarregado (503/429) ou indisponível, tenta o próximo.
@@ -3094,12 +3072,12 @@ const IA = {
     if (!this.supported()) return '';
     if (this.ready() && navigator.onLine) return '';
     return `<div class="alert a-yellow ia-falta">${U.icon('info')} <span>${this.ready() ? '<strong>Sem internet.</strong> Áudios e pilha ficam guardados em Gravações e são lidos quando ela voltar.'
-      : '<strong>A leitura por IA ainda não está configurada.</strong> Pode falar e anexar: fica guardado em Gravações e só é lido depois da chave (Configurações → Outros ajustes → Leitura por IA (Gemini)).'}</span>${this.ready() ? '' : '<button type="button" class="link" data-chave>Configurar agora</button>'}</div>`;
+      : '<strong>A leitura por IA ainda não está configurada.</strong> Pode falar e anexar: fica guardado em Gravações e só é lido depois da chave (Configurações → Leitura por IA (Gemini)).'}</span>${this.ready() ? '' : '<button type="button" class="link" data-chave>Configurar agora</button>'}</div>`;
   },
 
   /* Chamada genérica. schema = JSON Schema da resposta (devolve o objeto já lido). */
   async call({ system, parts, schema, timeout = 60000, models }) {
-    if (!this.key()) throw new Error('Cadastre a chave da IA em Configurações → Outros ajustes → Leitura por IA (Gemini).');
+    if (!this.key()) throw new Error('Cadastre a chave da IA em Configurações → Leitura por IA (Gemini).');
     const body = { contents: [{ role: 'user', parts }], ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
       generationConfig: { temperature: 0.2, ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}) } };
     let last = null;
@@ -3128,8 +3106,8 @@ const IA = {
   },
   explain(status, d) {
     const msg = (d && d.error && d.error.message) || '';
-    if (status === 400 && /api key/i.test(msg)) return 'Chave da IA inválida. Confira em Configurações → Outros ajustes → Leitura por IA (Gemini).';
-    if (status === 401 || status === 403) return 'A chave da IA foi recusada. Confira em Configurações → Outros ajustes → Leitura por IA (Gemini) ou crie outra no AI Studio.';
+    if (status === 400 && /api key/i.test(msg)) return 'Chave da IA inválida. Confira em Configurações → Leitura por IA (Gemini).';
+    if (status === 401 || status === 403) return 'A chave da IA foi recusada. Confira em Configurações → Leitura por IA (Gemini) ou crie outra no AI Studio.';
     if (status === 429) return 'Limite de uso da IA atingido por agora. Tente daqui a alguns minutos.';
     if (status >= 500) return 'A IA está sobrecarregada no momento. Tente de novo em instantes.';
     return 'Erro da IA: ' + (msg || status);
@@ -3148,7 +3126,7 @@ const IA = {
 
   async test() { const t = await this.call({ parts: [{ text: 'Responda apenas: ok' }], timeout: 30000 }); return /ok/i.test(t); },
 
-  /* Instruções do agente do usuário (Configurações → Outros ajustes → Leitura por IA (Gemini)). Sem elas, um estilo padrão enxuto. */
+  /* Instruções do agente do usuário (Configurações → Leitura por IA (Gemini)). Sem elas, um estilo padrão enxuto. */
   agent() { return ((S.settings.ia && S.settings.ia.agente) || '').trim(); },
   level() { return (S.settings.ia && S.settings.ia.nivel) || 'detalhada'; },
   LEVELS: { detalhada: 'ATA detalhada: registre os assuntos com contexto, problemas identificados, propostas, decisões e encaminhamentos', compacta: 'ATA compacta: mantenha apenas os principais assuntos, decisões e orientações', resumida: 'ATA resumida: apresente uma síntese geral da reunião, sem perder informações essenciais' },
@@ -3156,7 +3134,7 @@ const IA = {
 Escreva em português do Brasil, de forma profissional, natural e objetiva, direto ao ponto, sem burocracia e sem repetir informações.
 Não invente fatos, participantes, decisões ou responsabilidades. Não transforme sugestões em decisões; o que ficou sem definição é pendência.
 Elimine conversas paralelas. Preserve nomes, números, datas e prazos. Considere que transcrições automáticas podem ter erros e não complete trechos incompreensíveis com suposições.`,
-  /* Nome de quem usa o app (Configurações → Você) */
+  /* Nome de quem usa o app (Configurações → Geral) */
   usuario() { return ((S.settings && S.settings.usuario) || '').trim(); },
   system(task) {
     const eu = this.usuario();
@@ -3797,9 +3775,9 @@ const Drive = {
   },
 
   /* Configurações → Conta: só para quem ainda está na sincronização antiga */
-  /* Bloco "Backup no Google Drive" de Configurações → Google */
+  /* Parte "No Google Drive" da cópia manual, em Configurações → Cópia de segurança */
   section(g) {
-    return !this.supported() ? '' : g('Manual')('drive', 'Backup no Google Drive', 'Uma cópia guardada, para o caso de perder o celular. Só acontece quando você toca em Guardar: não sincroniza os aparelhos.', `
+    return !this.supported() ? '' : g('Manual')('drive', 'No Google Drive', 'Uma cópia guardada no seu Drive, só quando você toca em Guardar. Não sincroniza os aparelhos.', `
       <div class="row-actions wrap">
         <button class="btn" data-act="driveGuardar">${U.icon('download', 15)} Guardar cópia no Drive</button>
         <button class="btn" data-act="driveBuscar">${U.icon('upload', 15)} Buscar uma cópia</button>
@@ -4261,7 +4239,7 @@ const Fire = {
           <p class="muted small">Ficam as tarefas e os compromissos dos dois lados. As configurações e a rotina são as da nuvem.</p>
           <p class="small">Ou ficar com um lado só:</p>
           <div class="row-actions wrap"><button class="btn sm" data-nuvem>Só a da nuvem</button><button class="btn sm" data-local>Só a deste aparelho</button></div>
-          <p class="muted small">O resultado vale em todos os aparelhos. O que estava antes fica guardado em Configurações → Dados → Ver cópias.</p>`,
+          <p class="muted small">O resultado vale em todos os aparelhos. O que estava antes fica guardado em Configurações → Cópia de segurança → Ver cópias.</p>`,
         canClose: () => false,
       });
       m.el.querySelector('[data-close]').remove();   // precisa escolher
@@ -4381,7 +4359,7 @@ const Fire = {
   section(g) {
     if (!this.supported()) return '';
     const on = !!this.user;
-    return g(on ? 'Ligada' : 'Desligada')('conta', 'Conta FlowFire', 'Os mesmos dados no celular e no computador, sozinhos. Entre com a mesma conta Google nos dois. Sem internet o app continua funcionando e sincroniza depois.', `
+    return g(on ? 'Ligada' : 'Desligada')('conta', 'Automática, na sua conta Google', 'Recomendada. O app guarda sozinho e mostra os mesmos dados no celular e no computador (Conta FlowFire). Sem internet ele continua funcionando e guarda depois.', `
       <p class="fire-status" id="fire-status">${this.statusText()}</p>
       <div class="row-actions wrap">
         ${on ? `<button class="btn ghost" data-act="fireSync">${U.icon('undo', 15)} Sincronizar agora</button><button class="btn ghost danger-text" data-act="fireSair">Sair da conta</button>`
@@ -5067,7 +5045,7 @@ Object.assign(Actions, {
   hjModo({ v }) { App.ui.hjTl = !!v; App.render(); },
   hjDobra({ k }) { App.ui[k] = !App.ui[k]; App.render(); },
   iosOk() { try { localStorage.setItem('ff-iphone-ok', '1'); } catch (e) { /* ignora */ } App.render(); },
-  euNome(_, form) { const v = form.elements.nome.value.trim().replace(/\s+/g, ' '); if (!v) return; S.settings.usuario = v; commit(); UI.toast(`Prazer, ${v.split(' ')[0]}! Dá para mudar em Configurações → Você.`); },
+  euNome(_, form) { const v = form.elements.nome.value.trim().replace(/\s+/g, ' '); if (!v) return; S.settings.usuario = v; commit(); UI.toast(`Prazer, ${v.split(' ')[0]}! Dá para mudar em Configurações → Geral.`); },
 });
 
 </script>
@@ -5152,11 +5130,11 @@ const Agenda = {
     const resumo = dia ? '' : !prog.total ? (blocks.some(D.exemplo) ? 'Na rotina, só a atividade de exemplo' : 'Nenhuma atividade na rotina') : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`;
     return `<div class="ag-day">
       <div class="ag-btns">${resumo ? `<p class="muted small">${resumo}</p>` : ''}
-        ${breakOk ? `<button class="btn sm ghost" data-act="agBreak">${U.icon('pause', 16)} ${k === t ? 'Intervalo agora' : 'Intervalo'}</button>` : ''}
-        ${todos.length ? `<button class="btn sm ghost" data-act="agMenu" aria-label="Reorganizar o dia">${U.icon('more', 16)} Reorganizar</button>` : ''}
+        ${breakOk ? `<button class="btn sm ghost" data-act="agBreak">${U.icon('pause', 16)} ${k === t ? 'Fazer intervalo' : 'Intervalo'}</button>` : ''}
+        ${todos.length ? `<button class="btn sm ghost" data-act="agMenu" >${U.icon('more', 16)} Ajustar horários</button>` : ''}
       </div>
-      ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. <button class="link" data-act="replanOpen">Reorganizar</button></span></div>` : ''}
-      ${nBate && k >= t ? `<div class="alert a-yellow ag-bate">${U.icon('clock')} <span>${U.plural(nBate, 'tarefa com horário bate', 'tarefas com horário batem')} com a rotina. <button class="link" data-act="replanOpen">Reorganizar</button> abre espaço: a rotina desvia do horário da tarefa.</span></div>` : ''}
+      ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. <button class="link" data-act="replanOpen">Ajustar horários</button></span></div>` : ''}
+      ${nBate && k >= t ? `<div class="alert a-yellow ag-bate">${U.icon('clock')} <span>${U.plural(nBate, 'tarefa com horário bate', 'tarefas com horário batem')} com a rotina. <button class="link" data-act="replanOpen">Ajustar horários</button> abre espaço: a rotina desvia do horário da tarefa.</span></div>` : ''}
       <div class="timeline">${list.length ? list.join('') : `<p class="muted small">Nada com horário neste dia.${S.routine.length ? '' : ' Para a rotina aparecer sozinha todo dia, cadastre em <a class="link" href="#config" data-act="cfgJump" data-id="rotina">Configurações → Rotina padrão</a>.'}</p>`}</div>
     </div>`;
   },
@@ -5203,7 +5181,7 @@ const Agenda = {
       { name: 'category', label: 'Categoria', type: 'select', options: H.catOptions(), value: b.category, half: true },
       { name: 'priority', label: 'Prioridade', type: 'select', options: H.prioOptions(), value: b.priority || 'media', half: true },
       { name: 'status', label: 'Status', type: 'select', options: H.statusOptions(), value: b.status || 'pendente', half: true },
-      { name: 'fixed', label: 'Horário fixo (não é deslocado na reorganização)', type: 'checkbox', value: b.fixed, half: true },
+      { name: 'fixed', label: 'Horário fixo (não muda ao ajustar horários)', type: 'checkbox', value: b.fixed, half: true },
       { name: 'notes', label: 'Observações', type: 'textarea', value: b.notes },
       { name: 'reflow', label: 'Se houver sobreposição, deslocar as atividades seguintes (mantém o intervalo e a ordem)', type: 'checkbox', value: true },
     ];
@@ -5230,7 +5208,7 @@ const Agenda = {
         { name: 'date', label: 'Data', type: 'date', value: date, required: true, half: true },
         { name: 'start', label: 'Início', type: 'time', value: start, required: true, half: true },
         { name: 'duration', label: 'Duração (minutos)', type: 'number', value: 30, min: 5, step: 5, required: true, half: true },
-        { name: 'mode', label: 'Como reorganizar o dia', type: 'radio', value: 'deslocar', options: [['deslocar', 'Deslocar as atividades seguintes (mantém a ordem e o intervalo)'], ['encaixar', 'Apenas encaixar (as demais ficam como estão; pode gerar conflito)']] },
+        { name: 'mode', label: 'Como ajustar o dia', type: 'radio', value: 'deslocar', options: [['deslocar', 'Deslocar as atividades seguintes (mantém a ordem e o intervalo)'], ['encaixar', 'Apenas encaixar (as demais ficam como estão; pode gerar conflito)']] },
       ],
       validate: v => (!v.duration || v.duration < 5) ? 'Informe uma duração de pelo menos 5 minutos.' : null,
       onSubmit(v) {
@@ -5354,8 +5332,8 @@ Object.assign(Actions, {
   agMenu() {
     const k = Agenda.day();
     const late = D.dayBlocks(k).filter(b => D.blockLate(b, k));
-    UI.sheet('Reorganizar o dia', [
-      { label: 'Reorganizar meu dia', hint: 'Refaz os horários do que falta, em sequência (com prévia)', icon: 'timeline', onClick: () => Replan.open(k) },
+    UI.sheet('Ajustar horários', [
+      { label: 'Ajustar o que falta', hint: 'Refaz os horários em sequência, a partir de agora (mostra antes de mudar)', icon: 'timeline', onClick: () => Replan.open(k) },
       { label: `Mover atrasadas para o próximo dia útil (${late.length})`, hint: 'Mantém o horário original no novo dia', icon: 'arrow', onClick: () => { if (!late.length) return UI.toast('Não há atividades atrasadas.', 'warn'); const to = D.nextWorkday(k); late.forEach(b => D.moveBlock(k, b.id, to)); commit(); UI.toast(`${U.plural(late.length, 'atividade movida', 'atividades movidas')} para ${U.fmtShort(to)}.`); } },
       { label: 'Encaixar um imprevisto', icon: 'alert', onClick: () => Actions.agImprevisto() },
       { sep: true },
@@ -5615,7 +5593,7 @@ const Events = {
       const f = m.el.querySelector('form'), tema = f.elements.pautaTema.value.trim();
       const usePend = f.elements.pautaPend ? f.elements.pautaPend.checked : false;
       if (!tema && !usePend) { UI.toast('Escreva o tema da reunião.', 'warn'); f.elements.pautaTema.focus(); return; }
-      if (!IA.key()) { UI.toast('Cole a sua chave da IA em Configurações → Outros ajustes → Leitura por IA (Gemini).', 'warn'); return; }
+      if (!IA.key()) { UI.toast('Cole a sua chave da IA em Configurações → Leitura por IA (Gemini).', 'warn'); return; }
       gen.disabled = true; gen.innerHTML = '<span class="spinner"></span>';
       try {
         const itens = await IA.pauta({ title: f.elements.title.value, tema: tema || 'Retomar os assuntos pendentes.', pendencias: usePend ? pend : [] });
@@ -6106,7 +6084,7 @@ const Gravador = {
     c.segTimer = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, this.SEG_MS);
   },
   /* ---------- Pilha do "+": áudios gravados, arquivos e textos ---------- */
-  SEM_CHAVE: 'Falta a chave da IA (Configurações → Outros ajustes → Leitura por IA (Gemini)). Está tudo guardado e é lido quando a chave existir.',
+  SEM_CHAVE: 'Falta a chave da IA (Configurações → Leitura por IA (Gemini)). Está tudo guardado e é lido quando a chave existir.',
   MAX_ARQ: 19 * 1024 * 1024,   // limite da IA para um arquivo de áudio enviado de uma vez
   EXT_AUDIO: ['opus', 'ogg', 'oga', 'm4a', 'mp4', 'aac', 'mp3', 'wav', 'webm', 'flac', 'amr', '3gp'],
   ext: f => ((f.name || '').split('.').pop() || '').toLowerCase(),
@@ -7128,7 +7106,7 @@ Views.tarefas = {
     </div>
     ${valendo.length ? `<p class="muted small tk-valendo">Mostrando: ${U.esc(valendo.join(', '))}. <button class="link" data-act="tkClear">Voltar ao normal</button></p>` : ''}
     ${semana ? this.ateDomingo(f, row) : `${filtersOn ? `<p class="muted small">${U.plural(list.length, 'tarefa encontrada', 'tarefas encontradas')}${nPrev ? ` e ${U.plural(nPrev, 'repetida prevista', 'repetidas previstas')}` : ''}</p>` : ''}
-    ${colunas ? `<div class="tk-cols">${col('Caixa de entrada', 'sem data', ['semdata'], '')}${col('Próximos dias', 'até ' + U.fmtShort(d7), ['amanha', 'semana'], tm)}${col('Mais adiante', 'depois de ' + U.fmtShort(d7), ['depois'])}</div>`
+    ${colunas ? `<div class="tk-cols">${col('Caixa de entrada', 'para decidir quando', ['semdata'], '')}${col('Próximos dias', 'até ' + U.fmtShort(d7), ['amanha', 'semana'], tm)}${col('Mais adiante', 'depois de ' + U.fmtShort(d7), ['depois'])}</div>`
       : `<div class="task-list">${list.length || nPrev ? grupos(ORDEM, list) : vazio}</div>`}${conta}`}`;
   },
   /* Caixa de entrada, embaixo do título: escolher várias (ou todas) e dar o dia de uma vez. Uma por vez, é só deslizar */
@@ -7174,7 +7152,7 @@ const Tasks = {
   linha(x, { porPrio = false, hoje = false, tag = '', cls = '', foco = false, ini = false } = {}) {
     const t = U.today(), tm = U.addDays(t, 1);
     const dl = D.deadline(x.dueDate, x.dueTime, !OPEN(x.status));
-    const quando = !x.dueDate ? (porPrio ? 'sem data' : '') : x.dueDate === t ? (porPrio ? 'hoje' : '') : x.dueDate === tm ? (porPrio ? 'amanhã' : '') : x.dueDate === U.addDays(t, -1) ? 'ontem' : `${U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase()} ${U.fmtShort(x.dueDate)}`;
+    const quando = !x.dueDate ? (porPrio ? 'caixa de entrada' : '') : x.dueDate === t ? (porPrio ? 'hoje' : '') : x.dueDate === tm ? (porPrio ? 'amanhã' : '') : x.dueDate === U.addDays(t, -1) ? 'ontem' : `${U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase()} ${U.fmtShort(x.dueDate)}`;
     const hora = x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '';
     const late = OPEN(x.status) && D.taskLate(x);
     const prio = !porPrio && OPEN(x.status) && (x.priority === 'alta' || x.priority === 'urgente') ? `<span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>` : '';
@@ -7240,7 +7218,7 @@ const Tasks = {
     document.addEventListener('pointerup', fim); document.addEventListener('pointercancel', fim);
     document.addEventListener('click', e => { if (acabou && Date.now() - acabou < 300) { e.stopPropagation(); e.preventDefault(); } }, true);   // soltar não é tocar
   },
-  PERIODOS: [['semana', 'De hoje até domingo'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Sem data']],
+  PERIODOS: [['semana', 'De hoje até domingo'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Caixa de entrada']],
   /* Filtros e ordem numa folha só. Vale na hora; fechar a folha não desliga nada */
   filtros() {
     const f = App.ui.taskF, mais = !!(f.period || f.from || f.to);
@@ -7659,8 +7637,8 @@ Tasks.deslizar();
 </script>
   <script>/* js/views/config.js */
 'use strict';
-/* Configurações (issue #2, Fase 4): à vista só o essencial (Você, Aparência, Google, Lembretes e Dados).
-   O resto fica em "Outros ajustes": uma linha por recurso, com o estado atual, que abre ao tocar. Nada foi retirado. */
+/* Configurações: tudo o que não é do dia a dia, num lugar só (abre pela engrenagem do topo). Cada linha diz como está hoje e abre no lugar.
+   Geral · Cópia de segurança · Lembretes · Google Calendar, depois os outros ajustes e, no fim, "Como funciona". */
 Views.config = {
   title: 'Configurações', icon: 'settings', nav: 'Configurações',
   mount(root) {
@@ -7672,23 +7650,20 @@ Views.config = {
     const st = S.settings;
     const freqTxt = r => r.freq === 'mensal' ? `Mensal, dia ${r.monthDay}` : (r.days || []).length === 5 && [1, 2, 3, 4, 5].every(d => r.days.includes(d)) ? 'Seg a Sex' : (r.days || []).map(d => U.WD_SHORT[d]).join(', ') || '—';
     const routine = D.sortBlocks(S.routine);
-    const sec = (id, title, desc, body) => `<section class="card cfg" id="cfg-${id}"><div class="card-h"><div><h3>${title}</h3>${desc ? `<p class="muted small">${desc}</p>` : ''}</div></div>${body}</section>`;
     // Recurso recolhido: título e estado à vista; o conteúdo abre no lugar (App.ui.cfgOpen guarda o que está aberto)
     const dob = estado => (id, title, desc, body) => { const on = !!(App.ui.cfgOpen || {})[id];
       return `<section class="cfg cfg-dob" id="cfg-${id}"><h3><button type="button" data-act="cfgAbre" data-id="${id}" aria-expanded="${on}" aria-controls="cfg-${id}-c"><span>${title}<small>${estado}</small></span>${U.icon('down', 18)}</button></h3>
         <div class="cfg-dob-c" id="cfg-${id}-c" ${on ? '' : 'hidden'}>${desc ? `<p class="muted small">${desc}</p>` : ''}${body}</div></section>`; };
-    // Os três usos do Google, juntos e com o que cada um faz (a pessoa procurava o Calendar em Conta)
-    const g = estado => (id, title, para, body) => `<div class="cfg-g" id="cfg-${id}"><div class="cfg-g-h"><h4>${title}</h4><span class="cfg-g-st ${/^Lig/.test(estado) ? 'on' : ''}">${estado}</span></div><p class="cfg-g-para">${para}</p>${body}</div>`;
-    const google = Fire.section(g) + Drive.section(g) + GCal.section(g);
+    const g = estado => (id, title, para, body) => `<div class="cfg-g" id="cfg-${id}"><div class="cfg-g-h"><h4>${title}</h4>${estado ? `<span class="cfg-g-st ${/^Lig/.test(estado) ? 'on' : ''}">${estado}</span>` : ''}</div><p class="cfg-g-para">${para}</p>${body}</div>`;
     const lsSize = (() => { try { return Math.round((localStorage.getItem(STORAGE_KEY) || '').length / 1024); } catch (e) { return 0; } })();
+    const conta = Fire.section(g), auto = Fire.wanted(), sit = App.situacao(), TEMAS = { escuro: 'escuro', claro: 'claro', auto: 'automático', sol: 'sol forte' };
+    const gcal = GCal.section(estado => (id, title, para, body) => dob(estado)(id, title, para, body));
 
-    return `
-    <nav class="cfg-nav" aria-label="Seções">${[['voce', 'Você'], ['aparencia', 'Aparência'], ...(google ? [['google', 'Google']] : []), ['lembretes', 'Lembretes'], ['dados', 'Dados'], ['outros', 'Outros ajustes']].map(([id, l]) => `<a href="#config" data-act="cfgJump" data-id="${id}">${l}</a>`).join('')}</nav>
-
-    ${sec('voce', 'Você', 'Seu nome aparece na saudação e é usado pela IA: quem fala nas gravações e no relatório do dia é você, e o que você disser que vai fazer entra na sua agenda.', `
-      <label class="field cfg-usuario"><span class="lbl">Seu nome</span><input type="text" value="${U.esc(st.usuario || '')}" placeholder="Ex.: Paulo Júnior" data-change="cfgUsuario" maxlength="40" autocomplete="name"></label>`)}
-
-    ${sec('aparencia', 'Aparência', '', `
+    return `<div class="cfg-lista">
+    ${dob([st.usuario ? U.esc(st.usuario) : 'Sem nome', `tema ${TEMAS[st.theme] || 'escuro'}`].join(', '))('geral', 'Geral', '', `
+      <label class="field cfg-usuario"><span class="lbl">Seu nome</span><input type="text" value="${U.esc(st.usuario || '')}" placeholder="Ex.: Paulo Júnior" data-change="cfgUsuario" maxlength="40" autocomplete="name"></label>
+      <p class="muted small">Aparece na saudação e diz à IA quem fala nas gravações: o que você disser que vai fazer entra na sua agenda.</p>
+      <h4>Aparência</h4>
       <div class="theme-pick" role="radiogroup" aria-label="Tema">${[
         ['escuro', 'Escuro', 'Grafite e roxo'],
         ['claro', 'Claro', 'Fundo claro'],
@@ -7698,41 +7673,43 @@ Views.config = {
           <span class="theme-prev tp-${v}"><i></i><i></i><i></i></span><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>
       <label class="field cfg-empresa"><span class="lbl">Nome da empresa ou equipe <small class="muted">(opcional, aparece no menu do computador)</small></span><input type="text" value="${U.esc(st.empresa || '')}" placeholder="Ex.: Equipe de manutenção" data-change="cfgEmpresa" maxlength="40"></label>`)}
 
-    ${google ? sec('google', 'Google', 'O app usa o Google para três coisas. Todas são opcionais, e um não depende do outro.', google) : ''}
-
-    ${Reminders.section(sec)}
-
-    ${sec('dados', 'Dados e backup', `Seus dados ficam salvos ${Guide.whereData()} (~${lsSize} KB).${Fire.wanted() ? '' : Fire.supported() ? ' Para ter os mesmos dados em outro aparelho, entre na Conta FlowFire, em Google, logo acima.' : Cloud.available() ? ' <strong>Este link é uma cópia à parte</strong>: não conversa com o app nem com o site. Para levar os dados daqui, use o backup abaixo.' : ''}`, `
+    ${dob(App.alerta(sit) ? `${sit.curto}${sit.sub ? ', ' + sit.sub : ''}` : auto ? 'Automática, na sua conta Google' : conta ? 'Manual' : 'Salvo ' + Guide.whereData())('dados', 'Cópia de segurança', '', `
+      <p class="cfg-st" id="cfg-dados-st" role="status">${App.statusHtml()}</p>
+      ${conta || !Cloud.available() ? '' : '<p class="small"><strong>Este link é uma cópia à parte</strong>: não conversa com o app nem com o site. Para levar os dados daqui, use a cópia manual.</p>'}
       ${Outras.html()}
-      <h4>Cópias de segurança automáticas</h4>
-      <p class="muted small">O app guarda uma cópia por dia e outra antes de receber, juntar, restaurar ou apagar dados.</p>
-      <div class="row-actions wrap">
-        <button class="btn" data-act="cpVer">${U.icon('undo', 15)} Ver cópias</button>
-        <button class="btn" data-act="cpGuardar">${U.icon('check', 15)} Guardar cópia agora</button>
-      </div>
-      <h4>Backup fora do aparelho</h4>
-      <p class="muted small">Guarde um de vez em quando: serve se você perder o celular ou limpar o app.</p>
-      <div class="row-actions wrap">
-        <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar arquivo</button>
-        <label class="btn">${U.icon('upload', 15)} Importar arquivo<input type="file" data-change="dataImport" hidden></label>
-      </div>
-      ${Drive.supported() ? `<p class="small">Prefere o Google? <button class="link" data-act="cfgJump" data-id="drive">Backup no Google Drive</button></p>` : ''}
-      <details class="ia-help" ${Fire.supported() ? '' : 'open'}><summary>Enviar os dados como texto</summary>
+      ${conta}
+      ${g(auto ? '' : conta ? 'Em uso' : '')('manual', 'Manual', auto ? 'Além da automática, você pode guardar um arquivo quando quiser.' : 'Só existe quando você faz. Guarde uma de vez em quando: serve se você perder o celular ou limpar o app.', `
+        <div class="row-actions wrap">
+          <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar arquivo</button>
+          <label class="btn">${U.icon('upload', 15)} Importar arquivo<input type="file" data-change="dataImport" hidden></label>
+        </div>
+        ${Drive.section(() => (id, title, para, body) => `<div class="cfg-sub" id="cfg-${id}"><p class="small"><strong>${title}.</strong> ${para}</p>${body}</div>`)}`)}
+      ${g('')('copias', 'Voltar atrás', `O app guarda sozinho uma cópia por dia, neste aparelho, e outra antes de receber, juntar, restaurar ou apagar dados (~${lsSize} KB em uso).`, `
+        <div class="row-actions wrap">
+          <button class="btn" data-act="cpVer">${U.icon('undo', 15)} Ver cópias</button>
+          <button class="btn" data-act="cpGuardar">${U.icon('check', 15)} Guardar cópia agora</button>
+        </div>`)}
+      <details class="ia-help" ${conta ? '' : 'open'}><summary>Enviar os dados como texto</summary>
         <p class="muted small">Gera um <strong>código</strong> com todos os seus dados, para mandar pelo WhatsApp ou e-mail e colar em outro aparelho.</p>
         <div class="row-actions wrap">
           <button class="btn" data-act="xferOut">${U.icon('arrow', 15)} Enviar meus dados</button>
           <button class="btn" data-act="xferIn">${U.icon('download', 15)} Receber dados</button>
         </div>
       </details>
-      <h4>Dados de demonstração</h4>
-      <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
-      <div class="row-actions wrap">
-        ${Store.hasDemo() ? `<button class="btn warn" data-act="demoRemove">${U.icon('trash', 15)} Remover dados de demonstração</button>` : `<button class="btn" data-act="demoLoad">${U.icon('plus', 15)} Carregar dados de demonstração</button>`}
-      </div>
-      <h4>Zona de risco</h4>
-      <div class="row-actions"><button class="btn danger" data-act="dataReset">${U.icon('trash', 15)} Apagar todos os dados</button></div>`)}
+      <details class="ia-help" id="cfg-risco" ${Store.hasDemo() ? 'open' : ''}><summary>Exemplos e apagar tudo</summary>
+        <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
+        <div class="row-actions wrap">
+          ${Store.hasDemo() ? `<button class="btn warn" data-act="demoRemove">${U.icon('trash', 15)} Remover dados de demonstração</button>` : `<button class="btn" data-act="demoLoad">${U.icon('plus', 15)} Carregar dados de demonstração</button>`}
+          <button class="btn danger" data-act="dataReset">${U.icon('trash', 15)} Apagar todos os dados</button>
+        </div>
+      </details>`)}
 
-    <section class="cfg-outros cfg" id="cfg-outros"><h2>Outros ajustes</h2><p class="muted small">Cada linha mostra como está hoje. Abra só se quiser mudar.</p>
+    ${Reminders.section(dob)}
+
+    ${gcal}
+    </div>
+
+    <section class="cfg-outros cfg" id="cfg-outros"><h2>Outros ajustes</h2>
     ${dob(!IA.supported() ? 'Não disponível aqui' : IA.key() ? 'Chave cadastrada' : 'Sem chave')('ia', 'Leitura por IA (Gemini)', IA.supported() ? 'Preenche o registro das reuniões a partir da gravação ou das suas anotações. Usa a sua própria chave do Google.' : '', !IA.supported() ? '<p class="muted small">A IA funciona no app Android e no site. No link do Claude ela não está disponível.</p>' : `
       ${IA.key() ? `<div class="lem-row ok">${U.icon('check', 16)}<span>Chave cadastrada (termina em <strong>${U.esc(IA.key().slice(-4))}</strong>)</span><button class="btn sm" data-act="iaTest">Testar</button><button class="btn sm ghost danger-text" data-act="iaRemove">Remover</button></div>` : ''}
       <form class="ia-key" data-submit="iaSave">
@@ -7757,7 +7734,7 @@ Views.config = {
         <div class="field"><label>Entrada</label><input type="time" name="workStart" value="${st.workStart}" required></div>
         <div class="field"><label>Saída</label><input type="time" name="workEnd" value="${st.workEnd}" required></div>
         <div class="field full"><label for="cfg-break">Intervalo de almoço</label><select id="cfg-break" name="breakMode" data-change="cfgBreakMode">${UI.opts([['flexivel', 'Flexível: marco na hora, em Hoje'], ['fixo', 'Horário fixo todos os dias'], ['nenhum', 'Sem intervalo']], st.breakMode || 'fixo')}</select>
-          <small class="hint">${(st.breakMode || 'fixo') === 'flexivel' ? 'Em <strong>Hoje</strong>, toque em <strong>Horários</strong> e em <strong>Intervalo agora</strong> quando for almoçar: as atividades seguintes são empurradas.' : (st.breakMode || 'fixo') === 'fixo' ? 'O intervalo entra na agenda de todos os dias úteis, no horário abaixo.' : 'Nenhum intervalo é colocado na agenda.'}</small></div>
+          <small class="hint">${(st.breakMode || 'fixo') === 'flexivel' ? 'Em <strong>Hoje</strong>, toque em <strong>Horários</strong> e em <strong>Fazer intervalo</strong> quando for almoçar: as atividades seguintes são empurradas.' : (st.breakMode || 'fixo') === 'fixo' ? 'O intervalo entra na agenda de todos os dias úteis, no horário abaixo.' : 'Nenhum intervalo é colocado na agenda.'}</small></div>
         ${(st.breakMode || 'fixo') === 'fixo' ? `<div class="field"><label>Início do intervalo</label><input type="time" name="breakStart" value="${st.breakStart}"></div>
         <div class="field"><label>Fim do intervalo</label><input type="time" name="breakEnd" value="${st.breakEnd}"></div>` : (st.breakMode || 'fixo') === 'flexivel' ? `<div class="field"><label>Duração do intervalo</label><select name="breakDur">${UI.opts([[30, '30 min'], [45, '45 min'], [60, '1 hora'], [90, '1h30'], [120, '2 horas']], st.breakDur || 60)}</select></div>` : ''}
         <div class="field full"><span class="lbl">Dias de trabalho</span><div class="wd-pick">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" name="workDays" value="${d}" ${st.workDays.includes(d) ? 'checked' : ''}><span>${U.WD_SHORT[d]}</span></label>`).join('')}</div></div>
@@ -7788,6 +7765,7 @@ Views.config = {
       <div class="cfg-list">${st.technicians.length ? st.technicians.map(t => `<div class="cfg-item"><input type="text" value="${U.esc(t.name)}" data-change="tecName" data-id="${t.id}">${H.demo(t)}<button class="icon-btn xs" data-act="tecDel" data-id="${t.id}">${U.icon('trash', 14)}</button></div>`).join('') : '<p class="muted small">Ninguém cadastrado ainda.</p>'}</div>
       <form class="inline-add" data-submit="tecAdd"><input name="name" placeholder="Nome da pessoa…" required><button class="btn sm">${U.icon('plus', 15)} Adicionar</button></form>`)}
 
+    ${dob('Uma página, com o essencial')('como', 'Como funciona', '', Guide.html())}
     </section>`;
   },
 };
@@ -7807,7 +7785,7 @@ const Routine = {
         { name: 'freq', label: 'Frequência', type: 'select', options: [['semanal', 'Dias da semana selecionados'], ['mensal', 'Mensal (um dia do mês)']], value: r.freq, half: true },
         { name: 'monthDay', label: 'Dia do mês', type: 'number', min: 1, max: 31, value: r.monthDay, half: true, showIf: 'freq=mensal', hint: 'Só aparece se o dia for útil.' },
         { name: 'days', label: 'Repetir em', type: 'weekdays', value: r.days, showIf: 'freq=semanal', hint: 'Somente os dias marcados como dias de trabalho exibem a rotina.' },
-        { name: 'fixed', label: 'Horário fixo (não é deslocado na reorganização)', type: 'checkbox', value: r.fixed },
+        { name: 'fixed', label: 'Horário fixo (não muda ao ajustar horários)', type: 'checkbox', value: r.fixed },
         { name: 'notes', label: 'Observações', type: 'textarea', rows: 2, value: r.notes },
       ],
       validate: v => U.toMin(v.end) <= U.toMin(v.start) ? 'O horário de fim deve ser depois do início.' : (v.freq === 'semanal' && !v.days.length ? 'Selecione ao menos um dia.' : (v.freq === 'mensal' && !(v.monthDay >= 1 && v.monthDay <= 31) ? 'Informe um dia do mês entre 1 e 31.' : null)),
@@ -7821,15 +7799,17 @@ const Routine = {
 
 
 Object.assign(Actions, {
-  /* Abre e fecha um dos "Outros ajustes" sem redesenhar a tela (não perde o que estiver digitado nos outros) */
+  /* Abre e fecha uma linha sem redesenhar a tela (não perde o que estiver digitado nos outros) */
   cfgAbre({ id }) {
     const c = document.getElementById(`cfg-${id}-c`); if (!c) return;
     c.hidden = !c.hidden; App.ui.cfgOpen = { ...App.ui.cfgOpen, [id]: !c.hidden };
     document.querySelector(`#cfg-${id} [data-act=cfgAbre]`).setAttribute('aria-expanded', String(!c.hidden));
   },
   cfgJump({ id }) {
-    if (App.route !== 'config') { App.ui.cfgOpen = { ...App.ui.cfgOpen, [id]: true }; App.ui.cfgJump = id; App.go('config'); return; }
-    if (document.querySelector(`#cfg-${id}-c[hidden]`)) Actions.cfgAbre({ id });
+    // Partes que moram dentro de uma linha: abre a linha e vai até a parte
+    const pai = { conta: 'dados', drive: 'dados', copias: 'dados', manual: 'dados', google: 'dados', voce: 'geral', aparencia: 'geral' }[id] || id; if (id === 'google' || id === 'voce' || id === 'aparencia') id = pai;
+    if (App.route !== 'config') { App.ui.cfgOpen = { ...App.ui.cfgOpen, [pai]: true }; App.ui.cfgJump = id; App.go('config'); return; }
+    if (document.querySelector(`#cfg-${pai}-c[hidden]`)) Actions.cfgAbre({ id: pai });
     document.getElementById('cfg-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
   async iaSave(_, form) {
@@ -7913,7 +7893,7 @@ Object.assign(Actions, {
 </script>
   <script>/* js/views/guia.js */
 'use strict';
-/* Tela "Guia de uso" */
+/* "Como funciona": uma página curta dentro de Configurações. O resto do ensino é a frase de cada tela vazia e as dicas do menu ⋯ */
 
 const Guide = {
   /* Onde os dados ficam, conforme o modo em que o app está rodando */
@@ -7924,124 +7904,18 @@ const Guide = {
     if (Cloud.state === 'on') return 'na sua conta Claude (área privada), iguais no celular e no computador';
     return 'neste navegador';
   },
-};
-
-
-Views.guia = {
-  title: 'Guia de uso', icon: 'info', nav: 'Guia de uso',
-  mount(root) {
-    const id = App.ui.guideSec; if (!id) return;
-    App.ui.guideSec = null;
-    const el = root.querySelector('#g-' + id);
-    if (el) setTimeout(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
-  },
-  renderEnxuto() {
-    const sec = (id, icon, title, html, open) => `<details class="guide-sec card" ${open ? 'open' : ''} id="g-${id}"><summary>${U.icon(icon)}<span>${title}</span>${U.icon('right', 16)}</summary><div class="guide-body">${html}</div></details>`;
-    const li = arr => `<ul>${arr.map(x => `<li>${x}</li>`).join('')}</ul>`;
-    return `<div class="card guide-hero"><div><h2>FlowFire</h2><p class="muted">Você grava ou cola o que aconteceu, e o app põe na agenda: tarefas, compromissos e imprevistos do seu dia.</p></div></div>
-    ${sec('gravar', 'mic', 'Gravar uma reunião, um feedback ou o relatório do dia', li([
-      'Toque no <strong>+</strong> e em <strong>Falar</strong>. Não precisa dizer antes o que é: o app separa sozinho se foi pedido, reunião, feedback ou relatório do dia.',
-      'Vai demorar? Toque em <strong>Continuar gravando e usar o app</strong>. A barra vermelha mostra o tempo; toque nela para voltar e encerrar. Pode deixar o celular na mesa e gravar por horas.',
-      'No fim aparece <strong>Lido como: Reunião</strong> (ou o que o app entendeu). Toque em <strong>Está certo</strong> ou em <strong>Mudar</strong>. Só depois disso a reunião ou o feedback fica registrado.',
-      'Em <strong>Gravações</strong> fica tudo o que você capturou: a situação, a transcrição, o resumo e o áudio.',
-    ]), true)}
-    ${sec('audio', 'upload', 'Pacote de áudios e textos', li([
-      'No <strong>+</strong>, use <strong>Falar</strong>, <strong>Anexar</strong> e o campo de texto para juntar tudo, na ordem em que foi mandado. As setas mudam a ordem. Depois toque em <strong>Entender e organizar</strong>.',
-      'O app lê tudo como uma conversa só: se disseram "amanhã" e depois "não, sexta", vale sexta. O que não foi dito, ele não inventa: avisa ou pergunta.',
-      'Na revisão, cada item mostra o trecho de onde saiu. Toque em <strong>Aprovar tudo</strong>, ou aprove, edite e descarte um por um. <strong>Nada entra no app antes disso</strong>, e <strong>Desfazer</strong> tira o pacote inteiro.',
-      'Os originais ficam guardados. Na tarefa, <strong>De onde saiu</strong> mostra o trecho e toca o áudio.',
-      'No app instalado, você manda direto do WhatsApp: selecione os áudios, toque em <strong>Compartilhar</strong> e escolha <strong>FlowFire</strong>. Com o <strong>+</strong> aberto, o que você compartilhar em seguida entra na mesma pilha.',
-    ]))}
-    ${sec('transcricao', 'spark', 'Transcrição e resumo', li([
-      'O app corta a gravação em <strong>partes de 10 minutos</strong> e transcreve cada parte assim que ela fecha.',
-      'Com todas as partes prontas, a IA escreve o <strong>resumo</strong> (ata ou registro do feedback, no padrão do seu agente) e lista os <strong>combinados</strong>. Os combinados vão para a revisão, e só o que você aprovar vira tarefa.',
-      'A IA precisa da sua chave em <strong>Configurações → Outros ajustes → Leitura por IA (Gemini)</strong>. Enquanto você não cadastra, o app avisa antes e guarda as gravações e os pacotes.',
-      'Cadastre <strong>o seu nome</strong> em <strong>Configurações → Você</strong>. Quando você disser "eu vou…", o item entra na <strong>sua agenda</strong>; quando falar de alguém da equipe, o item vai com essa pessoa de responsável.',
-    ]))}
-    ${sec('seguro', 'check', 'Se o app fechar no meio', li([
-      'O app salva o áudio no celular a cada 5 segundos. Se o app fechar, a bateria acabar ou o celular travar, você abre o app de novo e recupera a gravação.',
-      'Sem internet, o app guarda as partes e transcreve quando a conexão voltar.',
-      'O áudio fica no celular até você apagar: abra a gravação e toque em <strong>Apagar o áudio</strong>. O resumo e a transcrição continuam.',
-      'Você pode ouvir e baixar cada parte.',
-    ]))}
-    ${sec('calendario', 'calendar', 'Hoje: executar o dia', li([
-      'O app abre em <strong>Hoje</strong>, com o dia numa lista só: atrasadas no topo, depois tudo por hora e, no fim, o que não tem horário. A próxima fica destacada no lugar dela. Para concluir, toque no círculo.',
-      '<strong>Horários</strong> mostra a mesma lista com o tamanho de cada coisa no dia e os vãos livres. Ali ficam <strong>Intervalo agora</strong> e <strong>Reorganizar</strong>.',
-      'O resumo no topo conta as linhas da tela: o que falta hoje e o que está atrasado. O que você concluiu ou já passou fica recolhido no fim.',
-      'O <strong>+</strong> anota uma <strong>tarefa</strong>: escreva e toque em <strong>Salvar</strong>. Dia e horário são opcionais. Se você escrever "amanhã às 10h", "30 min" ou "toda segunda", o app entende; embaixo do campo aparecem o dia por extenso, o horário e o nome que vai ficar. O que ele não entender fica destacado. Para repetir, toque em <strong>Repetir</strong>.',
-      'Sem data no texto, ela vai para a <strong>Caixa de entrada</strong>, em Tarefas. Com um dia escolhido em Tarefas → Mês, ela vai para aquele dia.',
-      'Depois de salvar, o aviso tem <strong>Desfazer</strong> e os botões <strong>Hoje</strong>, <strong>Amanhã</strong> e <strong>Sem data</strong>. Prioridade, duração, responsável e observação: toque na tarefa para editar.',
-      'Prefere falar? No <strong>+</strong>, toque em <strong>Falar</strong>, diga algo como "marca dentista amanhã às dez" e toque em <strong>Entender e organizar</strong>. Confira o que o app entendeu e aprove. Sem internet, o áudio espera em Gravações.',
-      'O app separa o tipo sozinho: "Reunião com a equipe amanhã 10h" vira compromisso. A prévia mostra, e dá para trocar na hora ou ao editar.',
-    ]))}
-    ${sec('tarefas', 'tasks', 'Tarefas: organizar o resto', li([
-      'Em <strong>Tarefas</strong> fica o que <strong>não</strong> é de hoje. O que é de hoje, está atrasado ou em execução fica em Hoje; uma linha no fim da lista diz quantas ficaram fora da conta.',
-      'A <strong>Caixa de entrada</strong> junta as tarefas sem data, uma por linha. Deslize para a direita e ela vai para <strong>hoje</strong>; para a esquerda, para <strong>amanhã</strong>. Para mandar várias (ou todas) de uma vez, toque em <strong>Escolher várias</strong>. Arquivar não apaga: fica em <strong>Arquivadas</strong>.',
-      'Em <strong>Mês</strong> você planeja os próximos dias: pontinhos para até 3 itens, o número quando há mais; vermelho é atrasada ou imprevisto. Toque num dia para ver o que há nele e abrir a <strong>Rotina do dia</strong>.',
-      'A busca procura em todas as tarefas, também nas de hoje e nas concluídas. O botão de filtro, ao lado de Arquivadas, muda a ordem (por dia ou por prioridade) e escolhe categoria, prioridade e datas.',
-      'Terminou? Toque no <strong>círculo</strong>: a tarefa é concluída, mesmo sem ter sido começada. Errou? <strong>Desfazer</strong>. As concluídas hoje ficam no fim de Hoje; as de outros dias, em Tarefas → Concluídas.',
-      '<strong>Começar</strong> é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. O ▶ aparece em Hoje na próxima e nas que estão em foco; nas outras, está no ⋯. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>.',
-      'Para <strong>adiar um dia</strong>, deslize a tarefa para a esquerda. Outro dia ou horário: ⋯ → <strong>Adiar para…</strong>. Para trocar a <strong>prioridade</strong>, segure o dedo na linha.',
-      'Toque na tarefa para editar. Repetir, lembrete, duração, categoria e observação ficam em <strong>Mais detalhes</strong>. O lembrete toca a partir do horário da tarefa. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você adiar, ela volta a avisar.',
-      'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e aparece como <strong>prevista</strong> nos próximos dias, na Lista (uma linha por tarefa, com os dias) e no Mês. Só a da vez se conclui: ao concluir, a próxima entra na lista.',
-    ]))}
-    ${sec('mais', 'more', 'Mais e Configurações', li([
-      'Em <strong>Mais</strong> ficam só as Configurações e este guia. No computador, essas telas estão no menu da esquerda.',
-      'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, Google, lembretes e dados. Em <strong>Google</strong> estão três coisas separadas: a conta (mesmos dados nos aparelhos), o backup no Drive (cópia manual) e o Calendar. Leitura por IA, jornada, rotina, categorias e equipe ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
-    ]))}
-    ${sec('dados', 'check', 'Seus dados', li([
-      'O topo de todas as telas diz como estão os dados: <strong>Salvo</strong>, <strong>Sincronizando…</strong> ou <strong>Sem conexão, salvo no aparelho</strong>. Sem internet você continua anotando, e tudo sobe quando ela voltar.',
-      'Para ter os mesmos dados no celular e no computador, entre com a mesma conta Google em <strong>Configurações → Google → Conta FlowFire</strong>, nos dois. O áudio e a transcrição completa das gravações ficam só no aparelho.',
-      'O app guarda uma <strong>cópia de segurança</strong> por dia e outra antes de receber, juntar, restaurar ou apagar dados. Para voltar atrás: <strong>Configurações → Dados → Ver cópias</strong>.',
-      'Essas cópias ficam no aparelho. Para ter uma fora dele, use <strong>Exportar arquivo</strong> ou <strong>Configurações → Google → Backup no Google Drive</strong>.',
-    ]))}
-    ${sec('google', 'calendar', 'Google Calendar', li([
-      'Ligue em <strong>Configurações → Google → Google Calendar</strong>, em cada aparelho que você usa.',
-      'O que tem <strong>dia e horário</strong> no app aparece no seu Google, num calendário separado do FlowFire. Vão só o título e o horário.',
-      'Seus eventos do Google aparecem em Hoje e em Tarefas → Mês. São só leitura: toque num deles e em <strong>Abrir no Google</strong> para mudar.',
-      'Item do FlowFire se muda no FlowFire. O que você alterar nele pelo Google volta a ser como está no app.',
-      'No computador, o Google pede um toque em <strong>Atualizar</strong> de tempos em tempos.',
-    ]))}
-    ${sec('agenda', 'alert', 'Imprevistos', li([
-      'Toque em <strong>Imprevisto</strong>, no topo de Hoje, escreva o que aconteceu e quanto tempo vai tomar. Ele começa na hora em que você registra, e o app mostra os novos horários do que vinha depois. <strong>Desfazer imprevisto</strong> devolve tudo.',
-      'Imprevisto aberto fica num quadro vermelho em Hoje, e o número aparece no botão Hoje da barra. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
-      'Os já encerrados ficam em <strong>Histórico de imprevistos</strong>, no fim de Hoje.',
-      'Se o dia atrasou, toque em <strong>Horários</strong> e em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
-    ]))}
-    ${sec('widget', 'clock', 'Widgets na tela inicial do Android', li([
-      'O app instalado tem dois widgets: <strong>Relógio da agenda</strong>, com o que falta hoje, e <strong>Mês</strong>, com o calendário. Segure um espaço vazio da tela inicial, toque em <strong>Widgets</strong>, procure <strong>FlowFire</strong> e arraste o que quiser.',
-      'Para mudar o tamanho, segure o widget e puxe as bordas. O relógio maior mostra também a lista; o mês mais alto mostra os títulos no lugar dos pontinhos.',
-      'Celular Xiaomi: se o widget parar no tempo, ative a <strong>Inicialização automática</strong> do FlowFire (<strong>Configurações → Lembretes</strong>).',
-      'Tocar no relógio abre Hoje em Horários. No mês, as setas trocam de mês e tocar num dia abre aquele dia em Tarefas → Mês.',
-    ]))}
-    ${sec('iphone', 'info', 'No iPhone', li([
-      'Abra o link do FlowFire no <strong>Safari</strong>, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>. Ele abre como app, em tela cheia.',
-      'Entre com a mesma <strong>conta FlowFire</strong> do Android para ver as mesmas tarefas nos dois aparelhos.',
-      'No iPhone, os lembretes só aparecem com o app aberto, e o compartilhar áudio do WhatsApp direto para o FlowFire não existe: use <strong>Anexar</strong>, no <strong>+</strong>.',
-    ]))}`;
-  },
-  render() { return this.renderEnxuto(); },
-};
-
-Object.assign(Actions, {
-  guideOpen({ id }) { App.ui.guideSec = id; App.go('guia'); },
-});
-
-</script>
-  <script>/* js/views/mais.js */
-'use strict';
-/* Tela "Mais" (issue #2, Fase 4): no celular, o que se usa raramente (Configurações e Guia) fica atrás do último botão da barra de baixo.
-   Ocupa o lugar do antigo menu ☰. No computador as mesmas telas ficam no menu lateral. */
-Views.mais = {
-  title: 'Mais', icon: 'more', nav: 'Mais',
-  /* Uma frase por tela */
-  sub: {
-    config: () => 'Seu nome, aparência, conta, lembretes e dados',
-    guia: () => 'Como usar cada parte do app',
-  },
-  render() {
-    return `<nav class="mais-lista" aria-label="Mais telas">${MAIS.map(id => `<a class="mais-it" href="#${id}">${U.icon(Views[id].icon, 20)}<span><strong>${Views[id].nav}</strong><small>${this.sub[id]()}</small></span>${App.badgeHtml(id)}${U.icon('right', 16)}</a>`).join('')}</nav>
-      <p class="mais-dados muted small" id="mais-dados">${App.statusHtml()}</p>`;
+  html() {
+    const l = (ic, t, x) => `<li>${U.icon(ic, 18)}<span><strong>${t}</strong>${x}</span></li>`;
+    return `<ul class="como">
+      ${l('plus', 'Capturar', 'Toque no + e escreva, fale ou anexe. Pode juntar vários áudios e textos: o app lê como uma conversa só, separa tarefa, reunião, imprevisto e feedback, e nada entra sem você aprovar. Do WhatsApp, use Compartilhar → FlowFire.')}
+      ${l('calendar', 'Hoje', 'O dia numa lista só, com as atrasadas no topo. O círculo conclui. Horários mostra os vãos livres, o intervalo e Ajustar horários.')}
+      ${l('tasks', 'Tarefas', 'O que não é de hoje. O que ainda não tem dia fica na Caixa de entrada: deslize para a direita e vai para hoje, para a esquerda e vai para amanhã.')}
+      ${l('right', 'Adiar', 'Deslize a tarefa para a esquerda e ela passa para o dia seguinte. Outro dia: ⋯ → Adiar para…')}
+      ${l('flag', 'Prioridade', 'Segure o dedo na tarefa. Lembrete, repetição e o resto: toque nela e em Mais detalhes.')}
+      ${l('alert', 'Imprevisto', 'O botão fica no topo de Hoje. Diga o que foi e quanto vai tomar: o app empurra o resto e mostra os novos horários.')}
+      ${l('mic', 'Gravações', 'Guarda os áudios, as transcrições e os resumos, e o que espera internet ou a chave da IA. O áudio fica só neste aparelho até você apagar.')}
+      ${l('clock', 'Na tela inicial do celular', Native.available() ? 'Há dois widgets, Relógio da agenda e Mês: segure um espaço vazio da tela inicial e toque em Widgets.' : 'No iPhone, abra no Safari e use Compartilhar → Adicionar à Tela de Início. No Android, o app instalado tem widgets.')}
+    </ul>`;
   },
 };
 
@@ -8232,7 +8106,7 @@ const Capture = {
     // O que parece data ou hora e não foi usado
     const nao = [];
     const DUV = new RegExp(['(?:de )?\\b(?:anteontem|ontem|hoje|amanha)\\b', '\\b(?:toda |a |de |da |na |pela )(?:manha|tarde|noite|madrugada)\\b', '\\b(?:mais tarde|logo mais|cedinho|cedo)\\b',
-      // "quando" vago: não é dia nenhum, e a pessoa precisa saber que vai para Sem data ("quando der erro" é outra coisa)
+      // "quando" vago: não é dia nenhum, e a pessoa precisa saber que vai para a Caixa de entrada ("quando der erro" é outra coisa)
       '\\bquando (?:(?:eu |voce |a gente )?(?:puder|conseguir)|(?:eu )?(?:tiver|sobrar) (?:um )?(?:tempo|tempinho)|for possivel|possivel|der(?: tempo)?)\\b(?! (?:erro|problema|defeito|falha|pau|ruim|certo|errado|alarme|queda|sinal))',
       '\\b(?:assim|logo) que (?:der|puder|possivel|for possivel)\\b', '\\b(?:(?:qualquer|algum|outro) dia(?: desses)?|um dia desses)(?=$| ?[,.;!?])', '\\b(?:qualquer|outra|uma) hora(?: dess?as)?(?=$| ?[,.;!?])',
       '\\b(?:em breve|sem pressa|mais (?:pra|para a?) ?frente)\\b', '\\b(?:depois|antes) d[oa] (?:almoco|cafe|jantar|expediente|servico|trabalho|feriado|natal|ano novo|carnaval)\\b', '\\b(?:depois|logo)(?=$| ?[,.;!?])',
@@ -8257,7 +8131,7 @@ const Capture = {
   },
 
   /* O que a tarefa vai ser, com avisos para a prévia. k: dia escolhido no Calendário/Agenda; esc: o que a pessoa tocou na prévia ({ date, time }).
-     Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > "Sem data".
+     Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > Caixa de entrada.
      Horário que já passou nunca é salvo calado: vai para amanhã (ou para a próxima vez) e a prévia diz; quem quer atrasada de propósito toca em "Hoje mesmo". */
   /* rep: o que foi tocado em "Repetir" ({ repeat, dias }); vale mais que o texto */
   /* "…, observação: levar o contrato": o que vem depois é a observação, não o nome. Precisa de pontuação antes ou de dois-pontos depois:
@@ -8304,13 +8178,13 @@ const Capture = {
   dia(k) { const n = U.diffDays(U.today(), k); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : `${U.WD[U.weekday(k)].replace('-feira', '').toLowerCase()}, ${U.fmtShort(k)}`; },
   /* Data por extenso, com começo e fim: "amanhã, quinta-feira, 12 de novembro, das 10:00 às 10:30" */
   extenso(x) {
-    if (!x.dueDate) return 'Sem data';
+    if (!x.dueDate) return 'Caixa de entrada';
     const d = U.parse(x.dueDate), n = U.diffDays(U.today(), x.dueDate), fim = Cal.fimTarefa(x);
     return `${n === 0 ? 'hoje, ' : n === 1 ? 'amanhã, ' : n === -1 ? 'ontem, ' : ''}${U.WD[d.getDay()].toLowerCase()}, ${d.getDate()} de ${U.MONTHS[d.getMonth()].toLowerCase()}${x.dueDate.slice(0, 4) !== U.today().slice(0, 4) ? ` de ${d.getFullYear()}` : ''}${x.dueTime ? (fim ? `, das ${x.dueTime} às ${fim}` : `, às ${x.dueTime}`) : ''}`;
   },
-  /* O dia (e a hora) da tarefa em poucas letras (avisos e título da janela): "Sem data" ou "amanhã, 12/11, às 10:00" */
+  /* O dia (e a hora) da tarefa em poucas letras (avisos e título da janela): "Caixa de entrada" ou "amanhã, 12/11, às 10:00" */
   onde(x) {
-    if (!x.dueDate) return 'Sem data';
+    if (!x.dueDate) return 'Caixa de entrada';
     const n = U.diffDays(U.today(), x.dueDate);
     const dia = n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : U.WD[U.weekday(x.dueDate)].replace('-feira', '').toLowerCase();
     return `${dia}, ${U.fmtShort(x.dueDate)}${x.dueTime ? `, às ${x.dueTime}` : ''}`;
@@ -8621,7 +8495,7 @@ Object.assign(Actions, {
 </script>
   <script>/* js/replan.js */
 'use strict';
-/* "Reorganizar meu dia": refaz os horários do que ainda falta, a partir de agora, na mesma ordem.
+/* "Ajustar horários": refaz os horários do que ainda falta, a partir de agora, na mesma ordem.
    Não mexe no que tem horário fixo (nem no intervalo), no que já foi concluído/cancelado nem no que está em andamento.
    O que não couber até o fim do expediente pode ir para o próximo dia útil. Sempre com "Desfazer". */
 const Replan = {
@@ -8693,15 +8567,15 @@ const Replan = {
       return `<div class="rp">
         <p class="muted small">${k === t ? 'A partir de agora' : 'A partir do início do expediente'}, o que falta fazer entra em sequência, na mesma ordem. O que tem horário fixo e o intervalo não mudam.</p>
         ${late ? `<label class="check"><input type="checkbox" id="rp-late" ${includeLate ? 'checked' : ''}> <span>Incluir ${U.plural(late, 'atividade que ficou', 'atividades que ficaram')} para trás</span></label>` : ''}
-        ${plan.length ? `<ul class="rp-list">${rows}</ul>` : H.empty('Não há nada para reorganizar.')}
+        ${plan.length ? `<ul class="rp-list">${rows}</ul>` : H.empty('Não há nada para ajustar.')}
         ${over ? `<div class="field"><span class="lbl">${U.plural(over, 'atividade passa', 'atividades passam')} do fim do expediente (${S.settings.workEnd}):</span>
           <label class="check radio"><input type="radio" name="rp-over" value="amanha" ${overflow === 'amanha' ? 'checked' : ''}> <span>Mandar para ${U.fmtLong(D.nextWorkday(k)).split(',')[0].toLowerCase()} (${U.fmtShort(D.nextWorkday(k))})</span></label>
           <label class="check radio"><input type="radio" name="rp-over" value="fica" ${overflow === 'fica' ? 'checked' : ''}> <span>Deixar hoje, depois do horário</span></label></div>` : ''}
       </div>`;
     };
     const m = UI.modal({
-      title: 'Reorganizar meu dia', body: render(),
-      footer: '<span class="grow"></span><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-yes>Reorganizar</button>',
+      title: 'Ajustar horários', body: render(),
+      footer: '<span class="grow"></span><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-yes>Aplicar</button>',
     });
     m.el.addEventListener('change', e => {
       if (e.target.id === 'rp-late') includeLate = e.target.checked;
@@ -8713,8 +8587,8 @@ const Replan = {
       const plan = Replan.plan(k, { includeLate });
       const r = Replan.apply(k, plan, overflow);
       commit(); m.close();
-      const msg = r.moved || r.sent ? [r.moved ? `${U.plural(r.moved, 'atividade reorganizada', 'atividades reorganizadas')}` : '', r.sent ? `${r.sent} para ${U.fmtShort(r.to)}` : ''].filter(Boolean).join(' · ') + '.' : 'O dia já estava em ordem.';
-      UI.toast(msg, 'ok', (r.moved || r.sent) ? { label: 'Desfazer reorganização', onClick: () => { r.undo(); commit(); }, feito: 'Desfeito: os horários voltaram.' } : undefined);
+      const msg = r.moved || r.sent ? [r.moved ? `${U.plural(r.moved, 'atividade com novo horário', 'atividades com novo horário')}` : '', r.sent ? `${r.sent} para ${U.fmtShort(r.to)}` : ''].filter(Boolean).join(' · ') + '.' : 'O dia já estava em ordem.';
+      UI.toast(msg, 'ok', (r.moved || r.sent) ? { label: 'Desfazer ajuste de horários', onClick: () => { r.undo(); commit(); }, feito: 'Desfeito: os horários voltaram.' } : undefined);
     };
   },
 };
@@ -8728,18 +8602,16 @@ Object.assign(Actions, {
 'use strict';
 /* Inicialização, navegação e delegação de eventos */
 /* Menu lateral (só no computador) e barra de baixo (só no celular), issue #2, Fase 4.
-   Barra: Hoje · Tarefas · + · Gravações · Mais, cada uma com um trabalho só: executar o dia, organizar o resto, gravar e o raro (MAIS).
+   Barra: Hoje · Tarefas · + · Gravações, cada uma com um trabalho só. Configurações abre pela engrenagem do topo (no computador, pelo menu).
    A Agenda é a linha do tempo dentro de Hoje; o histórico de imprevistos (#imprevistos) abre a partir de Hoje. */
-const MAIS = ['config', 'guia'];
 const NAV_GROUPS = [
   ['Dia a dia', ['dashboard', 'tarefas', 'gravacoes']],
-  ['Mais', MAIS],
+  ['', ['config']],
 ];
 /* 'ADD' é o lugar do "+": o botão é o #fab, que no celular fica no meio da barra */
-const BOTTOM = ['dashboard', 'tarefas', 'ADD', 'gravacoes', 'mais'];
-const routeVisible = id => id === 'mais' || id === 'imprevistos' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
+const BOTTOM = ['dashboard', 'tarefas', 'ADD', 'gravacoes'];
+const routeVisible = id => id === 'imprevistos' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
 /* Botão aceso na barra de baixo e no menu */
-const naBarra = r => MAIS.includes(r) ? 'mais' : noMenu(r);
 const noMenu = r => r === 'imprevistos' ? 'dashboard' : r;
 /* Botão "+": o que ele cria depende da tela. No celular fica sempre no meio da barra; no computador é flutuante
    e não aparece nas telas sem nada para adicionar (nelas, no celular, ele anota uma tarefa). */
@@ -8769,6 +8641,8 @@ const App = {
       return;
     }
     if (path === 'reunioes' || path === 'feedbacks') { this.route = 'gravacoes'; this.params = {}; return; }
+    if (path === 'mais') { this.route = 'config'; this.params = {}; return; }
+    if (path === 'guia') { this.route = 'config'; this.params = {}; this.ui.cfgOpen = { ...this.ui.cfgOpen, como: true }; this.ui.cfgJump = 'como'; return; }
     this.route = Views[path] && routeVisible(path) ? path : 'dashboard';
     if (this.route !== 'gravacoes') this.ui.gvId = null;
     this.params = Object.fromEntries(new URLSearchParams(qs || ''));
@@ -8784,8 +8658,8 @@ const App = {
     const { n, txt } = this.badge(id);
     return n ? `<span class="nav-badge"><span aria-hidden="true">${n}</span><span class="so-leitor"> ${txt}</span></span>` : '';
   },
-  /* Situação dos dados, sempre à vista no topo (issue #2, Fase 5). curto/sub = etiqueta do topo; texto = frase inteira
-     (rodapé do menu, no computador; fim da tela "Mais", no celular). cor: ok | wait | err */
+  /* Situação dos dados. curto/sub = etiqueta do topo e texto = frase inteira no rodapé do menu: as duas só aparecem quando há algo a saber
+     (não salvou, sem conexão, entrar de novo). Com tudo certo, quem diz é Configurações → Cópia de segurança. cor: ok | wait | err */
   situacao() {
     const x = (cor, curto, sub, texto) => ({ cor, curto, sub, texto });
     const onde = Native.available() ? 'neste aparelho' : 'neste navegador';
@@ -8809,6 +8683,7 @@ const App = {
     }
     return x('ok', 'Salvo', '', `Salvo ${onde}`);
   },
+  alerta(s) { return s.cor === 'err' || !!s.sub; },
   statusHtml() { const s = this.situacao(); return `<span class="dot-${s.cor}"></span> ${U.esc(s.texto)}`; },
   pintarStatus() {
     if (!S) return;
@@ -8816,15 +8691,16 @@ const App = {
     if (el) {
       const novo = `<span class="dot-${s.cor}"></span><span>${s.curto}${s.sub ? `<small>${s.sub}</small>` : ''}</span>`;
       if (el.dataset.h !== novo) { el.dataset.h = novo; el.innerHTML = novo; el.className = 'sync-st s-' + s.cor; el.setAttribute('aria-label', s.texto + '. Abrir as configurações de dados'); el.title = s.texto; }
-      el.dataset.id = Fire.supported() ? 'conta' : 'dados';
+      el.dataset.id = Fire.supported() ? 'conta' : 'dados'; el.hidden = !this.alerta(s);
     }
-    for (const id of ['storage-status', 'mais-dados']) { const e = document.getElementById(id); if (e) e.innerHTML = html; }
+    for (const id of ['storage-status', 'cfg-dados-st']) { const e = document.getElementById(id); if (e) { e.innerHTML = html; if (id === 'storage-status') e.hidden = !this.alerta(s); } }
+    const cf = document.querySelector('.cfg-btn'); if (cf) { if (this.route === 'config') cf.setAttribute('aria-current', 'page'); else cf.removeAttribute('aria-current'); }
   },
 
   renderNav() {
     const link = (id, atual, html) => `<a href="#${id}" class="${atual ? 'active' : ''}"${atual ? ' aria-current="page"' : ''}>${html}</a>`;
-    document.getElementById('nav').innerHTML = NAV_GROUPS.map(([g, ids]) => `<div class="nav-group"><span class="nav-g">${g}</span>${ids.map(id => link(id, noMenu(this.route) === id, `${U.icon(Views[id].icon)}<span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('')}</div>`).join('');
-    document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'ADD' ? '<span class="bn-vao" aria-hidden="true"></span>' : link(id, naBarra(this.route) === id, `<span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('');
+    document.getElementById('nav').innerHTML = NAV_GROUPS.map(([g, ids]) => `<div class="nav-group">${g ? `<span class="nav-g">${g}</span>` : ''}${ids.map(id => link(id, noMenu(this.route) === id, `${U.icon(Views[id].icon)}<span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('')}</div>`).join('');
+    document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'ADD' ? '<span class="bn-vao" aria-hidden="true"></span>' : link(id, noMenu(this.route) === id, `<span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('');
     FAB.render(this.route);
     const sub = document.getElementById('brand-sub'); if (sub) sub.textContent = (S.settings.empresa || '').trim() || 'Calma Pae!';
     this.pintarStatus();
@@ -8843,11 +8719,10 @@ const App = {
     const top = document.querySelector('.topbar'), h1 = document.getElementById('page-title');
     top.classList.toggle('is-hero', !!view.hero);
     if (view.hero) h1.innerHTML = view.hero(); else h1.textContent = view.title;
-    this.tick && this.tick();
     document.title = `${view.title} · FlowFire${CANAL_TESTE ? ' (TESTE)' : ''}`;
     const demo = Store.hasDemo() ? `<div class="alert a-yellow demo-banner">${U.icon('info')} <span>Há <strong>dados de demonstração</strong> carregados (marcados como EXEMPLO). Eles não representam sua operação.</span> <button class="btn sm ghost" data-act="demoRemove">Remover</button></div>` : '';
     const warn = Cloud.state === 'error' ? `<div class="alert a-red">${U.icon('alert')} <span>O app não conseguiu entrar na sua conta para salvar os dados. ${Store.persistent ? 'Por enquanto eles ficam só neste navegador.' : 'Você perde o que mudar até conseguir.'} Recarregue a página para tentar de novo.</span></div>`
-      : Store.isPersistent() ? '' : `<div class="alert a-red">${U.icon('alert')} <span>Não há onde salvar os dados nesta visualização. ${Cloud.available() ? 'Entre na sua conta Claude para guardar os dados.' : 'Abra o app num navegador comum (Chrome, Edge, Firefox, Safari).'} Enquanto isso, faça um backup em Configurações → Exportar backup.</span></div>`;
+      : Store.isPersistent() ? '' : `<div class="alert a-red">${U.icon('alert')} <span>Não há onde salvar os dados nesta visualização. ${Cloud.available() ? 'Entre na sua conta Claude para guardar os dados.' : 'Abra o app num navegador comum (Chrome, Edge, Firefox, Safari).'} Enquanto isso, faça um backup em Configurações → Cópia de segurança.</span></div>`;
     try {
       root.innerHTML = warn + Drive.banner() + demo + Gravador.barHtml() + view.render(this.params);
       if (view.mount) view.mount(root);
@@ -8928,14 +8803,7 @@ const App = {
       if (Actions[f.dataset.submit]) Actions[f.dataset.submit]({ ...f.dataset }, f, e);
     });
 
-    // Relógio e atualização periódica (status "agora"/"atrasada")
-    // Relógio do topo: na tela inicial mostra a hora, sem segundos (a data já está no título); nas outras, dia e hora
-    const tick = this.tick = () => {
-      const now = new Date(), s = now.toLocaleTimeString('pt-BR');
-      const hero = document.querySelector('.topbar').classList.contains('is-hero');
-      document.getElementById('top-clock').textContent = hero ? s.slice(0, 5) : `${U.WD_SHORT[now.getDay()]}, ${U.fmtShort(U.today())} · ${s.slice(0, 5)}`;
-    };
-    tick(); setInterval(tick, 1000);
+    // Atualização periódica (o que é "agora" e o que atrasou)
     let lastMin = U.nowMin(), lastDay = U.today();
     setInterval(() => {
       const m = U.nowMin();
@@ -8972,7 +8840,7 @@ const App = {
   go(route) { if (this.route === route) this.render({ resetScroll: true }); else location.hash = '#' + route; },
 };
 
-/* Tema claro/escuro (Configurações → Aparência) */
+/* Tema claro/escuro (Configurações → Geral) */
 const Theme = {
   mq: window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null,
   current() {
