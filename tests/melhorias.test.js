@@ -46,7 +46,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.locator(`${M} #cap-t`).fill('Visita no cliente às 14h, 60 min'); await W(200);
   await p.tap(`${M} [data-save]`); await W(400);
   check((await p.locator('.toast').last().textContent()).includes('Bate com') && await p.locator('.toast .toast-chip:has-text("Reorganizar")').count() === 1 && await p.evaluate(() => [...document.querySelectorAll('.toast-chip')].every(c => c.getBoundingClientRect().right <= innerWidth)), 'tarefa com horário que bate com a rotina avisa e oferece "Reorganizar"');
-  check(await p.locator('.ag-bate').count() === 1 && await p.locator('.ag-tar:has-text("14:00 – 15:00") .badge:has-text("Conflito")').count() === 1, 'a linha do tempo mostra o aviso e marca a tarefa como Conflito');
+  check(await p.locator('.ag-bate').count() === 1 && await p.locator('.ag-it:has-text("14:00 – 15:00") > .badge:has-text("Conflito")').count() === 1, 'a linha do tempo mostra o aviso e marca a tarefa como Conflito');
   const plano = await p.evaluate(() => Replan.plan(U.today()).map(x => [x.b.title, x.start, x.end]));
   const bateu = plano.filter(([, s, e]) => s < '15:00' && e > '14:00');
   check(!bateu.length, 'Reorganizar: nenhuma atividade da rotina fica entre 14:00 e 15:00 (desvia da tarefa)');
@@ -63,8 +63,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await p.textContent(`${M} .modal-head h2`)) === 'Registrar imprevisto' && await p.locator(`${M} #cap-odue`).count() === 0, 'botão Imprevisto, sem prazo');
   await p.locator(`${M} #cap-t`).fill('Câmera do portão caiu'); await p.tap(`${M} [data-dur="0"]`); await p.tap(`${M} [data-save]`); await W(400);
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, 'imprevisto registrado aparece em destaque no topo de Hoje');
-  check((await p.textContent('#bottom-nav a[href="#dashboard"] .nav-badge')).includes('1 imprevisto aberto'), '…com o número em Hoje, na barra');
+  check(await p.locator('#bottom-nav .nav-badge').count() === 0, '…e em Hoje o número não se repete na barra');
   await p.evaluate(() => { App.ui.tkAba = 'mes'; location.hash = '#tarefas'; }); await W(300);
+  check((await p.textContent('#bottom-nav a[href="#dashboard"] .nav-badge')).includes('1 imprevisto aberto'), 'nas outras telas, a barra avisa');
   check(await p.locator('.oc-card').count() === 0 && await p.locator('.calx-d.today.has-occ').count() === 1, 'em Tarefas ele não se repete: no Mês, o dia de hoje só fica marcado em vermelho');
   await p.evaluate(() => { App.ui.tkAba = 'lista'; location.hash = '#dashboard'; }); await W(300);
   check(await p.locator('.toast').count() === 1 && await p.evaluate(() => { const r = document.querySelector('.oc-card [data-act=occComecar]').getBoundingClientRect(); return !document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('.toast'); }), 'fica só o último aviso, e ele não tapa o "Começar" do imprevisto');
@@ -82,8 +83,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await p.evaluate(() => S.tasks.find(t => t.id === 'trun').status)) === 'andamento', 'com o imprevisto em andamento, a tarefa começa do mesmo jeito (Fase 3: antes era bloqueada)');
   await p.evaluate(() => Actions.tkSet({ id: 'trun2', s: 'concluida' })); await W(200);
   check((await p.evaluate(() => { const o = S.tasks.find(t => t.id === 'trun2'); return o.status + '|' + !!o.pausada; })) === 'concluida|false', '…e a pausada conclui direto, sem retomar antes');
-  await p.tap('.hj-ag.oc [data-s=concluida]'); await W(400);
-  check(await p.locator('.oc-card, .hj-ag.oc').count() === 0 && (await p.evaluate(() => S.occurrences[0].status)) === 'concluida', '"Resolvido" tira o imprevisto do destaque');
+  await p.tap('.oc-card [data-s=concluida]'); await W(400);
+  check(await p.locator('.oc-card').count() === 0 && (await p.evaluate(() => S.occurrences[0].status)) === 'concluida', '"Resolvido" tira o imprevisto do destaque');
   // O outro caminho: imprevisto registrado já com tempo ("+ Imprevisto" → 30 min) também pausa todas, diz quais e desfaz
   await p.evaluate(() => { S.tasks = ['Ronda A', 'Ronda B', 'Ronda C'].map((title, i) => ({ id: 'rd' + i, title, status: 'andamento', priority: 'media', category: 'administrativo', dueDate: '', dueTime: '', createdAt: '' })); commit(); Capture.open({ type: 'imprevisto' }); }); await W(300);
   await p.locator(`${M} #cap-t`).fill('Switch queimou'); await p.tap(`${M} [data-dur="30"]`); await p.tap(`${M} [data-save]`); await W(400);
@@ -100,11 +101,10 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     mk('pa4', 'Alta quatro', 'alta', t, '15:00'); mk('pb2', 'Simples hoje 2', 'baixa', t, '11:00'); mk('pb3', 'Simples amanhã', 'baixa', tm, '09:00');
     localStorage.removeItem('ff-tk-visao'); App.ui.tkVisao = ''; App.ui.hjTl = false; commit(); location.hash = '#dashboard';
   }); await W(400);
-  const foco = await p.locator('.tk-foco .fc-body strong').allTextContents();
-  check(foco.length === 3 && foco[0].startsWith('Urgente hoje') && foco[1].startsWith('Alta atrasada'), 'Foco de hoje: as 3 mais importantes (urgente primeiro, depois a alta atrasada)');
-  check((await p.textContent('.tk-foco .fc-mais')).includes('2 outras importantes'), '…e avisa quantas importantes ficaram de fora');
+  const foco = await p.locator('.hj-lista .task:has(.tk-em-foco) .tk-title').allTextContents();
+  check(foco.length === 3 && ['Urgente hoje', 'Alta atrasada'].every(n => foco.some(f => f.startsWith(n))), `foco marca as 3 mais importantes, no lugar delas: ${foco}`);
   const hoje = await p.locator('.hj-lista .task .tk-title').allTextContents();
-  check(!hoje.some(x => foco.includes(x)) && hoje.some(x => x.startsWith('Média hoje')) && await p.locator('#view').evaluate(v => ['Urgente hoje', 'Alta sem hora', 'Média hoje', 'Simples hoje 1'].every(n => v.textContent.split(n).length === 2)), 'o que está no foco não se repete na lista de Hoje');
+  check(hoje.some(x => x.startsWith('Média hoje')) && await p.locator('#view').evaluate(v => ['Urgente hoje', 'Alta sem hora', 'Média hoje', 'Simples hoje 1'].every(n => v.textContent.split(n).length === 2)), 'nada se repete na lista de Hoje');
   // Em Tarefas: importantes primeiro em cada grupo, baixas recolhidas
   await p.evaluate(() => { const tm = U.addDays(U.today(), 1); S.tasks.forEach(x => { x.dueDate = tm; }); S.tasks.find(x => x.id === 'pb3').dueDate = U.addDays(tm, 1); commit(); Actions.goTasks({ status: 'abertas' }); }); await W(400);
   const lst = await p.locator('.task-list .task .tk-title').allTextContents();
@@ -137,8 +137,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     mk('r4', 'Rápida solta', 'media', '', 10); mk('r5', 'Rápida solta 2', 'media', '', 15);
     commit(); location.hash = '#dashboard'; App.render();
   }); await W(400);
-  check(await p.locator('.tk-grp.g-rapidas ~ .task').count() === 2 && await p.locator('.tk-grp.g-rapidas ~ .task', { hasText: 'Rápida solta' }).count() === 2, 'Rápidas (até 15 min, sem horário) juntas; com horário ou urgente ficam no lugar delas');
-  check(await p.locator('.tk-foco .fc-it', { hasText: 'Grande alta' }).locator('.tk-grande').count() === 1 && await p.locator('.task', { hasText: 'Longa média' }).locator('.tk-grande').count() === 0, '"tarefa grande" só nas de 1 h ou mais com prioridade alta/urgente');
+  check(await p.locator('.task:has(.tk-rapida)').count() === 2 && await p.locator('.g-sem ~ .task:has(.tk-rapida)', { hasText: 'Rápida solta' }).count() === 2, 'Rápidas (até 15 min, sem horário) juntas no fim; com horário ou urgente ficam no lugar delas');
+  check(await p.locator('.hj-lista .task', { hasText: 'Grande alta' }).locator('.tk-grande').count() === 1 && await p.locator('.task', { hasText: 'Longa média' }).locator('.tk-grande').count() === 0, '"tarefa grande" só nas de 1 h ou mais com prioridade alta/urgente');
   // Tarefas sem data não entram em Hoje nem no Mês: só na Caixa de entrada
   await p.evaluate(() => {
     const t = U.today(); S.tasks = [];

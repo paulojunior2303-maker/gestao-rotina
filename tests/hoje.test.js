@@ -1,4 +1,4 @@
-// Hoje: executar o dia (agora, próxima, foco, linha do tempo, atrasadas e resto de hoje), sem repetir nada
+// Hoje: executar o dia numa lista só: atrasadas, por hora, sem horário e o que já foi
 const OUT = require('path').join(__dirname, 'output'); require('fs').mkdirSync(OUT, { recursive: true });
 const { chromium } = require('playwright');
 const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('ok -', m); };
@@ -21,12 +21,12 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[1] Abre em Hoje, vazia e sem inventar nada');
   await p.evaluate(() => { S.routine = []; S.days = {}; S.settings.usuario = 'Paulo'; commit(); }); await W();
-  check(await p.locator('.in-tab').count() === 0 && await p.locator('.in-imp').isVisible(), 'abre direto em Hoje, sem abas; Imprevisto no topo');
+  check(await p.locator('.in-tab').count() === 2 && await p.locator('.in-imp').isVisible(), 'abre direto em Hoje, com Lista | Horários; Imprevisto no topo');
   check(await p.locator('.rlx, .calx, .oc-painel, .gv-rec-big, .gv-rel-btn').count() === 0, 'sem relógio, calendário, imprevistos nem gravações na abertura');
-  check((await p.textContent('.vazio-t')).includes('Nada para hoje.') && await p.locator('.hj-agora, .tk-foco, .hj-dobra, .hj-lista').count() === 0, 'sem tarefas: "Nada para hoje.", sem quadros vazios');
+  check((await p.textContent('.vazio-t')).includes('Nada para hoje.') && await p.locator('.hj-dobra, .hj-lista').count() === 0, 'sem tarefas: "Nada para hoje.", sem quadros vazios');
   check((await p.textContent('#bottom-nav a.active')).trim() === 'Hoje', 'o botão da barra de baixo se chama Hoje');
 
-  console.log('\n[2] Ordem: agora/próxima, foco, linha do tempo, atrasadas e resto de hoje');
+  console.log('\n[2] Uma lista só, por hora');
   await p.evaluate(() => {
     const t = U.today(), on = U.addDays(t, -1);
     const T = (id, title, o) => S.tasks.push({ id, title, priority: 'media', status: 'pendente', category: 'administrativo', dueDate: '', dueTime: '', createdAt: '2026-11-10T12:00:00Z', ...o });
@@ -43,33 +43,34 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     T('s1', 'Vistoria de sexta', { dueDate: U.addDays(t, 2) }); T('s2', 'Fora da semana', { dueDate: U.addDays(t, 9) });
     commit();
   }); await W();
-  const ag = await titulos('.hj-ag strong'), tags = await titulos('.hj-tag');
-  check(ag.join('|') === 'Reunião de operação|Ligar para a portaria' && tags.join() === 'Agora,Próxima', 'Agora: a reunião das 10:00; Próxima: a tarefa das 11:00');
-  check((await p.textContent('.hj-ag')).includes('começou há 10 min') && (await p.textContent('.hj-ag.prox')).includes('11:00 – 11:30 · daqui a 50 min'), '…com o horário e quanto falta');
-  check((await titulos('.fc-body strong')).join('|') === 'Trocar câmera do portão|Revisar o laudo', 'Foco de hoje: as importantes de hoje (a sem data fica no topo da Caixa de entrada, em Tarefas)');
-  check((await titulos('.hj-lista .tk-grp')).join('|') === 'Atrasadas2|Resto de hoje2', 'grupos Atrasadas (2) e Resto de hoje (o que não está em Agora, Próxima ou Foco)');
-  check((await titulos('.hj-lista .tk-title')).join('|') === 'Relatório de ontem|Conferir o NVR cedo|Buscar cabos|Organizar a van', 'atrasadas primeiro; em Hoje, por horário e depois as sem horário');
-  const ordem = await p.evaluate(() => ['.in-data', '.in-carga', '.hj-agora', '.tk-foco', '.hj-tl', '.hj-lista'].map(s => document.querySelector(s).getBoundingClientRect().top));
-  check(ordem.every((y, i) => !i || y > ordem[i - 1]), 'na tela, de cima para baixo: data, números, agora, foco, linha do tempo e lista');
+  check((await titulos('.hj-atr .tk-title')).join('|') === 'Relatório de ontem|Conferir o NVR cedo', 'atrasadas no topo, na faixa vermelha');
+  check((await titulos('.hj-lista > .task .tk-title')).join('|') === 'Reunião de operação|Ligar para a portaria|Buscar cabos|Trocar câmera do portão|Revisar o laudo|Organizar a van', 'depois tudo por hora e, no fim, sem horário (importantes antes)');
+  check(/10:00 · Agora · começou há 10 min/.test((await p.textContent('.task.agora')).replace(/\s+/g, ' ')) && /11:00 – 11:30 · Próxima · daqui a 50 min/.test((await p.textContent('.task.prox')).replace(/\s+/g, ' ')) && await p.locator('.task.prox').count() === 1, 'Agora e Próxima destacadas no próprio lugar, com quanto falta');
+  check((await titulos('.task:has(.tk-em-foco) .tk-title')).join('|') === 'Trocar câmera do portão|Revisar o laudo', 'foco: marca nas importantes, sem cartão à parte');
   const todos = await p.evaluate(() => [...document.querySelectorAll('.hj .tk-ck')].map(e => e.dataset.id));
   check(new Set(todos).size === todos.length, 'cada tarefa aparece uma vez só');
-  check(await p.locator('[data-k=hjCaixa]').count() === 0 && !(await p.textContent('.hj')).includes('Rever contrato'), 'as sem data não aparecem aqui: ficam só em Tarefas');
-  check(await p.locator('.hj-tl-h[aria-expanded=false]').count() === 1 && await p.locator('.timeline').count() === 0, 'a linha do tempo começa recolhida');
+  check(!(await p.textContent('.hj')).includes('Rever contrato'), 'as sem data não aparecem aqui: ficam só em Tarefas');
   await p.screenshot({ path: OUT + '/hoje-1.png', fullPage: true });
-  await tap('.hj-tl-h');
-  const tl = (await p.textContent('.timeline')).replace(/\s+/g, ' ');
-  check(/Café com fornecedor/.test(tl) && /Reunião de operação/.test(tl) && !/Buscar cabos|Conferir o NVR/.test(tl) && /16:00 – 16:30\s?tarefa da lista/.test(tl), 'um toque mostra o dia inteiro por horário; a tarefa da lista entra só como horário ocupado');
-  await p.screenshot({ path: OUT + '/hoje-1b-linha.png', fullPage: true });
-  await tap('.hj-tl-h'); check(await p.locator('.timeline').count() === 0, 'outro toque recolhe');
 
-  console.log('\n[3] Números do topo');
-  const n = await p.locator('.in-carga b').allTextContents();
-  check(n.join() === '6,7,2', `6 tarefas hoje · 7 até domingo (sem a de ontem) · 2 atrasadas → ${n.join()}`);
-  await p.locator('.in-carga button').nth(2).tap(); await W(700);
-  check(await p.evaluate(() => { const r = document.querySelector('.tk-grp.g-atrasadas').getBoundingClientRect(); return !location.hash.includes('tarefas') && r.top > 0 && r.bottom < innerHeight; }), 'atrasadas: leva até elas, sem sair de Hoje');
-  await p.locator('.in-carga button').nth(1).tap(); await W();
-  check(await p.evaluate(() => location.hash) === '#tarefas' && await p.locator('.task').count() === 1 && /^6 tarefas de hoje/.test((await p.textContent('.tk-emhoje')).trim()), 'até domingo: abre Tarefas com 1 + as 6 que estão em Hoje = 7');
-  await tap('.tk-emhoje'); check(await p.locator('.hj').count() === 1, 'a linha "estão em Hoje" volta para Hoje');
+  console.log('\n[3] Resumo do topo e Horários');
+  const resumo = async () => (await p.textContent('.in-resumo')).replace(/\s+/g, ' ').trim();
+  const bate = async q => { const r = await p.evaluate(() => ({ h: document.querySelectorAll('.hj-lista .task:not(.t-intervalo)').length, a: document.querySelectorAll('.hj-atr .task').length })); check(await resumo() === `${r.h - r.a} hoje · ${r.a} atrasadas`, `${q}: o resumo conta exatamente as linhas da tela (${await resumo()})`); };
+  await bate('Lista');
+  await tap('.in-modo .in-tab:last-child');
+  const tl = (await p.textContent('.timeline')).replace(/\s+/g, ' ');
+  check(/Reunião de operação/.test(tl) && /16:00 – 16:30\s*Buscar cabos/.test(tl) && !/Café|Abrir/.test(tl) && await p.locator('.ag-livre').count() > 0, 'Horários: a mesma lista, com nome, no tamanho do tempo; o que já passou não fica');
+  await bate('Horários');
+  await p.screenshot({ path: OUT + '/hoje-1b-linha.png', fullPage: true });
+  await tap('.in-modo .in-tab:first-child'); check(await p.locator('.timeline').count() === 0, 'e volta para a Lista');
+  // Rotina: concluída sai da lista e entra na conta do fim; muita coisa que já passou vira uma linha
+  await p.evaluate(() => { S.days[U.today()] = [['08:00', '08:20'], ['08:20', '08:40'], ['08:40', '09:00'], ['13:00', '14:00']].map(([start, end], i) => ({ id: 'b' + i, start, end, title: 'Rotina ' + i, category: 'operacional', priority: 'media', status: 'pendente', notes: '' })); commit(); }); await W();
+  check(await p.locator('.hj-ev.t-rotina').count() === 1 && /Ver 3 atividades da rotina que passaram do horário/.test(await p.textContent('.tk-simples')) && await resumo() === '10 hoje · 2 atrasadas', 'três da rotina que já passaram: uma linha só, contadas no resumo');
+  await tap('.tk-simples'); check(await p.locator('.hj-ev.t-rotina').count() === 4, 'um toque mostra no lugar');
+  const antesF = +(await p.textContent('[data-k=hjFeitas] .hj-n'));
+  await p.locator('.hj-ev', { hasText: 'Rotina 3' }).locator('.tk-ck').tap(); await W();
+  check(await p.locator('.hj-lista .task', { hasText: 'Rotina 3' }).count() === 0 && +(await p.textContent('[data-k=hjFeitas] .hj-n')) === antesF + 1, 'concluída sai da lista e entra no fim');
+  await p.locator('.toast .link').last().tap(); await W(); check(await p.locator('.hj-lista .task', { hasText: 'Rotina 3' }).count() === 1, 'com Desfazer');
+  await p.evaluate(() => { S.days = {}; commit(); }); await W();
 
   console.log('\n[4] Concluir, desfazer, começar e pausar');
   await limpaAvisos();
@@ -79,12 +80,12 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await tarefa('Relatório de ontem')).status === 'pendente' && (await titulos('.hj-lista .tk-title')).includes('Relatório de ontem'), 'Desfazer traz de volta');
   await p.locator('.hj-lista .task', { hasText: 'Organizar a van' }).locator('.tk-ini').tap(); await W();
   await p.locator('.hj-lista .task', { hasText: 'Buscar cabos' }).locator('.tk-ini').tap(); await W();
-  check((await titulos('.hj-tag')).join() === 'Em execução · começou agora,Em execução · começou agora,Agora,Próxima', 'as duas em execução sobem para o topo');
+  check((await titulos('.hj-lista .task.andamento .tk-title')).join() === 'Organizar a van,Buscar cabos' && (await titulos('.hj-lista > .task .tk-title')).slice(0, 2).join('|') === 'Reunião de operação|Organizar a van', 'as duas ficam destacadas; a sem horário vai para a altura de agora');
   await limpaAvisos();
-  await p.locator('.hj-ag', { hasText: 'Organizar a van' }).locator('.tk-pausa').tap(); await W();
-  check(await p.locator('.hj-lista .task', { hasText: 'Organizar a van' }).locator('.tk-retoma').count() === 1 && await p.locator('.hj-ag', { hasText: 'Buscar cabos' }).count() === 1, 'a pausada volta para a lista com Retomar; a outra continua');
-  await p.locator('.fc-it', { hasText: 'Trocar câmera' }).locator('.tk-ck').tap(); await W();
-  check((await p.textContent('[data-k=hjFeitas]')).includes('Concluídas hoje'), 'o que foi concluído hoje fica recolhido no fim');
+  await p.locator('.hj-lista .task', { hasText: 'Organizar a van' }).locator('.tk-pausa').tap(); await W();
+  check(await p.locator('.hj-lista .task', { hasText: 'Organizar a van' }).locator('.tk-retoma').count() === 1 && await p.locator('.hj-lista .task.andamento', { hasText: 'Buscar cabos' }).count() === 1, 'a pausada volta para a lista com Retomar; a outra continua');
+  await p.locator('.hj-lista .task', { hasText: 'Trocar câmera' }).locator('.tk-ck').tap(); await W();
+  check((await p.textContent('[data-k=hjFeitas]')).includes('Concluídas e já passadas'), 'o que foi concluído hoje fica recolhido no fim');
   await limpaAvisos(); await tap('[data-k=hjFeitas]');
   await p.locator('.hj-dobra .task.concluida', { hasText: 'Trocar câmera' }).locator('.tk-ck').tap(); await W();
   check((await tarefa('Trocar câmera do portão')).status === 'pendente', '…e reabre com um toque');
@@ -96,20 +97,20 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[7] Imprevisto em andamento e rotina');
   await p.evaluate(() => { S.occurrences.push({ id: 'o1', title: 'Portão travado', priority: 'urgente', status: 'pendente', date: U.today(), time: '10:00', createdAt: new Date().toISOString() }); Occ.comecar(S.occurrences[0]); }); await W();
-  check(await p.locator('.hj-ag.oc', { hasText: 'Portão travado' }).count() === 1 && await p.locator('.oc-painel').count() === 0, 'imprevisto em andamento aparece em Agora, uma vez só');
+  check(await p.locator('.oc-card.run', { hasText: 'Portão travado' }).count() === 1 && !(await p.textContent('.hj-lista')).includes('Portão travado'), 'imprevisto em andamento fica no quadro vermelho, uma vez só');
   await p.evaluate(() => { S.occurrences.push({ id: 'o2', title: 'Nobreak apitando', priority: 'urgente', status: 'pendente', date: U.today(), time: '10:05', createdAt: new Date().toISOString() }); commit(); }); await W();
-  check((await titulos('.oc-painel strong')).join() === 'Nobreak apitando' && await p.locator('.hj-hist[href="#imprevistos"]').count() === 1, 'o que ainda espera fica no quadro vermelho; o histórico abre pelo link do fim');
+  check((await titulos('.oc-painel strong')).join() === 'Portão travado,Nobreak apitando' && await p.locator('.hj-hist[href="#imprevistos"]').count() === 1, 'o que ainda espera entra no mesmo quadro; o histórico abre pelo link do fim');
   await limpaAvisos();
 
   console.log('\n[8] Cabe na tela e tem tamanho de toque');
   for (const w of [393, 360]) {
     await p.setViewportSize({ width: w, height: 873 });
-    const r = await p.evaluate(() => ({ larg: document.documentElement.scrollWidth, baixos: [...document.querySelectorAll('.in-topo button, .hj-dobra-b, .hj-tl-h, .hj-hist')].filter(e => e.getBoundingClientRect().height < 43.9).length }));
+    const r = await p.evaluate(() => ({ larg: document.documentElement.scrollWidth, baixos: [...document.querySelectorAll('.in-topo button, .hj-dobra-b, .hj-hist')].filter(e => e.getBoundingClientRect().height < 43.9).length }));
     check(r.larg <= w && !r.baixos, `${w} px: sem rolar para o lado e botões com 44 px`);
   }
   await p.setViewportSize({ width: 393, height: 873 });
-  await p.locator('.hj-ag-tx').first().focus(); await p.keyboard.press('Enter'); await W();
-  check(await p.locator(M).count() === 1 || await p.locator('.timeline').count() === 1, 'Enter abre o item de Agora (teclado)');
+  await p.locator('.hj-ev .tk-body').first().focus(); await p.keyboard.press('Enter'); await W();
+  check(await p.locator(M).count() === 1 || await p.locator('.timeline').count() === 1, 'Enter abre o item da lista (teclado)');
   await p.keyboard.press('Escape'); await W();
 
   console.log('\n[9] Virada do dia com o app aberto');

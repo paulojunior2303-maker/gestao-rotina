@@ -37,7 +37,7 @@ const App = {
     const [path, qs] = h.split('?');
     // Endereços antigos (agenda, semanal/mensal, reuniões, feedbacks…) caem na tela mais próxima. Agenda: a linha do tempo de Hoje, aberta
     if (['agenda', 'semanal', 'mensal'].includes(path)) {
-      this.route = 'dashboard'; this.params = {}; this.ui.hjTl = true; this.ui.rolar = 'hj-tl'; this.ui.gvId = null;
+      this.route = 'dashboard'; this.params = {}; this.ui.hjTl = true; this.ui.gvId = null;
       try { history.replaceState(null, '', '#dashboard'); } catch (e) { /* endereço fica como está */ }
       return;
     }
@@ -53,6 +53,7 @@ const App = {
     return { n: id === 'dashboard' ? at + im : 0, txt: [at && U.plural(at, 'atrasada'), im && U.plural(im, 'imprevisto aberto', 'imprevistos abertos')].filter(Boolean).join(' e ') };
   },
   badgeHtml(id) {
+    if (id === this.route) return '';   // na própria tela, o número já está no topo da lista
     const { n, txt } = this.badge(id);
     return n ? `<span class="nav-badge"><span aria-hidden="true">${n}</span><span class="so-leitor"> ${txt}</span></span>` : '';
   },
@@ -116,7 +117,6 @@ const App = {
     top.classList.toggle('is-hero', !!view.hero);
     if (view.hero) h1.innerHTML = view.hero(); else h1.textContent = view.title;
     this.tick && this.tick();
-    if (opts.resetScroll) { root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter'); }
     document.title = `${view.title} · FlowFire${CANAL_TESTE ? ' (TESTE)' : ''}`;
     const demo = Store.hasDemo() ? `<div class="alert a-yellow demo-banner">${U.icon('info')} <span>Há <strong>dados de demonstração</strong> carregados (marcados como EXEMPLO). Eles não representam sua operação.</span> <button class="btn sm ghost" data-act="demoRemove">Remover</button></div>` : '';
     const warn = Cloud.state === 'error' ? `<div class="alert a-red">${U.icon('alert')} <span>O app não conseguiu entrar na sua conta para salvar os dados. ${Store.persistent ? 'Por enquanto eles ficam só neste navegador.' : 'Você perde o que mudar até conseguir.'} Recarregue a página para tentar de novo.</span></div>`
@@ -164,7 +164,6 @@ const App = {
     // Tocar de novo na tela atual (menu ou barra de baixo) volta para a lista dela
     document.addEventListener('click', e => {
       const l = e.target.closest && e.target.closest('#nav a, #bottom-nav a');
-      if (l && l.getAttribute('href') === '#dashboard') this.ui.hjTl = false;   // "Hoje" abre com a linha do tempo recolhida
       if (l && l.getAttribute('href') === '#tarefas') {   // "Tarefas" não fica presa no "até domingo"; tocar de novo volta para a Lista
         if (this.ui.taskF && this.ui.taskF.period === 'semana') this.ui.taskF = null;
         if (this.route === 'tarefas') this.ui.tkAba = 'lista';

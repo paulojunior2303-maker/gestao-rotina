@@ -1,20 +1,21 @@
 'use strict';
 /* Linha do tempo do dia (rotina, compromissos e Google por horário) e as ações da rotina.
-   A Agenda deixou de ser tela: em Hoje ela é a linha do tempo que abre com um toque; nos outros dias, a "Rotina do dia" em Tarefas → Mês. */
+   A Agenda deixou de ser tela: em Hoje ela é o modo "Horários" (a mesma lista, com o tamanho de cada coisa no dia); nos outros dias, a "Rotina do dia" em Tarefas → Mês. */
 const Agenda = {
   /* Dia em que as ações da rotina mexem: o escolhido em Tarefas → Mês; nas outras telas, hoje */
   day() { return App.route === 'tarefas' && Views.tarefas.aba() === 'mes' ? Cal.st().sel : U.today(); },
   /* Abre o dia por horário: hoje, na tela Hoje; outro dia, em Tarefas → Mês (atalhos, widgets, avisos e links antigos) */
   abrir(k = U.today()) {
-    if (k === U.today()) { App.ui.hjTl = true; App.ui.rolar = 'hj-tl'; App.go('dashboard'); return; }
+    if (k === U.today()) { App.ui.hjTl = true; App.go('dashboard'); return; }
     const s = Cal.st(); s.sel = s.anchor = k;
     Object.assign(App.ui, { tkAba: 'mes', mesRot: true, rolar: 'mes-dia' }); App.go('tarefas');
   },
-  /* O dia inteiro. eventos: mostra reuniões, compromissos e Google (em Mês eles já estão na lista do dia, logo acima) */
-  linhaTempo(k, { eventos = true } = {}) {
+  /* dia: o que a tela Hoje já separou (Views.dashboard.dia): só o que falta, com nome e botões, igual à lista.
+     Sem ele (Rotina do dia, em Mês): a rotina inteira, e o que já está na lista logo acima entra só como horário ocupado */
+  linhaTempo(k, { dia = null } = {}) {
     const t = U.today();
-    const blocks = D.dayBlocks(k);
-    const conflicts = D.conflicts(blocks);
+    const todos = D.dayBlocks(k), blocks = dia ? dia.hora.filter(i => ['imprevisto', 'exemplo'].includes(i.tipo)).map(i => i.x) : todos;
+    const conflicts = D.conflicts(todos);
     // Tarefa com horário e duração ocupa o horário: marca o que bate com a rotina
     const ocup = Cal.ocupados(k), bate = new Map(ocup.map(o => [o.id, Cal.batem(k, o)]));
     const blocosBatendo = new Set([...bate.values()].flat().map(b => b.id));
@@ -22,7 +23,7 @@ const Agenda = {
     const prog = D.progress(k);
     const late = blocks.filter(b => D.blockLate(b, k) && !Occ.aberto(b));
     // Imprevisto aberto tem o quadro dele no topo de Hoje; aqui só aparece o que tem hora na agenda (a atividade "Imprevisto: …")
-    const items = Cal.itemsOn(k).filter(i => i.type !== 'imprevisto' && !i.semData);
+    const items = dia ? [] : Cal.itemsOn(k).filter(i => i.type !== 'imprevisto' && !i.semData);
 
     // Sugestão de design 4: cada atividade ocupa o espaço do tempo que dura (1 px por minuto, entre 54 e 220 px)
     const PX = 1, alto = (s0, e0) => `min-height:${Math.round(Math.max(54, Math.min(220, (e0 - s0) * PX)))}px`;
@@ -56,50 +57,34 @@ const Agenda = {
         </div>
       </div>`;
     };
-    // Reuniões, compromissos e prazos entram na mesma lista, pela hora
-    const item = i => `<div class="blk blk-it t-${i.type} ${Cal.feito(i) === 'ok' ? 'blk-ok' : ''}" style="--c:var(--t-${i.type});${i.time && i.end ? alto(U.toMin(i.time), U.toMin(i.end)) : ''}" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}">
-        <div class="blk-time"><strong>${i.time || 'Dia'}</strong><span>${i.time ? i.end || '' : 'todo'}</span></div>
-        <div class="blk-body"><div class="blk-head"><span class="blk-title">${U.esc(i.label)}${H.demo(i)}</span></div>
-          <small class="blk-kind">${Cal.sub(i)}</small></div>
-        <div class="blk-actions">${U.icon('right', 16)}</div></div>`;
     // O que já está na lista da tela entra só como horário ocupado, sem o nome: senão a mesma tarefa apareceria duas vezes
-    const naLista = i => i.task || i.prevista || !eventos;
     const ocupado = i => `<div class="ag-tar" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}" data-k="${k}" aria-label="${U.esc(`Abrir: ${i.label}`)}"><b>${i.time}${i.end ? ' – ' + i.end : ''}</b><span>${i.prevista ? 'tarefa prevista' : Cal.TYPES[i.type].toLowerCase()} da lista</span>${(bate.get(i.id) || []).length ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>`;
-    // Com horário: em ordem, com o tempo livre entre um e outro proporcional; dia todo: em cima
-    const diaTodo = items.filter(i => !i.time && !naLista(i));
+    // Com horário: em ordem, com o tempo livre entre um e outro proporcional
     const comHora = [
       ...blocks.map(b => ({ s: U.toMin(b.start), e: U.toMin(b.end), h: row(b) })),
-      ...items.filter(i => i.time).map(i => ({ s: U.toMin(i.time), e: i.end ? U.toMin(i.end) : U.toMin(i.time) + 30, h: naLista(i) ? ocupado(i) : item(i) })),
+      ...items.filter(i => i.time).map(i => ({ s: U.toMin(i.time), e: i.end ? U.toMin(i.end) : U.toMin(i.time) + 30, h: ocupado(i) })),
+      ...(dia ? dia.hora.filter(i => !['imprevisto', 'exemplo'].includes(i.tipo)) : []).map(i => ({ s: i.s, e: i.e, h: `<div class="ag-it" style="${alto(i.s, i.e)}">${Views.dashboard.linha(i)}${(bate.get(i.x.id) || []).length || i.tipo === 'rotina' && (conflicts.has(i.x.id) || blocosBatendo.has(i.x.id)) ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>` })),
     ].map((x, n) => ({ ...x, n })).sort((a, b) => a.s - b.s || a.n - b.n);
     let fim = null; const partes = [];
     for (const x of comHora) {
-      if (fim !== null && x.s - fim >= 15) {
+      if (fim !== null && x.s - fim >= 15 && !(dia && x.s <= nowM)) {   // em Hoje, o que já passou não vira "livre"
         const temAgora = k === t && nowM >= fim && nowM < x.s;
         partes.push(`<div class="ag-livre" style="height:${Math.round(Math.max(26, Math.min(90, (x.s - fim) * .6)))}px">${temAgora ? linhaAgora(fim, x.s) : ''}<span>livre · ${U.fmtDur(x.s - fim)}</span></div>`);
       }
       partes.push(x.h); fim = Math.max(fim ?? 0, x.e);
     }
-    const list = [...diaTodo.map(item), ...partes];
-    const breakOk = (S.settings.breakMode || 'fixo') === 'flexivel' && k >= t && !blocks.some(b => D.isBreak(b) && b.status !== 'cancelada');
-    const resumo = !prog.total ? (blocks.some(D.exemplo) ? 'Na rotina, só a atividade de exemplo' : 'Nenhuma atividade na rotina') : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`;
+    const list = partes;
+    const breakOk = (S.settings.breakMode || 'fixo') === 'flexivel' && k >= t && !todos.some(b => D.isBreak(b) && b.status !== 'cancelada');
+    const resumo = dia ? '' : !prog.total ? (blocks.some(D.exemplo) ? 'Na rotina, só a atividade de exemplo' : 'Nenhuma atividade na rotina') : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`;
     return `<div class="ag-day">
-      <div class="ag-btns"><p class="muted small">${resumo}</p>
+      <div class="ag-btns">${resumo ? `<p class="muted small">${resumo}</p>` : ''}
         ${breakOk ? `<button class="btn sm ghost" data-act="agBreak">${U.icon('pause', 16)} ${k === t ? 'Intervalo agora' : 'Intervalo'}</button>` : ''}
-        ${blocks.length ? `<button class="btn sm ghost" data-act="agMenu" aria-label="Reorganizar o dia">${U.icon('more', 16)} Reorganizar</button>` : ''}
+        ${todos.length ? `<button class="btn sm ghost" data-act="agMenu" aria-label="Reorganizar o dia">${U.icon('more', 16)} Reorganizar</button>` : ''}
       </div>
       ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. <button class="link" data-act="replanOpen">Reorganizar</button></span></div>` : ''}
       ${nBate && k >= t ? `<div class="alert a-yellow ag-bate">${U.icon('clock')} <span>${U.plural(nBate, 'tarefa com horário bate', 'tarefas com horário batem')} com a rotina. <button class="link" data-act="replanOpen">Reorganizar</button> abre espaço: a rotina desvia do horário da tarefa.</span></div>` : ''}
       <div class="timeline">${list.length ? list.join('') : `<p class="muted small">Nada com horário neste dia.${S.routine.length ? '' : ' Para a rotina aparecer sozinha todo dia, cadastre em <a class="link" href="#config" data-act="cfgJump" data-id="rotina">Configurações → Rotina padrão</a>.'}</p>`}</div>
     </div>`;
-  },
-  /* Resumo para a tela Hoje fechada: os próximos com horário (fora os que já estão em Agora e Próxima) e os de dia todo */
-  proximos(k, fora = new Set(), max = 3) {
-    const n = U.nowMin();
-    const l = [
-      ...D.dayBlocks(k).filter(b => !D.exemplo(b) && !D.blockDone(b) && !fora.has(b.id) && !Occ.aberto(b)).map(b => ({ s: U.toMin(b.start), e: U.toMin(b.end), h: b.start, f: b.end, t: b.title, cor: D.cat(b.category).color })),
-      ...Cal.itemsOn(k).filter(i => !i.task && !i.semData && i.type !== 'imprevisto' && !i.done && !fora.has(i.id)).map(i => ({ s: i.time ? U.toMin(i.time) : -1, e: i.end ? U.toMin(i.end) : i.time ? U.toMin(i.time) + Relogio.MIN_FIM : 1440, h: i.time, f: i.end, t: i.label, cor: `var(--t-${i.type})`, tipo: Cal.TYPES[i.type] })),
-    ].filter(i => i.e > n).sort((a, b) => a.s - b.s || a.e - b.e);
-    return { itens: l.slice(0, max), mais: Math.max(0, l.length - max) };
   },
   /* Horários livres de um dia para encaixar uma tarefa de "dur" minutos (pedido do usuário: toda tarefa entra na agenda).
      Ocupado de verdade: outras tarefas com horário, compromissos/reuniões, intervalo e atividades com horário fixo.
@@ -212,9 +197,10 @@ const Agenda = {
 Object.assign(Actions, {
   agStatus({ id, s }) {
     const k = Agenda.day(); const b = D.findBlock(k, id); if (!b) return;
-    b.status = s;
+    const antes = b.status; b.status = s;
     if (s === 'andamento') D.ensureDay(k).forEach(x => { if (x !== b && x.status === 'andamento' && !D.isBreak(x)) x.status = 'pendente'; });
     commit();
+    if (s === 'concluida' && antes !== s) UI.toast(`“${b.title}” concluída.`, 'ok', { label: 'Desfazer conclusão', onClick: () => { const y = D.findBlock(k, id); if (y) { y.status = antes; commit(); } } });
   },
   agNew(d = {}) {
     const k = Agenda.day();

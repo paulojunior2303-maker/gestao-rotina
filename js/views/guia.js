@@ -51,9 +51,9 @@ Views.guia = {
       'Você pode ouvir e baixar cada parte.',
     ]))}
     ${sec('calendario', 'calendar', 'Hoje: executar o dia', li([
-      'O app abre em <strong>Hoje</strong>: o que está acontecendo agora e o que vem depois, o Foco de hoje, a linha do tempo, as atrasadas e o resto de hoje. Cada tarefa aparece uma vez só. Para concluir, toque no círculo.',
-      'A <strong>Linha do tempo</strong> tem sua rotina, as reuniões e os eventos do Google. Fechada, mostra os próximos; toque nela para ver o dia inteiro, por horário. Ali ficam <strong>Intervalo agora</strong> e <strong>Reorganizar</strong>. As tarefas com horário aparecem só como "ocupado", porque já estão na lista.',
-      'Os números no topo contam as tarefas de hoje, de hoje até domingo (com as que se repetem) e as atrasadas. Toque num deles para ver quais são.',
+      'O app abre em <strong>Hoje</strong>, com o dia numa lista só: atrasadas no topo, depois tudo por hora e, no fim, o que não tem horário. A próxima fica destacada no lugar dela. Para concluir, toque no círculo.',
+      '<strong>Horários</strong> mostra a mesma lista com o tamanho de cada coisa no dia e os vãos livres. Ali ficam <strong>Intervalo agora</strong> e <strong>Reorganizar</strong>.',
+      'O resumo no topo conta as linhas da tela: o que falta hoje e o que está atrasado. O que você concluiu ou já passou fica recolhido no fim.',
       'O <strong>+</strong> anota uma <strong>tarefa</strong>: escreva e toque em <strong>Salvar</strong>. Dia e horário são opcionais. Se você escrever "amanhã às 10h", "30 min" ou "toda segunda", o app entende; embaixo do campo aparecem o dia por extenso, o horário e o nome que vai ficar. O que ele não entender fica destacado. Para repetir, toque em <strong>Repetir</strong>.',
       'Sem data no texto, ela vai para a <strong>Caixa de entrada</strong>, em Tarefas. Com um dia escolhido em Tarefas → Mês, ela vai para aquele dia.',
       'Depois de salvar, o aviso tem <strong>Desfazer</strong> e os botões <strong>Hoje</strong>, <strong>Amanhã</strong> e <strong>Sem data</strong>. Prioridade, duração, responsável e observação: toque na tarefa para editar.',
@@ -83,21 +83,21 @@ Views.guia = {
     ${sec('google', 'calendar', 'Google Calendar', li([
       'Ligue em <strong>Configurações → Google → Google Calendar</strong>, em cada aparelho que você usa.',
       'O que tem <strong>dia e horário</strong> no app aparece no seu Google, num calendário separado do FlowFire. Vão só o título e o horário.',
-      'Seus eventos do Google aparecem na linha do tempo de Hoje e em Tarefas → Mês. São só leitura: toque num deles e em <strong>Abrir no Google</strong> para mudar.',
+      'Seus eventos do Google aparecem em Hoje e em Tarefas → Mês. São só leitura: toque num deles e em <strong>Abrir no Google</strong> para mudar.',
       'Item do FlowFire se muda no FlowFire. O que você alterar nele pelo Google volta a ser como está no app.',
       'No computador, o Google pede um toque em <strong>Atualizar</strong> de tempos em tempos.',
     ]))}
     ${sec('agenda', 'alert', 'Imprevistos', li([
       'Toque em <strong>Imprevisto</strong>, no topo de Hoje, escreva o que aconteceu e quanto tempo vai tomar. Ele começa na hora em que você registra, e o app mostra os novos horários do que vinha depois. <strong>Desfazer imprevisto</strong> devolve tudo.',
-      'Imprevisto aberto fica num quadro vermelho em Hoje, e o número aparece no botão Hoje da barra. <strong>Começar</strong> põe na linha do tempo agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
+      'Imprevisto aberto fica num quadro vermelho em Hoje, e o número aparece no botão Hoje da barra. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
       'Os já encerrados ficam em <strong>Histórico de imprevistos</strong>, no fim de Hoje.',
-      'Se o dia atrasou, abra a linha do tempo e toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
+      'Se o dia atrasou, toque em <strong>Horários</strong> e em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
     ]))}
     ${sec('widget', 'clock', 'Widgets na tela inicial do Android', li([
       'O app instalado tem dois widgets: <strong>Relógio da agenda</strong>, com o que falta hoje, e <strong>Mês</strong>, com o calendário. Segure um espaço vazio da tela inicial, toque em <strong>Widgets</strong>, procure <strong>FlowFire</strong> e arraste o que quiser.',
       'Para mudar o tamanho, segure o widget e puxe as bordas. O relógio maior mostra também a lista; o mês mais alto mostra os títulos no lugar dos pontinhos.',
       'Celular Xiaomi: se o widget parar no tempo, ative a <strong>Inicialização automática</strong> do FlowFire (<strong>Configurações → Lembretes</strong>).',
-      'Tocar no relógio abre a linha do tempo de Hoje. No mês, as setas trocam de mês e tocar num dia abre aquele dia em Tarefas → Mês.',
+      'Tocar no relógio abre Hoje em Horários. No mês, as setas trocam de mês e tocar num dia abre aquele dia em Tarefas → Mês.',
     ]))}
     ${sec('iphone', 'info', 'No iPhone', li([
       'Abra o link do FlowFire no <strong>Safari</strong>, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>. Ele abre como app, em tela cheia.',

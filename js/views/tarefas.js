@@ -137,21 +137,22 @@ const Tasks = {
     return `<div class="task prevista"><span class="hj-ic">${U.icon('repeat', 15)}</span><div class="tk-body" role="button" tabindex="0" data-act="tkPrevista" data-id="${x.id}" data-k="${l[0]}" data-n="${l.length}"><div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div><div class="tk-meta">${[x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '', quando, x.responsible ? U.esc(x.responsible) : '', this.selo(x)].filter(Boolean).join(' · ')}</div></div></div>`;
   },
   /* Uma linha da lista (telas Tarefas e Hoje): círculo, título, situação, ▶ e ⋯ */
-  linha(x, { porPrio = false, triagem = false } = {}) {
+  linha(x, { porPrio = false, triagem = false, hoje = false, tag = '', cls = '', foco = false } = {}) {
     const t = U.today(), tm = U.addDays(t, 1);
     const dl = D.deadline(x.dueDate, x.dueTime, !OPEN(x.status));
     const quando = !x.dueDate ? (porPrio ? 'sem data' : '') : x.dueDate === t ? (porPrio ? 'hoje' : '') : x.dueDate === tm ? (porPrio ? 'amanhã' : '') : x.dueDate === U.addDays(t, -1) ? 'ontem' : `${U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase()} ${U.fmtShort(x.dueDate)}`;
     const hora = x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '';
     const late = OPEN(x.status) && D.taskLate(x);
     const prio = !porPrio && OPEN(x.status) && (x.priority === 'alta' || x.priority === 'urgente') ? `<span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>` : '';
-    const meta = [prio, Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hora].filter(Boolean).join(', '),
+    const meta = [foco ? `<span class="tk-em-foco">${U.icon('target', 13)} foco</span>` : '', prio, Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hoje && x.dueDate === t ? '' : hora].filter(Boolean).join(', '),
+      hoje && Tasks.rapida(x) ? `<span class="tk-rapida">rápida, ${x.dur} min</span>` : '',
       Tasks.estado(x), x.status === 'cancelada' ? 'cancelada' : x.status === 'arquivada' ? 'arquivada' : '',
       triagem && OPEN(x.status) ? Tasks.idade(x) : '',
       x.responsible ? U.esc(x.responsible) : '', Tasks.selo(x)].filter(Boolean).join(' · ');
-    return `<div class="task ${x.status} p-${x.priority || 'media'} ${dl ? 'dl-row-' + dl.level : ''}">
+    return `<div class="task ${x.status} p-${x.priority || 'media'} ${dl ? 'dl-row-' + dl.level : ''} ${cls}">
       ${Tasks.botao(x, late)}
       <div class="tk-body" data-act="tkEdit" data-id="${x.id}">
-        <div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div>
+        ${tag ? `<div class="hj-tag">${tag}</div>` : ''}<div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div>
         ${meta ? `<div class="tk-meta">${meta}</div>` : ''}
         ${x.description ? `<div class="tk-desc">${U.esc(x.description)}</div>` : ''}
       </div>
@@ -242,24 +243,11 @@ const Tasks = {
   rapida(x) { const d = Number(x.dur) || 0, t = U.today(); return x.status === 'pendente' && d > 0 && d <= 15 && !['alta', 'urgente'].includes(x.priority) && x.dueDate === t && !x.dueTime && !D.taskLate(x); },
   grande(x) { return OPEN(x.status) && (Number(x.dur) || 0) >= 60 && ['alta', 'urgente'].includes(x.priority); },
   /* Foco de hoje (pedido do usuário): até 3 tarefas urgentes/altas de hoje ou atrasadas, ainda não começadas.
-     As importantes sem data ficam no topo da Caixa de entrada */
-  foco(fora = new Set()) {   // fora: ids que a tela já mostra em "Agora" e "Próxima"
+     Ganham a marca "foco" no próprio lugar da lista de Hoje (sem cartão à parte). As importantes sem data ficam no topo da Caixa de entrada */
+  foco() {
     const t = U.today();
-    const l = S.tasks.filter(x => !fora.has(x.id) && x.status === 'pendente' && (x.priority === 'urgente' || x.priority === 'alta') && x.dueDate && x.dueDate <= t)
-      .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || D.taskLate(b) - D.taskLate(a) || a.dueDate.localeCompare(b.dueDate) || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
-    return { itens: l.slice(0, 3), mais: Math.max(0, l.length - 3) };
-  },
-  focoHtml({ itens, mais } = this.foco()) {
-    if (!itens.length) return '';
-    const t = U.today();
-    const it = x => {
-      const late = D.taskLate(x);
-      const q = late ? `<span class="dl-late">atrasada${x.dueDate !== t ? ' desde ' + U.fmtShort(x.dueDate) : ''}</span>` : x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? '–' + Cal.fimTarefa(x) : '') : 'sem horário';
-      return `<div class="fc-it p-${x.priority}">${this.botao(x, late)}<div class="fc-body" data-act="tkEdit" data-id="${x.id}"><strong>${U.esc(x.title)}${H.demo(x)}</strong>
-        <small><span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>${this.grande(x) ? ' · <span class="tk-grande">tarefa grande</span>' : ''} · ${q}${this.pausada(x) ? ' · ' + this.estado(x) : ''}${x.responsible ? ' · ' + U.esc(x.responsible) : ''}${x.repeat ? ' · ' + this.selo(x) : ''}</small></div>${this.iniciar(x)}</div>`;
-    };
-    return `<section class="tk-foco" aria-label="Foco de hoje"><div class="fc-h"><span>${U.icon('target', 15)} Foco de hoje</span><small>${itens.length === 1 ? 'a mais importante' : `as ${itens.length} mais importantes`}</small></div>
-      ${itens.map(it).join('')}${mais ? `<button class="fc-mais" data-act="hjIr" data-g="hoje">+ ${U.plural(mais, 'outra importante', 'outras importantes')} na lista de hoje</button>` : ''}</section>`;
+    return new Set(S.tasks.filter(x => x.status === 'pendente' && (x.priority === 'urgente' || x.priority === 'alta') && x.dueDate && x.dueDate <= t)
+      .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || D.taskLate(b) - D.taskLate(a) || a.dueDate.localeCompare(b.dueDate) || (a.dueTime || '99').localeCompare(b.dueTime || '99')).slice(0, 3).map(x => x.id));
   },
   /* Explica por que os horários sugeridos mudam com a prioridade (Agenda.livres) */
   livresDica(p) { return p === 'urgente' ? ' <em class="cap-obr">o quanto antes</em>' : p === 'alta' ? ' <em class="cap-obr">mais cedo</em>' : p === 'baixa' ? ' <em class="cap-obr">fim do dia</em>' : ''; },

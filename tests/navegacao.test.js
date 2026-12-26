@@ -29,8 +29,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[1] A barra');
   check((await p.$$eval('#bottom-nav > *', l => l.map(e => e.getAttribute('href') || '+'))).join(' ') === '#dashboard #tarefas + #gravacoes #mais', 'Hoje · Tarefas · + · Gravações · Mais');
-  check(/2 ?1 atrasada e 1 imprevisto aberto/.test(await txt('#bottom-nav a[href="#dashboard"] .nav-badge')) && await p.locator('.nav-badge:visible').count() === 1, 'um número só, em Hoje: 1 atrasada e 1 imprevisto');
-  await aba('gravacoes'); check(await p.locator('.gv-rec-big').isVisible(), 'Gravações: um toque e o botão de gravar está na tela');
+  check(await p.locator('.nav-badge:visible').count() === 0 && await txt('.in-resumo') === '8 hoje · 1 atrasada', `em Hoje o número está só no topo: ${await txt('.in-resumo')}`);
+  await aba('gravacoes'); check(/2 ?1 atrasada e 1 imprevisto aberto/.test(await txt('#bottom-nav a[href="#dashboard"] .nav-badge')) && await p.locator('.gv-rec-big').isVisible(), 'Gravações: um toque e o botão de gravar está na tela');
   await aba('mais'); check((await p.$$eval('.mais-it', l => l.map(e => e.getAttribute('href')))).join() === '#config,#guia', 'Mais: só Configurações e Guia');
 
   console.log('\n[2] Nada em duas abas');
@@ -39,8 +39,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT); while (w.nextNode()) { if (w.currentNode.parentElement.closest('.prevista')) continue; const t = w.currentNode.textContent.trim(); if (nomes.includes(t)) m[t] = (m[t] || 0) + 1; } return m; }, [...NOMES, 'Compromisso hoje', 'Compromisso amanhã', 'Reunião gravada', 'Portão travado']);
   const onde = {};
   const olha = async tela => { const m = await conta(); for (const k in m) { check(m[k] === 1, `${tela}: “${k}” uma vez só`); (onde[k] = onde[k] || new Set()).add(tela.split(' ')[0]); } return Object.keys(m); };
-  await aba('dashboard'); await p.tap('[data-k=hjFeitas]'); await W(); await olha('Hoje (fechada)');
-  await p.tap('.hj-tl-h'); await W(); const h = await olha('Hoje (linha do tempo aberta)');
+  await aba('dashboard'); await p.tap('[data-k=hjFeitas]'); await W(); const h1 = await olha('Hoje (Lista)');
+  await p.tap('.in-modo .in-tab:last-child'); await W(); const h = await olha('Hoje (Horários)'); check(h1.sort().join() === h.sort().join(), 'Lista e Horários mostram exatamente a mesma coisa'); await p.tap('.in-modo .in-tab:first-child'); await W();
   check(['atrasada', 'hoje', 'hora', 'foco', 'rapida', 'rodando', 'remedio', 'feitahoje'].every(x => h.includes('Tarefa ' + x)) && h.includes('Compromisso hoje') && h.includes('Portão travado'), 'Hoje tem tudo o que é de hoje, inclusive a que está em execução sem data');
   await p.screenshot({ path: OUT + '/nav-1-hoje.png', fullPage: true });
   await aba('tarefas'); const l = await olha('Tarefas');
@@ -72,15 +72,15 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.tap('.timeline .tk-ck'); await W(); check(await p.evaluate(() => S.days['2026-11-12'][0].status) === 'concluida' && !(await p.evaluate(() => S.days['2026-11-11'])), 'mexer na rotina daqui muda só o dia escolhido');
   await p.tap('.calx-d.today'); await W();
   check(await p.locator('.calx-it').count() === 0 && /tela Hoje/.test(await txt('.calx-agenda')), 'tocar em hoje não repete a lista: leva para a tela Hoje');
-  await p.tap('.calx-agenda'); await W(); check(await p.locator('.hj-tl-h[aria-expanded=true]').count() === 1, '…com a linha do tempo aberta');
+  await p.tap('.calx-agenda'); await W(); check(await p.locator('.timeline').count() === 1, '…em Horários');
   await aba('tarefas'); check(await p.locator('.in-tab.active').textContent() === 'Mês', 'Tarefas volta onde a pessoa estava'); await aba('tarefas');
   check(await p.locator('.in-tab.active').textContent() === 'Lista', 'tocar de novo em Tarefas volta para a Lista');
 
   console.log('\n[4] Busca, filtros e atalhos');
   await p.fill('[data-input=tkSearch]', 'Tarefa hora'); await W(500); check(await p.locator('.task').count() === 1 && await p.locator('.tk-grp.g-dehoje').count() === 1, 'a busca acha também a de hoje e diz onde ela está');
   await p.fill('[data-input=tkSearch]', 'feita'); await W(500); check(await p.locator('.task').count() === 2, 'e as concluídas'); await p.fill('[data-input=tkSearch]', ''); await W(500);
-  for (const h of ['agenda', 'semanal', 'mensal']) { await p.evaluate(h => { App.ui.hjTl = false; location.hash = '#' + h; }, h); await W(); check(await p.evaluate(() => location.hash) === '#dashboard' && await p.evaluate(() => { const r = document.querySelector('#hj-tl').getBoundingClientRect(); return r.top >= 40 && r.top < 200; }) && await p.locator('.timeline').count() === 1, `endereço antigo #${h}: linha do tempo de Hoje, aberta e à vista`); await aba('tarefas'); }
-  await aba('dashboard'); check(await p.locator('.timeline').count() === 0, 'o botão Hoje abre com ela recolhida');
+  for (const h of ['agenda', 'semanal', 'mensal']) { await p.evaluate(h => { App.ui.hjTl = false; location.hash = '#' + h; }, h); await W(); check(await p.evaluate(() => location.hash) === '#dashboard' && await p.evaluate(() => { const r = document.querySelector('.in-modo .in-tab.active').getBoundingClientRect(); return r.top >= 40 && r.top < 200; }) && await p.locator('.timeline').count() === 1, `endereço antigo #${h}: Hoje, em Horários`); await aba('tarefas'); }
+  await aba('dashboard'); check(await p.locator('.timeline').count() === 1, 'Hoje lembra o modo escolhido'); await p.tap('.in-modo .in-tab:first-child'); await W();
   await p.evaluate(() => Agenda.abrir('2026-11-20')); await W(); check(await p.locator('.calx-d.sel[data-k="2026-11-20"]').count() === 1 && await p.locator('.timeline').count() === 1, '"ver" outro dia: Mês naquele dia, com a rotina aberta');
   for (const [k, id, tela] of [['tarefa', 'hoje', '#dashboard'], ['tarefa', 'amanha', '#tarefas'], ['imprevisto', 'o1', '#dashboard'], ['resumo', 'x', '#dashboard']]) { await aba('mais'); await p.evaluate(([kind, id]) => Reminders.onAction('tap', { kind, id, k: 'z' }), [k, id]); await W(); check(await p.evaluate(() => location.hash) === tela, `toque no aviso de ${k} (${id}): ${tela}`); }
   await aba('mais'); await p.evaluate(() => Reminders.onAction('tap', { kind: 'evento', id: 'e1', k: 'z' })); await W(600);
@@ -90,15 +90,15 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[5] "Até domingo" conta as repetidas');
   await aba('dashboard'); await limpa();
   // hoje: hoje, hora, foco, rapida, remedio = 5; amanha, sexta = 2; remédio quinta, sexta, sábado e DOMINGO = 4
-  check((await p.locator('.in-carga b').nth(1).textContent()) === '11', `até domingo: 5 de hoje + 2 + 4 do remédio = ${await p.locator('.in-carga b').nth(1).textContent()}`);
-  await p.locator('.in-carga button').nth(1).tap(); await W();
+  check(await p.evaluate(() => Tasks.ateDomingo().total) === 11, 'até domingo: 5 de hoje + 2 + 4 do remédio = 11');
+  await p.evaluate(() => Actions.goTasks({ status: 'abertas', period: 'semana' })); await W();
   check((await p.locator('.tk-grp').allTextContents()).join('|') === 'amanhã2|sexta, 13/112|sábado, 14/111|domingo, 15/111' && /Tarefa remedio/.test(await p.locator('.task').last().textContent()) && /^5 tarefas de hoje estão/.test(await txt('.tk-emhoje')), 'a lista bate com o número, dia por dia, até o domingo');
   await p.screenshot({ path: OUT + '/nav-4-domingo.png', fullPage: true });
   await p.locator('.task.prevista .tk-body').last().tap(); await W(400); check(/Abrir a da vez/.test(await txt('.sheet')), 'tocar na prevista explica e abre a da vez'); await p.keyboard.press('Escape'); await W(400);
   await aba('dashboard'); await aba('tarefas'); check(await p.locator('.g-semdata').count() === 1, 'voltar em Tarefas mostra a lista normal, sem ficar preso no filtro');
 
   console.log('\n[6] Cabe na tela');
-  for (const w of [393, 360]) { await p.setViewportSize({ width: w, height: 873 }); for (const f of [() => Agenda.abrir(), () => Actions.goTasks({ status: 'abertas' }), () => Agenda.abrir('2026-11-12'), () => Actions.goTasks({ status: 'abertas', period: 'semana' }), () => App.go('gravacoes'), () => App.go('mais')]) { await p.evaluate(f); await W(250); const r = await p.evaluate(() => ({ x: document.documentElement.scrollWidth, b: [...document.querySelectorAll('.hj-tl-h, .tk-emhoje, .in-tab, .ag-tar, .hj-dobra-b, #bottom-nav a')].filter(e => e.offsetHeight && e.getBoundingClientRect().height < 43.5).length })); check(r.x <= w && !r.b, `${w} px, ${await p.evaluate(() => App.route)}: sem rolar para o lado, toques de 44 px`); } }
+  for (const w of [393, 360]) { await p.setViewportSize({ width: w, height: 873 }); for (const f of [() => Agenda.abrir(), () => Actions.goTasks({ status: 'abertas' }), () => Agenda.abrir('2026-11-12'), () => Actions.goTasks({ status: 'abertas', period: 'semana' }), () => App.go('gravacoes'), () => App.go('mais')]) { await p.evaluate(f); await W(250); const r = await p.evaluate(() => ({ x: document.documentElement.scrollWidth, b: [...document.querySelectorAll('.tk-emhoje, .in-tab, .ag-tar, .hj-dobra-b, #bottom-nav a')].filter(e => e.offsetHeight && e.getBoundingClientRect().height < 43.5).length })); check(r.x <= w && !r.b, `${w} px, ${await p.evaluate(() => App.route)}: sem rolar para o lado, toques de 44 px`); } }
 
   console.log('\n[7] Computador');
   const pc = await nova(1280, 860);

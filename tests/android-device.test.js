@@ -81,7 +81,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
     check(!r.length, `${name}: nada sai da largura da tela${r.length ? ' → ' + r.join('; ') : ''}`);
     await p.screenshot({ path: OUT + `/${name}.png` });
   };
-  const dayProgressText = () => p.locator('.ag-btns p').textContent();
+  const dayProgressText = () => p.evaluate(() => { const g = D.progress(U.today()); return `${g.done} de ${g.total}`; });
   // Botão flutuante "+": abre a lista e escolhe o item (no Início e na Agenda)
   const fab = async label => { await tap('#fab'); await W(300); if (label) { await tap(`.sheet-item:has-text("${label}")`); await W(300); } };
 
@@ -123,55 +123,55 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await useRoutine12(p); await go('dashboard');
   await p.evaluate(() => { S.settings.breakMode = 'fixo'; commit(); });   // estes passos usam o intervalo em horário fixo
   await go('agenda');
-  check(await p.locator('.hj-tl-h[aria-expanded=true]').count() === 1, 'linha do tempo aberta em Hoje, com o dia inteiro');
+  check(await p.locator('.in-modo .in-tab.active:has-text("Horários")').count() === 1, 'abre em Hoje, no modo Horários');
   check(await p.locator('#fab').isVisible(), 'botão flutuante + à vista');
-  check(await p.locator('.blk').count() === 12, 'rotina padrão com 12 blocos');
+  check(await p.locator('.hj-ev.t-rotina').count() === 11, 'rotina padrão com as 11 atividades');
   await overflow('02-agenda');
   // reproduz o caso relatado: atividades com "Horário fixo"
   for (const t of ['Abertura e análise de demandas', 'Alinhamento da equipe']) {
-    await p.locator('.blk-body', { hasText: t }).tap(); await W(300);
+    await p.locator('.hj-ev .tk-body', { hasText: t }).tap(); await W(300);
     await p.locator(`${M} [name=fixed]`).check(); await save();
   }
   check((await st()).days[today].filter(x => x.fixed).length >= 2, 'duas atividades marcadas como Horário fixo (como nas suas capturas)');
-  await p.locator('.blk', { hasText: 'Abertura e análise' }).locator('[data-s=concluida]').tap(); await W();
-  await p.locator('.blk', { hasText: 'Alinhamento da equipe' }).locator('[data-s=concluida]').tap(); await W();
+  await p.locator('.hj-ev', { hasText: 'Abertura e análise' }).locator('[data-s=concluida]').tap(); await W();
+  await p.locator('.hj-ev', { hasText: 'Alinhamento da equipe' }).locator('[data-s=concluida]').tap(); await W();
   let txt = await dayProgressText();
   check(txt.includes('2 de 11'), `progresso do dia atualiza com atividades de horário fixo → "${txt.trim().replace(/\s+/g, ' ')}"`);
-  await p.locator('.blk', { hasText: 'Acompanhamento operacional' }).locator('[data-s=concluida]').tap(); await W();
+  await p.locator('.hj-ev', { hasText: 'Acompanhamento operacional' }).locator('[data-s=concluida]').tap(); await W();
   txt = await dayProgressText();
   check(txt.includes('3 de 11'), `concluir atividade comum atualiza na hora → "${txt.trim().replace(/\s+/g, ' ')}"`);
-  await p.locator('.blk', { hasText: 'Acompanhamento operacional' }).locator('[data-s=pendente]').tap(); await W();
+  await tap('[data-k=hjFeitas]'); await p.locator('.hj-dobra .hj-ev', { hasText: 'Acompanhamento operacional' }).locator('[data-s=pendente]').tap(); await W(); await tap('[data-k=hjFeitas]');
   check((await dayProgressText()).includes('2 de 11'), 'reabrir atividade (desfazer) atualiza o progresso');
   for (const t of ['Atividades administrativas', 'Resolução de pendências']) {
-    await p.locator('.blk', { hasText: t }).locator('[data-act=agMore]').tap(); await W(300);
+    await p.locator('.hj-ev', { hasText: t }).locator('[data-act=agMore]').tap(); await W(300);
     await tap('.sheet-item:has-text("Começar agora")');
   }
   let s = await st(); let day = s.days[today];
   check(day.filter(x => x.status === 'andamento').length === 1, 'só uma atividade fica "em andamento" por vez');
   // editar horário com deslocamento
-  await p.locator('.blk-body', { hasText: 'Gestão de projetos' }).tap(); await W(300);
+  await p.locator('.hj-ev .tk-body', { hasText: 'Gestão de projetos' }).tap(); await W(300);
   await fill('end', '15:00'); await save();
   s = await st(); day = s.days[today]; const f = t => day.find(x => x.title === t);
   check(f('Gestão da equipe').start === '15:00' && f('Intervalo').start === '12:00', 'alterar horário desloca as seguintes e mantém o intervalo');
   // adiar 15 min pelo menu ⋯
-  await p.locator('.blk', { hasText: 'Planejamento estratégico' }).locator('[data-act=agMore]').tap(); await W(300);
+  await p.locator('.hj-ev', { hasText: 'Planejamento estratégico' }).locator('[data-act=agMore]').tap(); await W(300);
   await tap('.sheet-item:has-text("Adiar 15 minutos")');
   s = await st(); check(s.days[today].find(x => x.title === 'Planejamento estratégico').start === '16:15', 'Adiar 15 min');
   // mover para o próximo dia útil
-  await p.locator('.blk', { hasText: 'Fechamento do expediente' }).locator('[data-act=agMore]').tap(); await W(300);
+  await p.locator('.hj-ev', { hasText: 'Fechamento do expediente' }).locator('[data-act=agMore]').tap(); await W(300);
   await tap('.sheet-item:has-text("Mover para o próximo dia útil")');
-  check(await p.locator('.blk', { hasText: 'Fechamento do expediente' }).count() === 0, 'mover para o próximo dia útil');
+  check(await p.locator('.hj-ev', { hasText: 'Fechamento do expediente' }).count() === 0, 'mover para o próximo dia útil');
   // nova atividade + excluir + desfazer
   await p.evaluate(() => Actions.agNew()); await W(300); await fill('title', 'Visita técnica'); await fill('start', '07:00'); await fill('end', '07:40'); await save();
-  check(await p.locator('.blk', { hasText: 'Visita técnica' }).count() === 1, 'criar atividade');
-  await p.locator('.blk', { hasText: 'Visita técnica' }).locator('[data-act=agMore]').tap(); await W(300);
+  check(await p.locator('.hj-ev', { hasText: 'Visita técnica' }).count() === 1, 'criar atividade');
+  await p.locator('.hj-ev', { hasText: 'Visita técnica' }).locator('[data-act=agMore]').tap(); await W(300);
   await tap('.sheet-item.danger:has-text("Excluir")'); await tap(`${M} [data-yes]`);
-  check(await p.locator('.blk', { hasText: 'Visita técnica' }).count() === 0, 'excluir atividade');
-  await tap('.toast .link'); check(await p.locator('.blk', { hasText: 'Visita técnica' }).count() === 1, 'desfazer exclusão pelo aviso');
+  check(await p.locator('.hj-ev', { hasText: 'Visita técnica' }).count() === 0, 'excluir atividade');
+  await tap('.toast .link'); check(await p.locator('.hj-ev', { hasText: 'Visita técnica' }).count() === 1, 'desfazer exclusão pelo aviso');
   // reorganizar: mover atrasadas
-  const lateBefore = await p.locator('.blk.late').count();
+  const passou = () => p.locator('.hj-ev:has-text("passou do horário")').count(), lateBefore = await passou();
   await tap('[data-act=agMenu]'); await tap('.sheet-item:has-text("Mover atrasadas")');
-  check(lateBefore === 0 || await p.locator('.blk.late').count() === 0, `Reorganizar → mover atrasadas (${lateBefore} movidas)`);
+  check(lateBefore === 0 || await passou() === 0, `Reorganizar → mover atrasadas (${lateBefore} movidas)`);
   await overflow('03-agenda-editada');
 
   console.log('\n[3] Imprevistos');
@@ -206,7 +206,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('.tk-ck').tap(); await W(300);   // conclui sem começar
   s = await st(); check(s.tasks.find(t => t.title === 'Cobrar relatório').status === 'concluida', 'botão ✓ conclui a tarefa');
   check(await p.locator('.task', { hasText: 'Cobrar relatório' }).count() === 0, 'tarefa concluída sai da lista de abertas');
-  await go('dashboard'); await tap('[data-k=hjFeitas]'); check((await p.textContent('[data-k=hjFeitas] .hj-n')) === '1' && await p.locator('.task.concluida').count() === 1, 'e aparece em Hoje, em "Concluídas hoje"');
+  await go('dashboard'); await tap('[data-k=hjFeitas]'); check(+(await p.textContent('[data-k=hjFeitas] .hj-n')) === await p.locator('.hj-dobra .task').count() && await p.locator('.task.concluida').count() === 1, 'e aparece em Hoje, em "Concluídas hoje"');
   await p.locator('.task.concluida').first().locator('[data-act=tkSet][data-s=pendente]').tap(); await W(300);
   s = await st(); check(s.tasks.find(t => t.title === 'Cobrar relatório').status === 'pendente', 'botão ↶ reabre a tarefa');
   await go('tarefas');
@@ -216,11 +216,11 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   // Fase 3: antes o ▶ das outras ficava apagado e "Uma tarefa por vez" barrava a segunda
   await p.locator('.task', { hasText: 'Outra tarefa' }).locator('.tk-ini').tap(); await W(300);
   check((await st()).tasks.filter(t => t.status === 'andamento').length === 2 && await p.locator('.task', { hasText: /Outra tarefa|Conferir estoque/ }).count() === 0 && (await p.locator('.toast').last().textContent()).includes('agora está em Hoje'), 'começou em Tarefas: passa para Hoje, e o aviso diz isso');
-  await tap('.toast .link'); check(await p.locator('.hj-ag:has-text("Em execução")').count() === 2, 'duas tarefas em execução ao mesmo tempo, as duas destacadas');
+  await tap('.toast .link'); check(await p.locator('.hj-lista .task.andamento').count() === 2, 'duas tarefas em execução ao mesmo tempo, as duas destacadas');
   await overflow('15-duas-em-execucao');
   await p.evaluate(() => { S.tasks = S.tasks.filter(t => t.id !== 'outra'); commit(); }); await W(300);
-  const run = p.locator('.hj-ag', { hasText: 'Conferir estoque' });
-  check(await run.count() === 1 && (await run.textContent()).includes('Em execução'), 'tarefa em execução fica em Agora, no topo de Hoje');
+  const run = p.locator('.hj-lista .task', { hasText: 'Conferir estoque' });
+  check(await run.count() === 1 && (await run.textContent()).includes('em execução'), 'tarefa em execução aparece destacada na lista de Hoje');
   check(await run.locator('.tk-ck.and[data-s=concluida]').count() === 1, 'na tarefa em execução o mesmo botão vira ✓ (concluir)');
   check(await run.locator('.tk-pausa').isVisible(), 'botão "Pausar" à vista na tarefa em execução');
   await run.locator('.tk-pausa').tap(); await W(300);
@@ -230,7 +230,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await overflow('16-pausada');
   await pau.locator('.tk-retoma').tap(); await W(300);
   check((await st()).tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', '"Retomar" volta a executar');
-  await go('dashboard'); await p.locator('.hj-ag', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
+  await go('dashboard'); await p.locator('.hj-lista .task', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
   check(await p.locator('.sheet-item:has-text("Cancelar")').count() === 0 && await p.locator('.sheet-item:has-text("Pausar ou reagendar")').count() === 1, '⋯ não tem mais Cancelar: tem "Pausar ou reagendar"');
   await tap('.sheet-item:has-text("Pausar ou reagendar")'); await W(300);
   check(await p.locator(`${M} .rg-pausa`).count() === 1 && await p.locator(`${M} .rg-op`).count() >= 3, 'opções: só pausar, mais tarde hoje e outro dia');
@@ -240,12 +240,12 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   check(re.status === 'pendente' && re.dueDate === (await p.evaluate(() => U.addDays(U.today(), 1))), '"Amanhã" pausa e passa a tarefa para amanhã (ela continua na lista)');
   await tap('.toast:has-text("Reagendada") .link'); await W(300);
   check((await st()).tasks.find(t => t.title === 'Conferir estoque').status === 'andamento', '"Desfazer" volta como estava');
-  await p.locator('.hj-ag', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
+  await p.locator('.hj-lista .task', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300);
   await p.keyboard.press('Escape'); await W(300);
   await go('tarefas'); await p.fill('[data-input=tkSearch]', 'estoque'); await W(500); check(await p.locator('.task').count() === 1, 'busca');
   await p.fill('[data-input=tkSearch]', ''); await W(500);
-  await go('dashboard'); await p.locator('.hj-ag', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300); await tap('.sheet-item.danger:has-text("Excluir")'); await tap(`${M} [data-yes]`);
-  check(await p.locator('.hj-ag, .task', { hasText: 'Conferir estoque' }).count() === 0, 'excluir tarefa');
+  await go('dashboard'); await p.locator('.hj-lista .task', { hasText: 'Conferir estoque' }).locator('[data-act=tkMore]').tap(); await W(300); await tap('.sheet-item.danger:has-text("Excluir")'); await tap(`${M} [data-yes]`);
+  check(await p.locator('.task', { hasText: 'Conferir estoque' }).count() === 0, 'excluir tarefa');
 
   console.log('\n[5] Calendário (Início) e botão +');
   await go('semanal'); check(await p.locator('.timeline').count() === 1, 'endereço antigo #semanal abre a linha do tempo em Hoje');
@@ -339,8 +339,8 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await go('tarefas'); await tap('#fab'); await p.evaluate(() => __fire('backButton')); await W(300);
   check(await p.locator('.modal-wrap').count() === 0, 'voltar fecha formulário');
   await p.evaluate(() => __fire('backButton')); await W(300); check(await p.evaluate(() => location.hash) === '#dashboard', 'voltar → tela inicial');
-  await p.evaluate(() => { App.ui.hjTl = false; App.render(); }); await tap('.hj-tl-h'); await p.evaluate(() => __fire('backButton')); await W(300);
-  check(await p.locator('.timeline').count() === 0 && await p.locator('.in-topo').count() === 1, 'voltar com a linha do tempo aberta só recolhe ela (depois é que sai do app)');
+  await p.evaluate(() => { App.ui.hjTl = false; App.render(); }); await tap('.in-modo .in-tab >> nth=1'); await p.evaluate(() => __fire('backButton')); await W(300);
+  check(await p.locator('.timeline').count() === 0 && await p.locator('.in-topo').count() === 1, 'voltar em Horários só volta para a Lista (depois é que sai do app)');
   await go('agenda'); const progBefore = (await dayProgressText()).replace(/\s+/g, ' ').trim();
   await p.reload(); await W(600); await go('tarefas');
   check(await p.locator('.task', { hasText: 'Cobrar relatório' }).count() === 1, 'dados preservados ao reabrir o app');

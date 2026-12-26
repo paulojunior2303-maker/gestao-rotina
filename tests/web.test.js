@@ -36,12 +36,12 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await go('agenda');
   assert(await p.locator('.in-topo').count() === 1 && await p.locator('.timeline').count() === 1 && await p.evaluate(() => location.hash) === '#dashboard', 'endereço antigo #agenda abre a linha do tempo em Hoje');
   assert(await p.locator('#fab').isVisible(), 'botão flutuante + visível em Hoje');
-  assert(await p.locator('.blk').count() === 12, 'agenda inicial tem 12 blocos (intervalo fixo)');
-  await p.locator('.blk:not(.blk-it)').first().locator('[data-s=concluida]').click(); await p.waitForTimeout(150);
+  assert(await p.locator('.hj-ev.t-rotina').count() === 11, 'Horários traz as 11 atividades da rotina (fora o intervalo)');
+  await p.locator('.hj-ev.t-rotina').first().locator('[data-s=concluida]').click(); await p.waitForTimeout(150);
   let s = await state(); const tk = Object.keys(s.days)[0];
   assert(s.days[tk].find(b => b.title.startsWith('Abertura')).status === 'concluida', 'concluir bloco persiste no LocalStorage');
   // editar Acompanhamento operacional 09:00-10:30 -> 09:00-11:00 com deslocamento
-  await p.locator('.blk-body', { hasText: 'Acompanhamento operacional' }).click(); await p.waitForTimeout(200);
+  await p.locator('.hj-ev .tk-body', { hasText: 'Acompanhamento operacional' }).click(); await p.waitForTimeout(200);
   await fill('end', '11:00'); await submit();
   s = await state(); const day = s.days[tk]; const f = t => day.find(b => b.title === t);
   assert(f('Atividades administrativas').start === '11:00' && f('Atividades administrativas').end === '12:00', 'atividade seguinte deslocada para 11:00–12:00');
@@ -50,7 +50,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   assert(f('Gestão de projetos').start === '13:30', 'blocos da tarde deslocados em sequência');
   assert(f('Fechamento do expediente').end === '18:30', 'último bloco ultrapassa a saída (alerta esperado)');
   // mover último para próximo dia útil
-  await p.locator('.blk', { hasText: 'Fechamento do expediente' }).locator('[data-act=agMore]').click(); await p.waitForTimeout(200);
+  await p.locator('.hj-ev', { hasText: 'Fechamento do expediente' }).locator('[data-act=agMore]').click(); await p.waitForTimeout(200);
   await p.click('.sheet-item:has-text("Mover para o próximo dia útil")'); await p.waitForTimeout(200);
   s = await state();
   assert(!s.days[tk].find(b => b.title === 'Fechamento do expediente'), 'bloco removido do dia atual');
@@ -59,7 +59,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await p.evaluate(() => Actions.agNew()); await p.waitForTimeout(250);
   await fill('title', 'Visita técnica cliente X'); await fill('start', '07:00'); await fill('end', '07:30');
   await p.selectOption('.modal-wrap.open [name=category]', 'campo'); await submit();
-  assert(await p.locator('.blk', { hasText: 'Visita técnica cliente X' }).count() === 1, 'nova atividade criada');
+  assert(await p.locator('.hj-ev', { hasText: 'Visita técnica cliente X' }).count() === 1, 'nova atividade criada');
   // validação horário inválido
   await p.evaluate(() => Actions.agNew()); await p.waitForTimeout(250);
   await fill('title', 'x'); await fill('start', '10:00'); await fill('end', '09:00'); await submit();
@@ -103,7 +103,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await p.selectOption('.modal-wrap.open [name=priority]', 'alta'); await submit();
   assert(await p.locator('.task').count() === 0, 'tarefa vencida não fica em Tarefas');
   await go('dashboard');
-  assert(await p.locator('.fc-it .dl-late').count() === 1, 'tarefa vencida exibe alerta Atrasada em Hoje (alta: no Foco)');
+  assert(await p.locator('.hj-atr .dl-late').count() === 1, 'tarefa vencida exibe alerta Atrasada em Hoje, na faixa vermelha');
   await p.evaluate(() => { S.tasks.find(x => x.title === 'Cobrar relatório do técnico').dueDate = '2026-11-25'; commit(); }); await go('tarefas');
   await p.evaluate(() => Tasks.form(null)); await p.waitForTimeout(200);
   await fill('title', 'Atualizar planilha de materiais'); await fill('dueDate', '2026-12-20'); await fill('dueTime', '10:00'); await submit();
@@ -115,13 +115,13 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   assert(await p.locator('.task').count() === 1 && await p.evaluate(() => document.activeElement.dataset.input) === 'tkSearch', 'busca filtra e mantém o foco');
   await p.fill('[data-input=tkSearch]', ''); await p.waitForTimeout(500);
   // Fase 3 (issue #2): antes daqui verificava que a tarefa parada não tinha botão de concluir ("Comece a tarefa")
-  await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200);
+  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200);
   assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'concluida', 'um clique no círculo conclui uma tarefa que nunca foi começada');
   await p.locator('.toast', { hasText: 'Tarefa concluída' }).last().locator('.link').click(); await p.waitForTimeout(200);
   assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'pendente', '"Desfazer" volta como estava: sem começar');
-  await p.locator('.task, .fc-it', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=andamento]').click(); await p.waitForTimeout(200);
+  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=andamento]').click(); await p.waitForTimeout(200);
   assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'andamento', '▶ continua existindo para quem quer começar');
-  await go('dashboard'); await p.locator('.hj-ag', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200); await go('tarefas');
+  await go('dashboard'); await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200); await go('tarefas');
   s = await state();
   assert(s.tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'concluida' && s.tasks.find(t => t.title === 'Cobrar relatório do técnico').completedAt, 'concluir tarefa registra data de conclusão');
   await p.click('[data-act=tkStatusF][data-v=concluida]'); await p.waitForTimeout(150);

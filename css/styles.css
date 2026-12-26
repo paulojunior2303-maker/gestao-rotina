@@ -166,8 +166,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .teste-tag { order: 10; font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 3px 9px; border-radius: 99px; background: #e3a043; color: #2a1a04; }
 body.canal-teste .topbar { box-shadow: inset 0 3px 0 #e3a043; }
 .view { padding: 28px 36px 110px; display: flex; flex-direction: column; gap: 20px; max-width: 1360px; width: 100%; }
-.view.enter { animation: viewIn .26s var(--ease); }
-@keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* ---------- Componentes básicos ---------- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 18px 20px; box-shadow: var(--shadow); min-width: 0; }
@@ -1448,21 +1446,7 @@ body.intro .day-card { animation-delay: .14s; }
 /* Botão ⚠ de imprevisto ao lado da busca, na tela Tarefas */
 
 /* ---- Prioridade (pedido do usuário: as importantes não se perdem no meio das simples) ----
-   Foco de hoje (até 3, no topo de Tarefas e do Início), troca "Por dia / Por prioridade" e as de prioridade baixa recolhidas. */
-.tk-foco { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 18px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface) 70%);
-  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent); }
-.fc-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 2px 2px; }
-.fc-h > span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--lilac); }
-.fc-h small { font-size: 12px; color: var(--muted); }
-.fc-it { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 13px; background: var(--surface-2);
-  box-shadow: inset 3px 0 0 var(--fx, var(--yellow)); }
-.fc-it.p-urgente { --fx: var(--red); }
-.fc-body { flex: 1; min-width: 0; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
-.fc-body strong { font-weight: 600; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
-.fc-body small { font-size: 12.5px; color: var(--muted); }
-.fc-body .tk-prio { margin: 0; font-size: 12.5px; font-weight: 650; }
-.fc-mais { align-self: flex-start; border: 0; background: none; color: var(--lilac); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 4px; min-height: 36px; cursor: pointer; }
+   Foco de hoje (até 3, marcadas na própria lista), troca "Por dia / Por prioridade" e as de prioridade baixa recolhidas. */
 .tk-visao { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); align-self: flex-start; }
 .tk-visao button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .tk-visao button.on { background: var(--surface-3); color: var(--text); }
@@ -1489,22 +1473,8 @@ body.intro .day-card { animation-delay: .14s; }
 .in-dia { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .in-dia b { font-family: var(--font-d); font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
 .in-dia small { font-size: 13px; color: var(--muted); }
-.in-carga { display: flex; flex-wrap: wrap; column-gap: 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0 2px; }
-.in-carga button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
-.in-carga b { font-family: var(--font-d); font-size: 18px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
-.in-carga .r, .in-carga .r b { color: var(--red-text); }
 .in-painel { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 /* Hoje: uma coluna no celular; no computador, agora e foco de um lado e a lista do outro */
-.hj, .hj-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.hj-agora { display: flex; flex-direction: column; gap: 8px; }
-.hj-ag { display: flex; align-items: center; gap: 13px; padding: 14px 12px 14px 14px; border-radius: 16px; background: color-mix(in srgb, var(--primary) 18%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent); }
-.hj-ag.prox { background: var(--surface); border-color: var(--border); }
-.hj-ag.oc { background: color-mix(in srgb, var(--red) 14%, var(--surface)); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
-.hj-ag-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
-.hj-ag-tx strong { font-size: 16.5px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.hj-ag-tx small { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.hj-tag { font-size: 12px; font-weight: 650; color: var(--tinta-roxa); }
-.hj-ag.prox .hj-tag { color: var(--muted); } .hj-ag.oc .hj-tag { color: var(--red-text); }
 .hj-ic { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: var(--muted); }
 .hj-dobra-b { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .hj-dobra-b:hover { border-color: var(--border-strong); }
@@ -1518,9 +1488,7 @@ body.intro .day-card { animation-delay: .14s; }
   .in-topo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 32px; }
   .in-tabs { grid-column: 1 / -1; width: 300px; }
   .in-data { gap: 16px; } .in-dia { flex: none; }
-  .in-carga { border: 0; column-gap: 28px; }
   .hj { max-width: 760px; }
-  .hj.duas { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; align-items: start; }
   .hj-lista .tk-grp:first-child { padding-top: 0; }
 }
 
@@ -1544,7 +1512,6 @@ body.intro .day-card { animation-delay: .14s; }
 .cap-novos s { color: var(--muted); }
 .cap-opts .cap-det { align-self: flex-start; min-height: 44px; padding: 0; }
 .cap-opts .cap-chip { min-height: 44px; }
-.hj-ag .oc-btn { flex: none; min-height: 44px; }
 
 /* Triagem da caixa de entrada: Hoje · Amanhã · Semana · Arquivar numa linha só, embaixo da tarefa */
 .task:has(.tk-tri) { flex-wrap: wrap; }
@@ -1599,23 +1566,8 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 
 .cfg-g .row-actions + p, .cfg .row-actions + p { margin-top: 10px; }
 @media (min-width: 901px) { .tk-tri { flex-wrap: wrap; } .tk-col .tk-tri { padding-left: 0; } .tk-col .tk-tri button { padding: 4px 9px; } }
-.hj-tag .dl-late { background: none; padding: 0; }   /* selo "atrasada" no cartão Agora/Próxima: só a cor */
 
 /* Hoje: linha do tempo (fechada, os próximos; aberta, o dia inteiro) */
-.hj-tl { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); scroll-margin-top: 76px; }
-.hj-tl-h { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.hj-tl-h > .ic { flex: none; color: var(--muted); }
-.hj-tl-h span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.hj-tl-h strong { font-size: 14.5px; font-weight: 600; }
-.hj-tl-h small { font-size: 12.5px; color: var(--muted); }
-.hj-tl-h em { flex: none; font-style: normal; font-size: 13px; font-weight: 600; color: var(--tinta-roxa); }
-.hj-tl-i { display: flex; align-items: baseline; gap: 12px; margin: 0 14px; padding: 9px 0 9px 11px; border-top: 1px solid var(--line); font-size: 14px; position: relative; }
-.hj-tl-i::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: var(--c); }
-.hj-tl-i b { flex: none; min-width: 42px; font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.hj-tl-i span { min-width: 0; overflow-wrap: anywhere; }
-.hj-tl-i small { margin-left: 8px; font-size: 12.5px; color: var(--muted); }
-.hj-tl .gc-aviso { margin: 0 14px; }
-.hj-tl .ag-day { padding: 4px 12px 14px; }
 .hj-dobra .ag-day { padding-top: 10px; }
 .ag-btns { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 .ag-btns p { flex: 1 1 140px; margin: 0; }
@@ -1632,4 +1584,26 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 .task.prevista { background: none; border-style: dashed; }
 #mes-dia { scroll-margin-top: 76px; }
 /* Agora: no celular, Pausar fica só com o ícone (o nome da tarefa precisa do espaço; o ⋯ tem o resto) */
-@media (max-width: 900px) { .hj-ag .tk-pausa span { display: none; } .hj-ag .tk-pausa { min-width: 44px; justify-content: center; padding-inline: 0; } }
+
+/* Hoje numa lista só: resumo e modo numa linha, atrasadas com faixa vermelha, a próxima destacada no próprio lugar */
+.hj { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.in-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.in-resumo { margin: 0; padding: 0 2px; font-size: 14px; color: var(--text-2); }
+.in-resumo b { font-family: var(--font-d); font-size: 18px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
+.in-resumo .r, .in-resumo .r b { color: var(--red-text); }
+.in-tabs.in-modo { width: 184px; flex: none; }
+.in-modo .in-tab { font-size: 14px; }
+.hj-tag { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: 1px; }
+.hj-tag b { font-weight: 600; color: var(--text-2); }
+.hj-tag em { font-style: normal; font-weight: 650; color: var(--tinta-roxa); }
+.hj-atr { box-shadow: inset 3px 0 0 var(--red); border-radius: 3px; padding-left: 11px; margin-bottom: 10px; }
+.hj-lista .hj-ev { align-items: flex-start; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 13px 10px 13px 14px; margin: 4px 0; }
+.hj-lista .hj-ev.t-intervalo { background: none; border-style: dashed; }
+.hj-lista .task.agora, .hj-lista .task.prox { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 38%, transparent); }
+.hj-lista .task.agora .tk-title, .hj-lista .task.prox .tk-title { font-weight: 600; font-size: 16px; }
+.tk-em-foco { display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px; color: var(--tinta-roxa); font-weight: 600; }
+.ag-it { position: relative; display: flex; flex-direction: column; }
+.ag-it > .task { flex: 1; margin: 0; }
+.ag-it > .badge { position: absolute; top: 10px; right: 52px; }
+.hj-lista .ag-day { gap: 8px; padding: 4px 0; }
+@media (max-width: 900px) { .hj-lista .tk-pausa span { display: none; } .hj-lista .tk-pausa { min-width: 44px; justify-content: center; padding-inline: 0; } }

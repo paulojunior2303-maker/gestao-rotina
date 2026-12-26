@@ -52,15 +52,15 @@ Views.imprevistos = {
 
 const Occ = {
   /* Quadro de imprevistos em destaque (pedido do usuário: imprevisto vem antes de tudo).
-     Fica no topo de Hoje, só quando há imprevisto aberto. fora: os que a tela já mostra em Agora. Registrar é pelo botão Imprevisto, logo acima, ou pelo "+". */
-  /* Imprevisto ainda aberto por trás de uma atividade da agenda. Em Hoje ele aparece uma vez só: em Agora ou no quadro vermelho */
+     Fica no topo de Hoje, só quando há imprevisto aberto. É o único lugar de Hoje em que ele aparece, aberto ou em andamento. Registrar é pelo botão Imprevisto, logo acima, ou pelo "+". */
+  /* Imprevisto ainda aberto por trás de uma atividade da agenda. Em Hoje ele aparece uma vez só, no quadro vermelho */
   aberto(b) { return b.occurrenceId ? S.occurrences.find(o => o.id === b.occurrenceId && OPEN(o.status)) : null; },
   emAndamento(exceto) { return S.occurrences.find(o => o.status === 'andamento' && o.id !== exceto); },
-  painel(fora = new Set()) {
-    const abertos = S.occurrences.filter(o => OPEN(o.status) && !fora.has(o.id)).sort((a, b) => (b.status === 'andamento') - (a.status === 'andamento') || (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+  painel() {
+    const abertos = S.occurrences.filter(o => OPEN(o.status)).sort((a, b) => (b.status === 'andamento') - (a.status === 'andamento') || (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
     if (!abertos.length) return '';
-    const mais = S.occurrences.filter(o => OPEN(o.status)).length > abertos.length ? 'Mais ' : '';   // o outro está em Agora
     const ha = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.floor(m / 1440)} d`; };
+    const prazo = b => { const f = U.toMin(b.end) - U.nowMin(); return f > 0 ? `, termina em ${U.fmtDur(f)}` : `, passou ${U.fmtDur(Math.max(1, -f))} do previsto`; };
     const card = o => {
       const run = o.status === 'andamento';
       const sch = o.scheduled && o.scheduled.date ? (S.days[o.scheduled.date] || []).find(b => b.id === o.scheduled.blockId) : null;
@@ -68,14 +68,14 @@ const Occ = {
         <div class="oc-info" data-act="occEdit" data-id="${o.id}">
           <span class="oc-tag">${run ? '<i class="run-dot"></i>resolvendo agora' : 'imprevisto'}</span>
           <strong>${U.esc(o.title)}${H.demo(o)}</strong>
-          <small>${o.createdAt ? 'registrado ' + ha(o.createdAt) : U.fmtShort(o.date) + (o.time ? ' ' + o.time : '')}${o.responsible ? ' · ' + U.esc(o.responsible) : ''}${sch ? ` · na agenda ${sch.start}–${sch.end}` : ''}</small>
+          <small>${o.createdAt ? 'registrado ' + ha(o.createdAt) : U.fmtShort(o.date) + (o.time ? ' ' + o.time : '')}${o.responsible ? ' · ' + U.esc(o.responsible) : ''}${sch ? ` · ${sch.start} – ${sch.end}${run && o.scheduled.date === U.today() ? prazo(sch) : ''}` : ''}</small>
         </div>
         <div class="oc-acoes">${run
           ? `<button class="oc-btn ghost" data-act="occStatus" data-id="${o.id}" data-s="pendente" aria-label="Pausar"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg></button><button class="oc-btn ok" data-act="occStatus" data-id="${o.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>`
           : `<button class="oc-btn go" data-act="occComecar" data-id="${o.id}">${U.icon('play', 14)} Começar</button>`}</div>
       </div>`;
     };
-    return `<section class="oc-painel"><div class="oc-h"><span>${U.icon('alert', 15)} ${mais}${U.plural(abertos.length, 'imprevisto aberto', 'imprevistos abertos')}</span></div>${abertos.map(card).join('')}</section>`;
+    return `<section class="oc-painel"><div class="oc-h"><span>${U.icon('alert', 15)} ${U.plural(abertos.length, 'imprevisto aberto', 'imprevistos abertos')}</span></div>${abertos.map(card).join('')}</section>`;
   },
   /* Começar um imprevisto: vai para a agenda AGORA (30 min, empurrando o resto) e pausa todas as tarefas em execução.
      O aviso diz quantas e quais pausaram; "Desfazer" devolve tarefas, agenda e imprevistos como estavam. */

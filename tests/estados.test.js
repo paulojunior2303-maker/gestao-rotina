@@ -20,7 +20,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const run = await ck('c');
   check(run.svg.includes(play) && !run.svg.includes(certo) && /rgba\(0, 0, 0, 0\)none/.test(run.bg), 'em execução: ▶ no círculo, sem ✓ e sem preenchimento de concluída');
   check(/em execução/i.test(run.rot) && /concluir/i.test(run.rot), `o leitor de tela diz o estado e o que o toque faz: ${run.rot}`);
-  const linha = async id => (await txt(`.task:has([data-act=tkEdit][data-id=${id}]), .hj-ag:has([data-act=tkEdit][data-id=${id}])`)).toLowerCase();
+  const linha = async id => (await txt(`.task:has([data-act=tkEdit][data-id=${id}])`)).toLowerCase();
   check((await linha('c')).includes('em execução · começou agora'), `logo ao começar: ${await linha('c')}`);
   check(!/começou|há/.test(await linha('velha')), 'a que já estava em execução antes desta versão não ganha tempo inventado');
   await anda(12); check((await linha('c')).includes('em execução há 12 min'), 'o tempo anda sozinho: há 12 min');
@@ -29,19 +29,18 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.click('.tk-retoma[data-id=c]'); await W(); await anda(3);
   check((await linha('c')).includes('em execução há 15 min'), 'retomar continua a conta (12 + 3)');
   await ir('dashboard');
-  check((await p.locator('.hj-ag', { hasText: 'Tarefa c' }).textContent()).replace(/\s+/g, ' ').includes('Em execução há 15 min'), 'em Hoje também');
+  check((await p.locator('.hj-lista .task', { hasText: 'Tarefa c' }).textContent()).replace(/\s+/g, ' ').includes('em execução há 15 min'), 'em Hoje também');
   await p.locator('.tk-ck[data-id=c]').first().click(); await W();
   check(await p.evaluate(() => S.tasks.find(x => x.id === 'c').status) === 'concluida', 'o círculo com ▶ continua concluindo em 1 toque');
   await p.click('#toast-root button'); await W();
-  check((await p.locator('.hj-ag', { hasText: 'Tarefa c' }).textContent()).includes('há 15 min'), 'Desfazer conclusão devolve com o tempo');
+  check((await p.locator('.hj-lista .task', { hasText: 'Tarefa c' }).textContent()).includes('há 15 min'), 'Desfazer conclusão devolve com o tempo');
   // Pausada que vira a Próxima
   await p.evaluate(() => { const x = S.tasks.find(y => y.id === 'a'); Tasks.setStatus(x, 'andamento'); commit(); }); await anda(5);
   await p.evaluate(() => { Actions.tkPausar({ id: 'a' }); }); await W();
-  const px = await txt('.hj-ag.prox');
-  check(px.includes('Tarefa a') && px.includes('pausada'), `pausada também no cartão Próxima: ${px}`);
+  const px = await txt('.hj-lista .task.prox');
+  check(px.includes('Tarefa a') && px.includes('pausada'), `pausada também na Próxima: ${px}`);
   check(await p.locator('#view [data-act=tkEdit][data-id=a]').count() === 1, 'a Próxima não aparece de novo na lista do dia');
-  check((await txt('.tk-grp.g-hoje')).startsWith('Resto de hoje'), '…e a lista diz que é o resto');
-  check((await ck('c', '.hj-agora')).svg.includes(play), 'em execução com ▶ no círculo também em Agora');
+  check((await ck('c', '.hj-lista')).svg.includes(play), 'em execução com ▶ no círculo também em Hoje');
   await p.evaluate(() => { S.tasks.find(y => y.id === 'a').dueDate = U.addDays(U.today(), 1); commit(); Agenda.abrir(U.addDays(U.today(), 1)); }); await W();
   check((await txt('.calx-it[data-id=a]')).includes('pausada'), 'Mês: mesmos sinais');
   // Concluída e tarefa que se repete

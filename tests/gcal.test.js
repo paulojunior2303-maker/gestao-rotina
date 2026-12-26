@@ -149,10 +149,10 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   check(await p.evaluate(() => Cal.itemsOn('2026-11-11').filter(i => i.label === 'Tarefa minha').length) === 1, 'o que o app enviou não volta repetido');
   check(await p.evaluate(() => !JSON.stringify(S).includes('Dentista') && !JSON.stringify(Fire.split(S)).includes('Dentista')), 'os eventos do Google não entram nos dados, na conta nem no backup');
   await p.evaluate(() => App.go('dashboard')); await W(p);
-  check(/Próxima[\s\S]*Dentista/.test(await p.textContent('.hj-agora')) && (await p.textContent('#hj-tl')).includes('<img'), 'Hoje: o próximo compromisso pode ser do Google');
+  check(/Próxima[\s\S]*Dentista/.test(await p.textContent('.task.prox')) && (await p.textContent('.hj-lista')).includes('<img'), 'Hoje: o próximo compromisso pode ser do Google');
   check(!(await p.evaluate(() => window.__xss)), 'texto vindo do Google nunca vira código');
   await p.screenshot({ path: OUT + '/gcal-2-hoje.png' });
-  await p.tap('.hj-agora [data-act=gcView]'); await W(p);
+  await p.tap('.task.prox [data-act=gcView]'); await W(p);
   check(/Dentista[\s\S]*10:00[\s\S]*11:30[\s\S]*Rua <b>A<\/b>/.test(await p.textContent(M)) && /google\.com\/calendar/.test(await p.getAttribute(`${M} a[target=_blank]`, 'href')), 'tocar abre os detalhes, com "Abrir no Google"');
   check(await p.locator(`${M} input, ${M} [data-ed]`).count() === 0, 'só leitura: não dá para editar daqui');
   await p.keyboard.press('Escape'); await W(p);

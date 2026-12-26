@@ -256,19 +256,19 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // ---- Tudo aparece na Agenda e no Calendário de hoje
   await go('dashboard'); await p.evaluate(() => { App.ui.hjTl = true; App.render(); }); await W();
   const hjTxt = await p.textContent('.hj'), agTxt = await p.textContent('.timeline');
-  check(hjTxt.split('Ligar para fornecedor').length === 2 && agTxt.includes('16:15 – 16:30') && !agTxt.includes('Ligar para fornecedor'), 'Hoje mostra a tarefa com horário uma vez; a linha do tempo só diz que 16:15–16:30 está ocupado');
-  check(!hjTxt.includes('Organizar o almoxarifado') && (await p.textContent('.g-atrasadas ~ .task')).includes('Relatório atrasado'), 'Hoje mostra a atrasada; a sem data fica em Tarefas');
+  check(hjTxt.split('Ligar para fornecedor').length === 2 && agTxt.includes('16:15 – 16:30') && agTxt.includes('Ligar para fornecedor'), 'Horários mostra a tarefa uma vez, com nome e horário');
+  check(!hjTxt.includes('Organizar o almoxarifado') && (await p.textContent('.hj-atr .task')).includes('Relatório atrasado'), 'Hoje mostra a atrasada; a sem data fica em Tarefas');
   await p.screenshot({ path: OUT + '/captura-agenda-tarefas.png', fullPage: true });
   // Fase 3 (issue #2): antes o imprevisto em andamento impedia começar ("Resolva primeiro o imprevisto"); agora só avisa
   const ocRun = await p.evaluate(() => (S.occurrences.find(o => o.status === 'andamento') || {}).title || '');
-  check(ocRun && await p.locator('.hj-ag.oc').count() === 1, 'imprevisto em andamento aparece em destaque no topo de Hoje');
+  check(ocRun && await p.locator('.oc-card.run').count() === 1, 'imprevisto em andamento aparece em destaque no topo de Hoje');
   await p.tap('.task:has-text("Relatório atrasado") .tk-ini'); await W();
-  check((await st()).tasks.find(x => x.id === 'atr1').status === 'andamento' && await p.locator('.hj-ag:has-text("Relatório atrasado")').count() === 1, 'com imprevisto em andamento, ▶ em Hoje começa a tarefa e ela vai para Agora');
+  check((await st()).tasks.find(x => x.id === 'atr1').status === 'andamento' && await p.locator('.task.andamento:has-text("Relatório atrasado")').count() === 1, 'com imprevisto em andamento, ▶ em Hoje começa a tarefa e ela fica destacada');
   check((await p.locator('.toast').last().textContent()).includes(`O imprevisto “${ocRun}” continua aberto`), '…e o aviso curto só lembra do imprevisto');
-  await p.tap('.hj-ag:has-text("Relatório atrasado") .tk-ck'); await W();
+  await p.tap('.task:has-text("Relatório atrasado") .tk-ck'); await W();
   s = await st();
   check(s.tasks.find(x => x.id === 'atr1').status === 'concluida' && s.occurrences.some(o => o.status === 'andamento'), 'círculo em Hoje conclui a tarefa com o imprevisto ainda aberto');
-  await p.tap('.hj-ag.oc [data-act=occStatus][data-s=concluida]'); await W();
+  await p.tap('.oc-card [data-act=occStatus][data-s=concluida]'); await W();
   check(!(await p.textContent('.hj')).includes('Relatório atrasado'), 'tarefa atrasada concluída sai de hoje');
   // Outro dia: a tarefa aparece no Mês, com ▶ e círculo afastados
   await p.evaluate(() => { const x = S.tasks.find(t => t.title.includes('Ligar para fornecedor')); x.dueDate = '2026-11-12'; commit(); Agenda.abrir('2026-11-12'); }); await W();

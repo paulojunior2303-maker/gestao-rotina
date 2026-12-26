@@ -98,7 +98,7 @@ const Cal = {
           <span class="calx-it-main"><span class="calx-it-title">${U.esc(i.label)}${H.demo(i)}</span><small>${this.sub(i)}</small></span>
           ${i.task ? this.check(i) : U.icon('right', 15)}</div>`).join('')}</div>`
         : `<p class="calx-empty muted small">${D.isWorkday(k) ? 'Nada marcado para este dia.' : 'Dia livre. Nada marcado.'} Toque em <strong>+</strong> para adicionar.</p>`}
-      ${ag.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="mesRot" aria-expanded="${on}">${U.icon('clock', 17)}<span><strong>Rotina do dia</strong><small>${!prog.total ? 'Só a atividade de exemplo' : `${U.plural(prog.total, 'atividade')}${prog.done ? ` · ${prog.pct}% concluído` : ''}`}</small></span>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? Agenda.linhaTempo(k, { eventos: false }) : ''}</div>` : ''}
+      ${ag.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="mesRot" aria-expanded="${on}">${U.icon('clock', 17)}<span><strong>Rotina do dia</strong><small>${!prog.total ? 'Só a atividade de exemplo' : `${U.plural(prog.total, 'atividade')}${prog.done ? ` · ${prog.pct}% concluído` : ''}`}</small></span>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? Agenda.linhaTempo(k) : ''}</div>` : ''}
     </div>`;
   },
 };
@@ -112,7 +112,7 @@ Object.assign(Actions, {
     App.render();
   },
   calToday() { const s = Cal.st(); s.anchor = s.sel = U.today(); App.render(); },
-  /* Botão "+": anotação rápida no dia escolhido (tarefa ou imprevisto). Reunião, feedback e relatório ficam em Gravações; o intervalo, na linha do tempo de Hoje. */
+  /* Botão "+": anotação rápida no dia escolhido (tarefa ou imprevisto). Reunião, feedback e relatório ficam em Gravações; o intervalo, em Hoje → Horários. */
   quickAdd({ k }) { Capture.open({ k: k || U.today() }); },
 });
 

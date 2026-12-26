@@ -58,7 +58,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[1] Telas enxutas');
   check(await p.locator('.teste-tag', { hasText: 'TESTE' }).count() === 1, 'marca TESTE no topo (dados separados)');
-  check(await p.locator('.in-topo').count() === 1 && await p.locator('.in-tab, .cal-home, .gv-rec-big, .gv-rel-btn, .gv-att').count() === 0, 'abre em Hoje, sem calendário nem gravações');
+  check(await p.locator('.in-topo').count() === 1 && await p.locator('.cal-home, .gv-rec-big, .gv-rel-btn, .gv-att').count() === 0, 'abre em Hoje, sem calendário nem gravações');
   await tap('#bottom-nav a[href="#tarefas"]'); await tap('.in-tab[data-v=mes]');
   check(await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'Tarefas → Mês é o calendário do mês inteiro');
   await fits('Calendário'); await p.screenshot({ path: OUT + '/enxuto-1-calendario.png' });

@@ -50,9 +50,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // Selo em todas as listas
   const selo = s => p.locator(`${s} .tk-rep`).first().textContent().then(t => t.trim());
   await p.evaluate(() => { const x = S.tasks.find(y => y.title === 'Regar as plantas'); x.dueTime = '16:00'; x.dur = 15; S.tasks.push({ id: 'imp', title: 'Backup', priority: 'alta', status: 'pendente', dueDate: U.today(), repeat: 'dias', repeatDias: [1, 5], createdAt: '' }, { id: 'sx', title: 'Reunir notas', priority: 'media', status: 'pendente', dueDate: U.today(), repeat: 'semanal', createdAt: '' }); App.ui.taskF = null; commit(); }); await W();
-  check(await selo('.hj-ag.prox') === 'todo dia' && await selo('.tk-foco') === 'seg e sex' && await selo('.hj-lista') === 'toda sexta', 'Hoje: Próxima, Foco e lista com selo curto');
+  check(await selo('.task.prox') === 'todo dia' && await selo('.task:has(.tk-em-foco)') === 'seg e sex' && (await p.textContent('.hj-lista')).includes('toda sexta'), 'Hoje: selo curto em todas');
   await p.evaluate(() => Actions.goTasks({ status: 'abertas', period: 'semana' })); await W(); check(await p.locator('.task.prevista .tk-rep').count() >= 2, 'Tarefas, até domingo');
-  await p.evaluate(() => { Agenda.abrir(); }); await W(); check(await p.locator('.timeline .tk-rep').count() === 0, 'a linha do tempo não repete as tarefas');
+  await p.evaluate(() => { Agenda.abrir(); }); await W(); check(await p.locator('.timeline .tk-rep').count() === 1, 'Horários também');
   await p.evaluate(() => { S.tasks.forEach(x => { if (x.repeat) x.dueDate = '2026-11-20'; }); commit(); Agenda.abrir('2026-11-20'); }); await W(); check(await p.locator('.calx-day .calx-list .tk-rep').count() === 4, 'Mês');
   await p.evaluate(() => { S.tasks.forEach(x => { if (x.repeat) x.dueDate = U.today(); }); App.ui.mesRot = false; commit(); }); await W();
 

@@ -18,10 +18,10 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   };
   const p = await nova(393, 873, { isMobile: true, hasTouch: true }), W = (ms = 300) => p.waitForTimeout(ms), txt = async s => (await p.textContent(s)).replace(/\s+/g, ' ').trim();
   // Agenda
-  await p.tap('.hj-tl-h'); await W();
+  await p.tap('.in-modo .in-tab:last-child'); await W();
   check(await p.locator('.rlx, .rail').count() === 0, 'sem relógio e sem régua: só a linha do tempo');
-  const tl = (await p.locator('.timeline .blk-title').allTextContents()).map(x => x.trim());
-  check(tl.join() === 'Conferir chamados,Visita,Jantar' && await p.locator('.timeline .ag-tar').count() === 3, 'rotina e compromissos uma vez só (inclusive fora do expediente); as tarefas entram como horário ocupado');
+  const tl = (await p.locator('.timeline .tk-title').allTextContents()).map(x => x.trim());
+  check(tl.join() === 'Conferir chamados,Tarefa a,Tarefa b,Jantar' && await p.locator('.timeline .ag-tar').count() === 0, `Horários: a mesma lista, com nome, em ordem de hora; o que já foi concluído ou passou fica recolhido no fim: ${tl}`);
   check(await p.locator('.ag-agora').count() === 1, 'a hora atual continua marcada na linha do tempo');
   // As contas do relógio seguem para o widget do Android
   check(await p.evaluate(() => { const w = Widget.dados(); return w.exp.s === 480 && w.exp.e === 1080 && w.dias[0].it.length === 5; }), 'o widget Relógio da agenda recebe os mesmos itens de antes');
