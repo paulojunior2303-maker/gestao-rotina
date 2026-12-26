@@ -101,7 +101,7 @@ Views.dashboard = {
     const vazio = !painel && !temLista ? `<div class="vazio-menor">${H.vazio('Nada para hoje.', eu ? `Pode respirar, ${eu}.` : 'Dia livre.', nCaixa ? 'Se quiser adiantar algo, <button class="link" data-act="tkSemData">abra a Caixa de entrada</button> em Tarefas.' : 'Toque em <strong>+</strong> e escreva o que precisa fazer.')}</div>` : '';
     const lista = `${d.atr.length ? `<div class="hj-atr"><div class="tk-grp g-atrasadas">Atrasadas</div>${L(d.atr)}</div>` : ''}${hora}${d.sem.length ? `<div class="tk-grp g-sem">Sem horário</div>${L(d.sem)}` : ''}`;
     const on = !!App.ui.hjFeitas, soFeitas = d.foi.every(i => i.tipo === 'tarefa' || i.tipo === 'rotina');
-    return `<div class="hj">${painel}${vazio}${GCal.aviso()}${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}
+    return `<div class="hj">${painel}${Caixa.linhaHoje()}${vazio}${GCal.aviso()}${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}
       ${d.foi.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="hjFeitas" aria-expanded="${on}">${U.icon('check', 17)}<span><strong>${soFeitas ? 'Concluídas hoje' : 'Concluídas e já passadas'}</strong></span><b class="hj-n">${d.foi.length}</b>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? `<div class="task-list">${L(d.foi)}</div>` : ''}</div>` : ''}
       ${S.occurrences.length ? `<a class="link hj-hist" href="#imprevistos">Histórico de imprevistos (${U.plural(S.occurrences.filter(o => !OPEN(o.status)).length, 'encerrado')})</a>` : ''}</div>`;
   },
