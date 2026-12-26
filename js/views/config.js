@@ -73,7 +73,7 @@ Views.config = {
       <div class="row-actions"><button class="btn danger" data-act="dataReset">${U.icon('trash', 15)} Apagar todos os dados</button></div>`)}
 
     <section class="cfg-outros cfg" id="cfg-outros"><h2>Outros ajustes</h2><p class="muted small">Cada linha mostra como está hoje. Abra só se quiser mudar.</p>
-    ${dob(!IA.supported() ? 'Não disponível aqui' : IA.key() ? 'Chave cadastrada' : 'Sem chave')('ia', 'IA (Google Gemini)', IA.supported() ? 'Preenche o registro das reuniões a partir da gravação ou das suas anotações. Usa a sua própria chave do Google.' : '', !IA.supported() ? '<p class="muted small">A IA funciona no app Android e no site. No link do Claude ela não está disponível.</p>' : `
+    ${dob(!IA.supported() ? 'Não disponível aqui' : IA.key() ? 'Chave cadastrada' : 'Sem chave')('ia', 'Leitura por IA (Gemini)', IA.supported() ? 'Preenche o registro das reuniões a partir da gravação ou das suas anotações. Usa a sua própria chave do Google.' : '', !IA.supported() ? '<p class="muted small">A IA funciona no app Android e no site. No link do Claude ela não está disponível.</p>' : `
       ${IA.key() ? `<div class="lem-row ok">${U.icon('check', 16)}<span>Chave cadastrada (termina em <strong>${U.esc(IA.key().slice(-4))}</strong>)</span><button class="btn sm" data-act="iaTest">Testar</button><button class="btn sm ghost danger-text" data-act="iaRemove">Remover</button></div>` : ''}
       <form class="ia-key" data-submit="iaSave">
         <label for="ia-key">${IA.key() ? 'Trocar a chave' : 'Chave da API'}</label>

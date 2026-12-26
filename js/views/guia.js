@@ -31,8 +31,8 @@ Views.guia = {
       'Para usar o app enquanto grava, toque em <strong>Continuar gravando e usar o app</strong>. A barra vermelha mostra o tempo; toque nela para voltar à gravação.',
       'No fim, toque em <strong>Encerrar gravação</strong> e diga o assunto da reunião ou com quem foi o feedback. Se estiver com pressa, complete depois.',
     ]), true)}
-    ${sec('audio', 'upload', 'Áudio ou texto do WhatsApp', li([
-      'Em <strong>Gravações → Áudio ou texto</strong>, junte todos os áudios e textos do pedido, na ordem em que foram mandados. As setas mudam a ordem.',
+    ${sec('audio', 'upload', 'Pacote de áudios e textos', li([
+      'Em <strong>Gravações → Montar pacote de áudios e textos</strong>, junte todos os áudios e textos do pedido, na ordem em que foram mandados. As setas mudam a ordem.',
       'O app lê tudo como uma conversa só: se disseram "amanhã" e depois "não, sexta", vale sexta. O que não foi dito, ele não inventa: avisa ou pergunta.',
       'Na revisão, cada item mostra o trecho de onde saiu. Toque em <strong>Aprovar tudo</strong>, ou aprove, edite e descarte um por um. <strong>Nada entra no app antes disso</strong>, e <strong>Desfazer</strong> tira o pacote inteiro.',
       'Os originais ficam guardados. Na tarefa, <strong>De onde saiu</strong> mostra o trecho e toca o áudio.',
@@ -41,7 +41,7 @@ Views.guia = {
     ${sec('transcricao', 'spark', 'Transcrição e resumo', li([
       'O app corta a gravação em <strong>partes de 10 minutos</strong> e transcreve cada parte assim que ela fecha.',
       'Com todas as partes prontas, a IA escreve o <strong>resumo</strong> (ata ou registro do feedback, no padrão do seu agente) e lista os <strong>combinados</strong>. <strong>Virar tarefas</strong> abre a revisão dos combinados, e só o que você aprovar vira tarefa.',
-      'A IA precisa da sua chave em <strong>Configurações → Outros ajustes → IA</strong>. Enquanto você não cadastra, o app guarda as gravações.',
+      'A IA precisa da sua chave em <strong>Configurações → Outros ajustes → Leitura por IA (Gemini)</strong>. Enquanto você não cadastra, o app avisa antes e guarda as gravações e os pacotes.',
       'Cadastre <strong>o seu nome</strong> em <strong>Configurações → Você</strong>. Quando você disser "eu vou…", o item entra na <strong>sua agenda</strong>; quando falar de alguém da equipe, o item vai com essa pessoa de responsável.',
     ]))}
     ${sec('seguro', 'check', 'Se o app fechar no meio', li([
@@ -68,11 +68,11 @@ Views.guia = {
       'Terminou? Toque no <strong>círculo</strong>: a tarefa é concluída, mesmo sem ter sido começada. Errou? <strong>Desfazer</strong>. As concluídas hoje ficam no fim de Hoje; as de outros dias, em Tarefas → Concluídas.',
       'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>.',
       'O ⋯ edita, reagenda ou exclui. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você reagendar, ela volta a avisar.',
-      'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e aparece nos próximos dias do Mês como "Tarefa prevista". Só a da vez se conclui: ao concluir, a próxima entra na lista.',
+      'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e aparece como <strong>prevista</strong> nos próximos dias, na Lista (uma linha por tarefa, com os dias) e no Mês. Só a da vez se conclui: ao concluir, a próxima entra na lista.',
     ]))}
     ${sec('mais', 'more', 'Mais e Configurações', li([
       'Em <strong>Mais</strong> ficam só as Configurações e este guia. No computador, essas telas estão no menu da esquerda.',
-      'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, Google, lembretes e dados. Em <strong>Google</strong> estão três coisas separadas: a conta (mesmos dados nos aparelhos), o backup no Drive (cópia manual) e o Calendar. IA, jornada, rotina, categorias e equipe ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
+      'Em <strong>Configurações</strong> o que mais se usa vem primeiro: seu nome, aparência, Google, lembretes e dados. Em <strong>Google</strong> estão três coisas separadas: a conta (mesmos dados nos aparelhos), o backup no Drive (cópia manual) e o Calendar. Leitura por IA, jornada, rotina, categorias e equipe ficam em <strong>Outros ajustes</strong>: toque na linha para abrir.',
     ]))}
     ${sec('dados', 'check', 'Seus dados', li([
       'O topo de todas as telas diz como estão os dados: <strong>Salvo</strong>, <strong>Sincronizando…</strong> ou <strong>Sem conexão, salvo no aparelho</strong>. Sem internet você continua anotando, e tudo sobe quando ela voltar.',
@@ -90,7 +90,7 @@ Views.guia = {
     ${sec('agenda', 'alert', 'Imprevistos', li([
       'Toque em <strong>Imprevisto</strong>, no topo de Hoje, escreva o que aconteceu e quanto tempo vai tomar. Ele começa na hora em que você registra, e o app mostra os novos horários do que vinha depois. <strong>Desfazer imprevisto</strong> devolve tudo.',
       'Imprevisto aberto fica num quadro vermelho em Hoje, e o número aparece no botão Hoje da barra. <strong>Começar</strong> põe na linha do tempo agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
-      'Os já resolvidos ficam em <strong>Histórico de imprevistos</strong>, no fim de Hoje.',
+      'Os já encerrados ficam em <strong>Histórico de imprevistos</strong>, no fim de Hoje.',
       'Se o dia atrasou, abra a linha do tempo e toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
     ]))}
     ${sec('widget', 'clock', 'Widgets na tela inicial do Android', li([
@@ -102,7 +102,7 @@ Views.guia = {
     ${sec('iphone', 'info', 'No iPhone', li([
       'Abra o link do FlowFire no <strong>Safari</strong>, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>. Ele abre como app, em tela cheia.',
       'Entre com a mesma <strong>conta FlowFire</strong> do Android para ver as mesmas tarefas nos dois aparelhos.',
-      'No iPhone, os lembretes só aparecem com o app aberto, e o compartilhar áudio do WhatsApp direto para o FlowFire não existe: use <strong>Gravações → Áudio ou texto</strong>.',
+      'No iPhone, os lembretes só aparecem com o app aberto, e o compartilhar áudio do WhatsApp direto para o FlowFire não existe: use <strong>Gravações → Montar pacote de áudios e textos</strong>.',
     ]))}`;
   },
   render() { return this.renderEnxuto(); },

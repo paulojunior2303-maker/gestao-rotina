@@ -36,9 +36,9 @@ e diga o que mudou e como testar no celular.
   **Cada aba tem um trabalho só e nada aparece em duas** (`tests/navegacao.test.js` confere com dados de todo tipo):
   - **Hoje** (`dashboard`) executa o dia: Imprevisto, Agora/Próxima, Foco, linha do tempo, atrasadas, resto de hoje, Rápidas, Concluídas hoje. `Tasks.deHoje(x)` = aberta e de hoje, atrasada ou em execução.
     A **linha do tempo** (`.hj-tl`, `Agenda.linhaTempo`; `App.ui.hjTl`) mostra os próximos horários e, aberta, o dia inteiro (rotina, `S.events`, Google). Tarefa ali é só `.ag-tar` ("14:00 – 15:00 tarefa da lista"), **sem o nome**.
-  - **Tarefas** organiza o resto. **Lista**: Caixa de entrada (sem data, com triagem), Amanhã, Próximos 7 dias, Mais adiante, Concluídas (de outros dias), Arquivadas; sem seção de hoje, só a linha `.tk-emhoje` que leva para lá.
+  - **Tarefas** organiza o resto. **Lista**: Caixa de entrada (sem data, com triagem), Amanhã, Próximos 7 dias (os dois com as repetidas **previstas**), Mais adiante, Concluídas (de outros dias), Arquivadas; sem seção de hoje, só a linha `.tk-emhoje` que leva para lá.
     A busca acha todas. **Mês** (`Cal`, abre em amanhã): lista do dia escolhido + "Rotina do dia" (`App.ui.mesRot`). O dia de hoje no Mês só tem o atalho para Hoje.
-  - **Gravações** a um toque. **Mais** (`js/views/mais.js`): só Configurações e Guia. Imprevistos abertos ficam em Hoje; o histórico (`#imprevistos`) abre no fim de Hoje, com Hoje aceso.
+  - **Gravações** a um toque. **Mais** (`js/views/mais.js`): só Configurações e Guia. Imprevistos abertos ficam em Hoje; o histórico (`#imprevistos`) abre no fim de Hoje, com Hoje aceso, já nos **encerrados** (os abertos viram uma linha que leva a Hoje).
   - A **Agenda não é mais tela**: `#agenda`/`#semanal`/`#mensal` e os widgets abrem a linha do tempo de Hoje. Para abrir um dia, use sempre `Agenda.abrir(k)` (hoje → Hoje; outro dia → Tarefas → Mês).
   - Selo só em Hoje (`App.badge`: atrasadas + imprevistos abertos). O "+" é o próprio `#fab`, no meio da barra (`.bn-vao`). No computador, tudo no menu lateral; Tarefas em três colunas.
 - **Configurações enxutas (issue #2, Fase 4)**: à vista Você, Aparência, Google, Lembretes e Dados. **Google** (`#cfg-google`) junta os três usos, cada um com para que serve e a situação: Conta FlowFire (`#cfg-conta`), Backup no Drive (`#cfg-drive`) e Google Calendar (`#cfg-gcal`); não separar de novo. IA, Jornada, Rotina, Categorias, Prioridades e Equipe ficam em
@@ -77,6 +77,8 @@ e diga o que mudou e como testar no celular.
 - **Relatório do dia por voz** (`tipo: 'relatorio'` na gravação; botão em Gravações): `IA.relatorio` recebe a transcrição
   e o contexto do dia (`Gravador.contextoDia`) e devolve o relatório pronto (WhatsApp/copiar) + `g.itens` (tarefa | imprevisto | compromisso | agenda, com data,
   hora, duração, responsável e situação feito|pendente|futuro). Os itens passam pela revisão (`Pacote`); o já feito não entra no "Aprovar tudo", exceto imprevisto. Testes em `tests/enxuto.test.js` [7].
+- **Sem chave da IA, avisar antes (pedido do usuário)**: `IA.avisoChave` é a primeira coisa em `Pacote.editor` e na gravação de `Voz`. Nunca bloqueia: monta, "Guardar pacote" e lê quando a chave existir.
+  Na interface a seção se chama **"Leitura por IA (Gemini)"** e a tela, **"Montar pacote"**.
 - **Áudio ou texto = pacote em contexto** (`js/pacote.js`, `Pacote`; pedido do usuário; `tipo: 'audio'`, `g.de`, `origem` audio|texto|misto|voz): `Pacote.editor` junta vários áudios e textos **na ordem**
   (setas; nome do WhatsApp dá ordem e dia do envio, `doNome`/`dias`; input sem `accept`; `ehAudio`/`mimeDe`; até ~19 MB cada). `Gravador.importarPedido({ pecas })` guarda cada um como parte (`quando` = dia do envio).
   `IA.recado({ conversa })` lê as fontes numeradas como **uma conversa só** (correção vence, espalhado junta, repetido funde). `Pacote.conferir` confere no aparelho: dia/hora que ninguém disse **sai**, trecho que não existe
@@ -86,7 +88,7 @@ e diga o que mudou e como testar no celular.
   **Compartilhar do Android** (WhatsApp → Compartilhar → FlowFire, um ou vários áudios e/ou texto): `CompartilharPlugin.java` (intent-filters SEND/SEND_MULTIPLE `*/*` no
   `AndroidManifest.xml`, porque o WhatsApp manda .opus com tipo desconhecido) lê os arquivos e manda em base64 no evento `recebido` (retido até o app ouvir; reserva `pendentes()`);
   `Gravador.ouvirCompartilhar/compartilhado` abre a tela do pedido já preenchida. Só funciona no APK (testado com build local `assembleDebug`).
-- **Falar no "+"** (`js/voz.js`, `Voz`; pedido do usuário): botão grande "Falar o pedido" (`.cap-mic`) e link "Enviar áudio ou texto recebido" (abre `Pacote.editor`). É uma gravação do `Gravador` com `voz: true`, `origem: 'voz'`
+- **Falar no "+"** (`js/voz.js`, `Voz`; pedido do usuário): botão grande "Falar o pedido" (`.cap-mic`) e link "Montar pacote com áudios e textos recebidos" (abre `Pacote.editor`). É uma gravação do `Gravador` com `voz: true`, `origem: 'voz'`
   (mesma fila, recuperação e IA); o texto já digitado vai em `g.notas` e o dia escolhido em `g.dia`. A prévia é a mesma revisão; fechar a janela guarda, nunca perde. IA falhou na leitura: `Voz.local` usa o leitor do "+".
   Só horário dito = hoje (já passou = amanhã), sempre escrito na prévia. Já resolvidos ficam recolhidos em Gravações (`.gv-vozes`). Testes: `tests/voz.test.js`.
 - **Nome de quem usa o app** (`settings.usuario`; cartão "Como você se chama?" no fim de Hoje enquanto estiver vazio e Configurações → Você): vai na saudação e em `IA.system`
@@ -108,7 +110,7 @@ e diga o que mudou e como testar no celular.
 - **Intervalo de almoço**: `settings.breakMode` = flexivel (padrão; "+" → "Intervalo agora" na Agenda, empurra o resto) | fixo (bloco da rotina) | nenhum.
 - **Tarefas**: botões na linha (círculo conclui/reabre à esquerda; ▶ Começar, Pausar ou Retomar à direita; ⋯ Editar, Pausar ou reagendar e Excluir); não há seletor de status na lista.
   A tela abre direto na lista: situações numa linha que rola para o lado (`.stat-chips`, `aria-pressed`), busca à vista (`.tk-busca`) e os demais filtros
-  atrás do botão **Filtros** (`tkFiltros`, `App.ui.taskFOpen`; no celular ficam escondidos, a não ser que algum esteja ligado; no computador sempre à vista).
+  atrás do botão **Filtros** (`tkFiltros`, `App.ui.taskFOpen`; escondidos no celular e no computador, a não ser que algum esteja ligado).
 - **Revisão de design (v1.1.22, aprovada pelo usuário)**: semana do calendário começa no **domingo** (`Cal.inicioSemana`; `U.weekStart` continua segunda para dados antigos);
   gravação com cor própria (`--t-gravacao`, verde-azulado) e gravação pronta/reunião registrada **sem risco** (`Cal.feito` → `ok`); "+" discreto (superfície, ícone roxo,
   sem brilho) que, no computador, sai da frente ao rolar para baixo (`body.fab-off`; no celular ele fica na barra); toques de 44 px no celular; tema **"Sol forte"** (`settings.theme = 'sol'` → tema claro +
@@ -171,8 +173,8 @@ e diga o que mudou e como testar no celular.
   (`.oc-card`; só aparece com imprevisto aberto; registrar é pelo botão Imprevisto de Hoje ou pelo "+"). **Sem prazo** no registro (`Capture` e `Occ.form`).
   **Começar** (`Occ.comecar` / `occComecar`, também `occStatus` com `andamento`): encaixa na agenda agora (30 min, `Capture.encaixarAgora`, empurra o resto), põe em andamento e
   **pausa todas as tarefas em execução** (`Tasks.pausarTodas`; o aviso diz quantas e quais, com "Desfazer" que devolve tarefas, agenda e imprevisto; o mesmo no "+" com tempo);
-  só um imprevisto em andamento. Com imprevisto aberto dá para começar e concluir tarefas normalmente (Fase 3 da issue #2; antes era bloqueado). Bloco do imprevisto na linha do tempo
-  em vermelho (`.blk-occ`) e o dia de hoje com anel vermelho no calendário (`.has-occ`). Testes em `tests/melhorias.test.js`.
+  só um imprevisto em andamento. Com imprevisto aberto dá para começar e concluir tarefas normalmente (Fase 3 da issue #2; antes era bloqueado). **Aberto aparece uma vez só em Hoje**: em Agora (em andamento) ou no quadro, que diz "Mais 1" quando há outro em Agora; nunca em Próxima
+  nem no resumo da linha do tempo (`Occ.aberto`). Aberta, a linha do tempo só marca o horário ocupado, em vermelho e sem o nome (`.ag-occ`) e o dia de hoje com anel vermelho no calendário (`.has-occ`). Testes em `tests/melhorias.test.js`.
 - **Prioridade das tarefas (pedido do usuário: as importantes não se perdem no meio das simples)**: (1) **Foco de hoje** (`Tasks.foco`/`focoHtml`, `.tk-foco`):
   até 3 tarefas **pendentes** urgentes/altas de hoje ou atrasadas, com ▶; só em Hoje, com as de hoje e atrasadas
   (a importante sem data fica no topo da Caixa de entrada). (2) A lista ordena por prioridade **dentro de cada grupo** (depois atraso, dia e horário);
@@ -195,7 +197,8 @@ e diga o que mudou e como testar no celular.
   - **Repetir**: chip no "+" (`Tasks.REPS`; `st.rep` vale mais que o texto) e dias da semana (`repeat: 'dias'` + `repeatDias`, 0 = domingo) também no `Tasks.form`; selo `Tasks.selo` em todas as listas. Testes: `tests/repetir.test.js`.
   - **Repetições previstas** (`Tasks.prevista(x, k)`, `Tasks.previstas(k)`; pedido do usuário: remédio e planta precisam aparecer no dia): a Agenda, o Mês, os horários livres e os widgets mostram as próximas ocorrências,
     **calculadas, nunca gravadas em `S`** (`prevista: true` em `Cal.itemsOn`; sem círculo; o toque explica e abre a da vez, `tkPrevista`). A tarefa de verdade é uma só; a próxima nasce ao concluir (`nextDue`), nas mesmas datas.
-    A lista de Tarefas, os lembretes e o Google Calendar usam só a da vez; o "até domingo" conta todas.
+    A Lista de Tarefas (por dia) também mostra as de amanhã e, em Próximos 7 dias, **uma linha por tarefa** com os dias (`linhaPrevista(x, [dias])`); por prioridade e na busca, só a da vez.
+    Os lembretes e o Google Calendar usam só a da vez; o "até domingo" conta todas.
   - **Imprevisto em 1 toque** (`.in-imp`, no topo de Hoje): só o que aconteceu e a duração. Começa no minuto em que é registrado; `Capture.plano`/`empurrar` mudam rotina **e** tarefas com horário, só o necessário;
     compromissos, Google, intervalo e horário fixo não andam. A prévia e o aviso mostram os novos horários; "Desfazer imprevisto" devolve tudo. Fica em Agora até "Resolvido". Testes: `tests/imprevisto.test.js`.
   - **Avisos** (`UI.toast`, `UI.limparAvisos`): um por vez; os que têm botão somem quando os dados mudam (`commit`) e quando uma janela abre. Todo "Desfazer" tem nome ("Desfazer mudança de dia") e `feito`. Testes: `tests/avisos.test.js`.

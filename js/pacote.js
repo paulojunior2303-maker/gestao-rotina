@@ -50,14 +50,14 @@ const Pacote = {
       if (avisos.length) UI.toast(avisos.join('; ') + '.', 'warn');
     };
     let certo = false;
-    const m = UI.modal({ title: 'Áudio ou texto', body: '<div class="pd"></div>',
-      footer: '<span class="grow"></span><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-go>Ler e revisar</button>',
+    const m = UI.modal({ title: 'Montar pacote', body: '<div class="pd"></div>',
+      footer: `<span class="grow"></span><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-go>${IA.ready() ? 'Ler e revisar' : 'Guardar pacote'}</button>`,
       canClose: () => { ler(); if (certo || !temAlgo()) return true; UI.confirm('Fechar sem ler? O que você juntou aqui não fica guardado (os originais continuam no WhatsApp ou no celular).', () => { certo = true; m.close(); }, { danger: true, okLabel: 'Fechar sem ler' }); return false; },
       onClose: () => { this.aberto = null; } });
     const box = m.el.querySelector('.pd');
     const paint = () => {
       const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB', N = st.pecas.length, dias = this.dias(st.pecas), mandado = i => dias[i] === U.today() ? '' : 'mandado em ' + U.fmtShort(dias[i]);
-      box.innerHTML = `
+      box.innerHTML = `${IA.avisoChave('Pode montar o pacote: ele fica guardado em Gravações.', '<button type="button" class="link" data-chave>Configurar agora</button>')}
         <p class="muted small">Junte os áudios e os textos do pedido, <strong>na ordem em que foram mandados</strong>. O app lê tudo como uma conversa só, e a última correção vale.</p>
         ${N ? `<ol class="pd-list">${st.pecas.map((p, i) => { const nome = p.f ? U.esc(p.f.name) : 'texto ' + (i + 1); return `<li><b class="pd-n">${i + 1}</b>${p.f ? `<span>${U.icon('mic', 14)} ${nome}<small>${kb(p.f.size)}${mandado(i) ? ' · ' + mandado(i) : ''}</small></span>`
           : `<textarea data-tx="${i}" name="pdTexto" class="cap-in" rows="3" placeholder="Cole ou escreva o texto" aria-label="Texto ${i + 1}">${U.esc(p.texto)}</textarea>${mandado(i) ? `<small class="pd-dia">${mandado(i)}, como os áudios</small>` : ''}`}
@@ -67,6 +67,11 @@ const Pacote = {
         <label class="cap-l" for="pd-de">De quem é? (opcional)</label>
         <input id="pd-de" name="pdDe" class="cap-in" value="${U.esc(st.de)}" placeholder="Ex.: meu chefe, Carlos, cliente X" list="pd-dl" autocomplete="off"><datalist id="pd-dl">${D.techNames().map(n => `<option value="${U.esc(n)}">`).join('')}</datalist>
         <div class="form-error" hidden></div>`;
+    };
+    const guardar = async (b, depois) => {
+      b.disabled = true;
+      try { const g = await G.importarPedido({ pecas: st.pecas.filter(p => p.f || p.texto.trim()), de: st.de }); certo = true; m.close(true); depois(g); }
+      catch (err) { b.disabled = false; UI.toast('Não foi possível guardar: ' + err.message, 'error'); }
     };
     this.aberto = { m, add: (l, t) => { ler(); add(l, t); paint(); } };
     add(arquivos, texto); paint();
@@ -92,9 +97,12 @@ const Pacote = {
         ler();
         const pecas = st.pecas.filter(p => p.f || p.texto.trim());
         if (!pecas.length || (pecas.every(p => !p.f) && pecas.map(p => p.texto.trim()).join('').length < 3)) { const er = box.querySelector('.form-error'); er.textContent = 'Escolha pelo menos um áudio ou cole um texto.'; er.hidden = false; return; }
-        b.disabled = true;
-        try { const g = await G.importarPedido({ pecas, de: st.de }); certo = true; m.close(); Actions.gvOpen({ id: g.id }); }
-        catch (err) { b.disabled = false; UI.toast('Não foi possível guardar: ' + err.message, 'error'); }
+        await guardar(b, g => Actions.gvOpen({ id: g.id }));
+      }
+      if (b.hasAttribute('data-chave')) {   // o que já foi montado não se perde
+        ler();
+        if (temAlgo()) await guardar(b, () => { Actions.cfgJump({ id: 'ia' }); UI.toast('O pacote está guardado em Gravações. Ele é lido quando a chave estiver salva.'); });
+        else { m.close(true); Actions.cfgJump({ id: 'ia' }); }
       }
     });
     return m;

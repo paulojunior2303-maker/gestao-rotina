@@ -1,5 +1,5 @@
 'use strict';
-/* IA (Google Gemini) com a chave do próprio usuário (Configurações → Outros ajustes → IA).
+/* IA (Google Gemini) com a chave do próprio usuário (Configurações → Outros ajustes → Leitura por IA (Gemini)).
    O app chama o Gemini direto, sem servidor. Nada é enviado sem o usuário tocar em "Preencher com IA". */
 const IA = {
   // Ordem de tentativa: se um modelo estiver sobrecarregado (503/429) ou indisponível, tenta o próximo.
@@ -10,10 +10,15 @@ const IA = {
   key() { return (S.settings.ia && S.settings.ia.key) || ''; },
   ready() { return !!this.key() && this.supported(); },
   supported() { return !Cloud.available(); },   // o link do Claude bloqueia chamadas a outros sites
+  /* Aviso para o topo de quem depende da leitura (montar pacote, falar o pedido): aparece ANTES, para ninguém descobrir no fim. Vazio quando está tudo certo */
+  avisoChave(guarda, botao = '') {
+    if (this.ready()) return '';
+    return `<div class="alert a-yellow ia-falta">${U.icon('info')} <span>${this.supported() ? `<strong>A leitura por IA ainda não está configurada.</strong> ${guarda} A leitura e a revisão só acontecem depois que você puser a chave em Configurações → Outros ajustes → Leitura por IA (Gemini).` : '<strong>A leitura por IA não funciona no link do Claude.</strong> Use o app ou o site do FlowFire.'}</span>${this.supported() ? botao : ''}</div>`;
+  },
 
   /* Chamada genérica. schema = JSON Schema da resposta (devolve o objeto já lido). */
   async call({ system, parts, schema, timeout = 60000, models }) {
-    if (!this.key()) throw new Error('Cadastre a chave da IA em Configurações → Outros ajustes → IA.');
+    if (!this.key()) throw new Error('Cadastre a chave da IA em Configurações → Outros ajustes → Leitura por IA (Gemini).');
     const body = { contents: [{ role: 'user', parts }], ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
       generationConfig: { temperature: 0.2, ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}) } };
     let last = null;
@@ -42,8 +47,8 @@ const IA = {
   },
   explain(status, d) {
     const msg = (d && d.error && d.error.message) || '';
-    if (status === 400 && /api key/i.test(msg)) return 'Chave da IA inválida. Confira em Configurações → Outros ajustes → IA.';
-    if (status === 401 || status === 403) return 'A chave da IA foi recusada. Confira em Configurações → Outros ajustes → IA ou crie outra no AI Studio.';
+    if (status === 400 && /api key/i.test(msg)) return 'Chave da IA inválida. Confira em Configurações → Outros ajustes → Leitura por IA (Gemini).';
+    if (status === 401 || status === 403) return 'A chave da IA foi recusada. Confira em Configurações → Outros ajustes → Leitura por IA (Gemini) ou crie outra no AI Studio.';
     if (status === 429) return 'Limite de uso da IA atingido por agora. Tente daqui a alguns minutos.';
     if (status >= 500) return 'A IA está sobrecarregada no momento. Tente de novo em instantes.';
     return 'Erro da IA: ' + (msg || status);
@@ -62,7 +67,7 @@ const IA = {
 
   async test() { const t = await this.call({ parts: [{ text: 'Responda apenas: ok' }], timeout: 30000 }); return /ok/i.test(t); },
 
-  /* Instruções do agente do usuário (Configurações → Outros ajustes → IA). Sem elas, um estilo padrão enxuto. */
+  /* Instruções do agente do usuário (Configurações → Outros ajustes → Leitura por IA (Gemini)). Sem elas, um estilo padrão enxuto. */
   agent() { return ((S.settings.ia && S.settings.ia.agente) || '').trim(); },
   level() { return (S.settings.ia && S.settings.ia.nivel) || 'detalhada'; },
   LEVELS: { detalhada: 'ATA detalhada: registre os assuntos com contexto, problemas identificados, propostas, decisões e encaminhamentos', compacta: 'ATA compacta: mantenha apenas os principais assuntos, decisões e orientações', resumida: 'ATA resumida: apresente uma síntese geral da reunião, sem perder informações essenciais' },

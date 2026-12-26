@@ -128,7 +128,7 @@ const Gravador = {
     rec.start(this.SLICE_MS);
     c.segTimer = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, this.SEG_MS);
   },
-  /* ---------- "Áudio ou texto": um ou vários áudios e/ou um texto recebido ---------- */
+  /* ---------- "Montar pacote": um ou vários áudios e/ou um texto recebido ---------- */
   MAX_ARQ: 19 * 1024 * 1024,   // limite da IA para um arquivo de áudio enviado de uma vez
   EXT_AUDIO: ['opus', 'ogg', 'oga', 'm4a', 'mp4', 'aac', 'mp3', 'wav', 'webm', 'flac', 'amr', '3gp'],
   ext: f => ((f.name || '').split('.').pop() || '').toLowerCase(),
@@ -173,7 +173,7 @@ const Gravador = {
     this.processar();
     return g;
   },
-  /* Chegou pelo "Compartilhar" do Android (WhatsApp → FlowFire): abre a tela "Áudio ou texto" já com os áudios/texto */
+  /* Chegou pelo "Compartilhar" do Android (WhatsApp → FlowFire): abre a tela "Montar pacote" já com os áudios/texto */
   compartilhado(d) {
     if (!d || (d.id && d.id === this.ultimoCompart)) return;
     this.ultimoCompart = d.id;
@@ -294,7 +294,7 @@ const Gravador = {
     for (const p of g.partes) {
       if (!['pend', 'erro'].includes(p.st)) continue;
       if (!navigator.onLine) { this.espera(g, 'Sem internet. A transcrição continua sozinha quando a conexão voltar.'); return false; }
-      if (!IA.ready()) { this.espera(g, 'Falta a chave da IA (Configurações → Outros ajustes → IA). O áudio está guardado.'); return false; }
+      if (!IA.ready()) { this.espera(g, 'Falta a chave da IA (Configurações → Outros ajustes → Leitura por IA (Gemini)). O áudio está guardado.'); return false; }
       const a = await AudioDB.get('partes', [g.id, p.n]);
       if (!a || !a.blob) { p.st = 'perdida'; continue; }
       try {
@@ -526,7 +526,7 @@ Views.gravacoes = {
         <span><strong>${Gravador.recording() ? 'Gravando… toque para abrir' : 'Gravar reunião ou feedback'}</strong><small>${Gravador.recording() ? 'A gravação continua enquanto você usa o app' : 'Escolha o tipo e fale. Você descreve depois.'}</small></span>
       </button>
       ${Gravador.recording() ? '' : `<button class="gv-rel-btn" data-act="gvRec" data-tipo="relatorio">${U.icon('spark', 20)}<span><strong>Gravar o relatório do dia</strong><small>Fale o que fez hoje e o que vem amanhã: o app escreve o relatório e você revisa o que anotar.</small></span>${U.icon('right', 16)}</button>`}
-      ${`<button class="gv-rel-btn gv-arq-btn" data-act="gvArq">${U.icon('upload', 20)}<span><strong>Áudio ou texto</strong><small>Junte áudios e textos do WhatsApp, na ordem: o app lê tudo como uma conversa e você revisa antes de anotar.</small></span>${U.icon('right', 16)}</button>`}
+      ${`<button class="gv-rel-btn gv-arq-btn" data-act="gvArq">${U.icon('upload', 20)}<span><strong>Montar pacote de áudios e textos</strong><small>Junte áudios e textos do WhatsApp, na ordem: o app lê tudo como uma conversa e você revisa antes de anotar.</small></span>${U.icon('right', 16)}</button>`}
       ${semDesc.length ? `<p class="muted small">${U.plural(semDesc.length, 'gravação sem descrição', 'gravações sem descrição')}. Toque para dizer se foi reunião, feedback ou relatório.</p>` : ''}
       ${lista.length ? `<div class="gv-list">${lista.map(card).join('')}</div>` : all.length ? '' : '<div class="vazio-menor">' + H.vazio('Nenhuma gravação.', 'É só apertar e falar.', 'Grave uma reunião, um feedback ou o relatório do dia. A IA escreve o resumo e anota o que for combinado.', [['mic', 'Toque em <strong>Gravar reunião ou feedback</strong>, aqui em cima'], ['upload', 'Ou envie um áudio do WhatsApp']]) + '</div>'}
       ${vozes.length ? `<details class="gv-vozes"><summary>${U.icon('mic', 15)} Áudios que viraram tarefa (${vozes.length})</summary><div class="gv-list">${vozes.map(card).join('')}</div></details>` : ''}`;
@@ -606,7 +606,7 @@ Object.assign(Actions, {
       { label: 'Feedback', hint: 'Conversa individual com alguém da equipe', icon: 'chat', onClick: () => Gravador.start({ tipo: 'feedback' }) },
       { label: 'Relatório do dia', hint: 'O que você fez hoje e o que vem amanhã', icon: 'list', onClick: () => Gravador.start({ tipo: 'relatorio' }) },
       { sep: true },
-      { label: 'Áudio ou texto', hint: 'Junte áudios e textos do WhatsApp: o app lê tudo como uma conversa e você revisa', icon: 'upload', onClick: () => Gravador.pedido() },
+      { label: 'Montar pacote de áudios e textos', hint: 'Junte áudios e textos do WhatsApp: o app lê tudo como uma conversa e você revisa', icon: 'upload', onClick: () => Gravador.pedido() },
     ]);
   },
   gvArq() { Gravador.pedido(); },

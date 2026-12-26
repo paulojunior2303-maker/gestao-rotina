@@ -135,6 +135,21 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { S.settings.ia = { key: 'chave-falsa' }; commit(); Gravador.processar(); }); await pronto();
   g = await ult(); check(g.itens.length === 1 && g.itens[0].data === '2026-11-12', 'com internet e chave de volta (mesmo fechando o app), lê sozinho');
 
+  // Sem chave: avisa no topo ANTES de montar, deixa montar, guarda e fecha limpo
+  await p.evaluate(() => { S.settings.ia.key = ''; App.ui.gvId = null; App.render(); }); await tap('[data-act=gvArq]');
+  check(await p.locator(`${M} .pd > :first-child.ia-falta`).count() === 1 && /ainda não está configurada.*fica guardado em Gravações.*Leitura por IA \(Gemini\)/.test(await p.textContent(`${M} .ia-falta`)), 'sem chave: o aviso é a primeira coisa da tela, antes de montar');
+  check((await p.textContent(`${M} [data-go]`)) === 'Guardar pacote' && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'o botão diz o que vai acontecer, e cabe em 393 px');
+  await p.screenshot({ path: OUT + '/pacote-sem-chave.png' });
+  let nG = await p.evaluate(() => S.gravacoes.length);
+  await tap(`${M} [data-txt]`); await p.locator(`${M} [data-tx]`).fill('Visita no cliente na sexta');
+  await p.evaluate(() => { window.__sobra = null; new MutationObserver(() => { if (window.__sobra === null && document.querySelector('#view .ps-head')) window.__sobra = document.querySelectorAll('.modal-wrap').length; }).observe(document.body, { childList: true, subtree: true }); });
+  await tap(`${M} [data-go]`); await W(400);
+  check(await p.evaluate(() => S.gravacoes.length) === nG + 1 && await p.evaluate(() => window.__sobra) === 0, `guardou, e a janela já tinha saído quando a tela abriu (${await p.evaluate(() => window.__sobra)})`);
+  await p.evaluate(() => { App.ui.gvId = null; App.render(); }); await tap('[data-act=gvArq]'); await tap(`${M} [data-txt]`); await p.locator(`${M} [data-tx]`).fill('Comprar luvas'); await tap(`${M} [data-chave]`); await W(500);
+  check(await p.evaluate(() => S.gravacoes.length) === nG + 2 && await p.evaluate(() => App.route) === 'config' && await p.locator('#ia-key').isVisible(), '"Configurar agora" guarda o que já foi montado e abre o lugar da chave');
+  await p.evaluate(() => { S.gravacoes = S.gravacoes.slice(0, -2); S.settings.ia.key = 'chave-falsa'; commit(); App.go('gravacoes'); }); await W(400); await tap('[data-act=gvArq]');
+  check(await p.locator(`${M} .ia-falta`).count() === 0 && (await p.textContent(`${M} [data-go]`)) === 'Ler e revisar', 'com chave: sem aviso'); await p.keyboard.press('Escape'); await W(400);
+
   console.log('\n[7] Combinados de reunião passam pela mesma revisão');
   await p.evaluate(() => { S.gravacoes.push({ id: 'reu', at: '2026-11-11T12:00:00Z', date: '2026-11-11', time: '09:00', dur: 1800, status: 'pronta', partes: [], tipo: 'reuniao', titulo: 'Equipe', resumo: 'ATA', combinados: ['Carlos monta a escala do sábado', 'Comprar luvas até quarta'], audio: false, dev: Fire.dev }); commit(); Actions.gvOpen({ id: 'reu' }); }); await W(400);
   const antes = await p.evaluate(() => S.tasks.length);

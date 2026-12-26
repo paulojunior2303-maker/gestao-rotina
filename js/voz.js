@@ -58,7 +58,7 @@ const Voz = {
     let h;
     if (viva) {
       titulo('Falar o pedido');
-      h = `<div class="gv-big"><span class="gv-dot lg"></span><span class="gv-clock">${Gravador.fmt(Gravador.elapsed())}</span></div>
+      h = `${IA.avisoChave('Pode falar: o áudio fica guardado em Gravações.')}<div class="gv-big"><span class="gv-dot lg"></span><span class="gv-clock">${Gravador.fmt(Gravador.elapsed())}</span></div>
         <p>Pode falar. Ex.: <strong>“marca dentista amanhã às dez”</strong>. Dá para dizer duração, repetição e detalhes, e mais de um pedido.</p>
         ${g.notas ? `<p class="muted small">Junto com o que você escreveu: “${U.esc(g.notas)}”</p>` : ''}
         ${AudioDB.persistente() ? '' : '<p class="c-yellow small">Este navegador não deixa guardar o áudio: não feche o app até terminar.</p>'}
@@ -92,10 +92,12 @@ const Voz = {
   },
   /* Reserva sem IA: o leitor de datas do "+" lê a transcrição */
   local(fs) {
-    const txt = fs.map(f => f.texto.replace(/^— /gm, '')).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), p = Capture.parse(Pacote.digitos(txt), fs[0].dia);
+    const tudo = fs.map(f => f.texto.replace(/^— /gm, '')).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    // "… observação: levar a escada": o que vem depois é a observação, não o nome
+    const ob = /^(.{3,}?)[\s,.;]+(?:com a |e a |na )?observaç(?:ão|ões)\s*[:,.]?\s+(.{2,})$/i.exec(tudo), txt = ob ? ob[1] : tudo, p = Capture.parse(Pacote.digitos(txt), fs[0].dia);
     const tit = (p.titulo || txt).replace(/[\s.,;]+$/, ''), curto = tit.length > 90 ? tit.slice(0, 88).trim() + '…' : tit;
-    return [{ id: U.uid(), tipo: 'tarefa', titulo: curto[0].toUpperCase() + curto.slice(1), data: p.repeat ? '' : p.date || '', hora: p.time || '', duracao: p.dur || 0, responsavel: p.who || '', situacao: 'futuro', observacao: tit.length > 90 ? txt : '',
-      repete: p.repeat || '', dias: p.repeatDias || [], trechos: [{ fonte: fs[0].n, texto: txt.slice(0, 240) }], pergunta: 'A IA não respondeu; li do jeito simples. Confira.' }];
+    return [{ id: U.uid(), tipo: 'tarefa', titulo: curto[0].toUpperCase() + curto.slice(1), data: p.repeat ? '' : p.date || '', hora: p.time || '', duracao: p.dur || 0, responsavel: p.who || '', situacao: 'futuro', observacao: [tit.length > 90 ? txt : '', ob ? ob[2] : ''].filter(Boolean).join(' '),
+      repete: p.repeat || '', dias: p.repeatDias || [], trechos: [{ fonte: fs[0].n, texto: tudo.slice(0, 240) }], pergunta: 'A IA não respondeu; li do jeito simples. Confira.' }];
   },
   /* Falou só o horário: vale a regra do "+" (hoje; se já passou, amanhã), sempre dito na prévia. Com um dia escolhido no Mês, é nele */
   dia(i, g) {

@@ -72,7 +72,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[2] Gravar com um toque');
   await gravar();
   const opts = await p.$$eval(`${M} .sheet-item`, a => a.map(x => x.textContent.trim()));
-  check(opts.length === 4 && /Reunião/.test(opts[0]) && /Feedback/.test(opts[1]) && /Relatório do dia/.test(opts[2]) && /Áudio ou texto/.test(opts[3]) && !(await p.evaluate(() => Gravador.recording())), 'Gravar abre as opções (Reunião, Feedback, Relatório do dia, Áudio ou texto) e ainda não grava');
+  check(opts.length === 4 && /Reunião/.test(opts[0]) && /Feedback/.test(opts[1]) && /Relatório do dia/.test(opts[2]) && /Montar pacote/.test(opts[3]) && !(await p.evaluate(() => Gravador.recording())), 'Gravar abre as opções (Reunião, Feedback, Relatório do dia, Montar pacote) e ainda não grava');
   await p.screenshot({ path: OUT + '/enxuto-0-opcoes.png' });
   await tap(`${M} .sheet-item:has-text("Reunião")`);
   check(await p.locator(`${M} .gv-clock`).count() === 1 && await p.locator(`${M} h2`, { hasText: 'Gravando a reunião' }).count() === 1, 'escolheu Reunião: começa a gravar na hora (sem criar a reunião antes)');
@@ -228,9 +228,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[10] Áudio ou texto: vários áudios e texto juntos');
   await p.evaluate(() => { App.ui.gvId = null; location.hash = '#dashboard'; App.render(); document.querySelectorAll('.toast').forEach(t => t.remove()); }); await W(300);
   await gravar();
-  check(await p.locator(`${M} .sheet-item`, { hasText: 'Áudio ou texto' }).count() === 1 && await p.locator(`${M} .sheet-item`, { hasText: 'Colar' }).count() === 0, 'Gravar: uma opção só para áudio e texto');
-  await tap(`${M} .sheet-item:has-text("Áudio ou texto")`);
-  check(await p.locator(`${M} h2`, { hasText: 'Áudio ou texto' }).count() === 1 && await p.locator(`${M} [data-txt]`).count() === 1, 'abre a tela única "Áudio ou texto"');
+  check(await p.locator(`${M} .sheet-item`, { hasText: 'Montar pacote' }).count() === 1 && await p.locator(`${M} .sheet-item`, { hasText: 'Colar' }).count() === 0, 'Gravar: uma opção só para áudio e texto');
+  await tap(`${M} .sheet-item:has-text("Montar pacote")`);
+  check(await p.locator(`${M} h2`, { hasText: 'Montar pacote' }).count() === 1 && await p.locator(`${M} [data-txt]`).count() === 1, 'abre a tela única "Montar pacote"');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator(`${M} [data-add]`).tap()]);
   check(fc.isMultiple() && !(await fc.element().getAttribute('accept')), 'escolher áudios: vários de uma vez, pelo gerenciador de arquivos (sem limitar a câmera/gravador)');
   await fc.setFiles([{ name: 'PTT-20261115-WA0007.opus', mimeType: '', buffer: Buffer.alloc(9000, 7) }, { name: 'AUD-20261115-WA0008.m4a', mimeType: 'audio/mp4', buffer: Buffer.alloc(9000, 8) }, { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(9000, 9) }]); await W(400);

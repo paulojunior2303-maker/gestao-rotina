@@ -274,7 +274,7 @@ const Capture = {
         <label><span class="cap-l">Prioridade</span><select id="cap-oprio" name="priority" class="cap-sel">${UI.opts(H.prioOptions(), st.oprio)}</select></label>
         <label class="cap-l" for="cap-obs">Observação</label><textarea id="cap-obs" class="cap-obs" rows="1" placeholder="Opcional">${U.esc(st.obs)}</textarea>`
         : `<button type="button" class="link cap-det" data-det>Acrescentar detalhes</button>${st.who ? `<span class="muted small">Quem resolve: ${U.esc(st.who)}</span>` : ''}`;
-      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> no histórico de imprevistos (fim da tela Hoje).</p>${det}`;
+      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> no histórico de imprevistos (fim da tela Hoje), em Abertos.</p>${det}`;
       return `<span class="cap-l">Vai tomar quanto tempo?</span>
         <div class="cap-chips">${Capture.DURS.map(([v, l]) => btn('dur', v, l, st.dur === v)).join('')}${Capture.DURS.some(([v]) => v === st.dur) || !st.dur ? '' : btn('dur', st.dur, U.fmtDur(st.dur), true)}${btn('dur', 0, 'Só anotar', !st.dur)}</div>
         ${st.dur ? `<div class="cap-prev">${prevHtml()}</div>` : ''}
@@ -290,7 +290,7 @@ const Capture = {
       : `<button type="button" class="link" data-outro aria-expanded="${st.outro}">Outro tipo</button>${st.outro ? `<div class="cap-chips">${Capture.TYPES.map(([v, l, ic]) => `<button type="button" class="cap-chip ct-${v}" data-type="${v}">${U.icon(ic, 15)}${l}</button>`).join('')}</div>` : ''}`;
     // Falar em vez de digitar (js/voz.js) e áudio recebido (js/pacote.js). Com uma gravação em andamento o microfone está ocupado
     const vozHtml = () => st.type !== 'tarefa' || !IA.supported() ? '' : `${Voz.pode() ? `<button type="button" class="cap-mic" data-voz ${Gravador.recording() ? 'disabled' : ''}>${U.icon('mic', 24)}<span>${Gravador.recording() ? 'Microfone em uso na gravação' : 'Falar o pedido'}</span></button>` : ''}
-      <button type="button" class="link" data-pacote>Enviar áudio ou texto recebido</button>`;
+      <button type="button" class="link" data-pacote>Montar pacote com áudios e textos recebidos</button>`;
     const titulo = () => st.type === 'imprevisto' ? 'Registrar imprevisto' : k === t ? 'Adicionar' : `Adicionar em ${Capture.onde({ dueDate: k })}`;
     const saveLabel = () => st.type === 'imprevisto' ? ('Registrar') : 'Salvar';
     const ph = () => st.type === 'imprevisto' ? 'O que aconteceu? Ex.: câmeras offline no cliente X' : 'O que precisa fazer? Ex.: ligar para o cliente amanhã às 10h';

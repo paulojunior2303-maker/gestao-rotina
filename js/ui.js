@@ -17,9 +17,10 @@ const UI = (() => {
       setFooter(html) { const f = el.querySelector('.modal-foot'); f.innerHTML = html; f.style.display = html ? '' : 'none'; },
       /* Fechamento pedido pelo usuário (fora, X, Esc, voltar, Cancelar): pode ser barrado */
       tryClose() { if (canClose && !canClose()) return; api.close(); },
-      close() {
+      /* agora: some sem a transição, para quem já vai abrir outra tela */
+      close(agora) {
         const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1);
-        el.classList.remove('open'); setTimeout(() => el.remove(), 150);
+        el.classList.remove('open'); if (agora === true) el.remove(); else setTimeout(() => el.remove(), 150);
         if (onClose) onClose();
       },
     };

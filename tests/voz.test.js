@@ -66,6 +66,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await tap(`${M} [data-act=pcAprovar]`);
   iaCai = true; fala = 'Pagar a conta sexta às dez e meia';
   await falar(); await tap(`${M} [data-vz=pronto]`); await previa(); v = await p.locator(`${M} .vz`).innerText(); iaCai = false;
+  check(await p.locator(`${M} .ia-falta`).count() === 0, 'com chave: sem aviso');
+  check(await p.evaluate(() => { const i = Voz.local([{ n: 1, dia: '2026-11-11', texto: 'Visita no cliente amanhã às dez, observação: levar a escada' }])[0]; return i.observacao === 'levar a escada' && !/escada|observa/i.test(i.titulo) && i.hora === '10:00' && Pacote.itemHtml(i, { id: 'x', partes: [{}], itens: [i] }).includes('Observação: levar a escada'); }), 'a observação falada aparece na prévia, também quando a IA não responde');
   check(v.includes('Pagar a conta') && v.includes('13 de novembro') && v.includes('10:30') && v.includes('IA não respondeu'), 'se a IA falhar na leitura, o próprio app lê e avisa');
   await tap(`${M} [data-act=pcAprovar]`);
 
@@ -83,7 +85,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await tap(`${M} [data-vz=fechar]`); await ctx.setOffline(false);
   await p.evaluate(() => Gravador.processar()); await espera(() => { const g = S.gravacoes[S.gravacoes.length - 1]; return g.status === 'pronta' && g.itens.length === 1; }, 'fila');
   check(await p.evaluate(() => !S.tasks.some(x => x.title === 'Comprar pilhas')), 'voltou a internet: transcreve sozinho e espera a aprovação');
-  await p.evaluate(() => { S.settings.ia.key = ''; }); await falar(); await tap(`${M} [data-vz=pronto]`); await W(500);
+  await p.evaluate(() => { S.settings.ia.key = ''; }); await falar();
+  check(/ainda não está configurada.*Leitura por IA \(Gemini\)/.test(await p.textContent(`${M} .ia-falta`)) && await p.evaluate(() => { const a = document.querySelector('.vz .ia-falta').getBoundingClientRect(), r = document.querySelector('.vz .gv-clock').getBoundingClientRect(); return a.bottom <= r.top; }), 'sem chave: avisa no topo enquanto a pessoa ainda fala'); await p.screenshot({ path: OUT + '/voz-5-sem-chave.png' }); await fits('Aviso sem chave');
+  await tap(`${M} [data-vz=pronto]`); await W(500);
   check((await p.locator(`${M} .vz`).innerText()).includes('Falta a chave da IA') && await p.locator(`${M} [data-vz=chave]`).count() === 1, 'sem chave: guarda, explica e leva para cadastrar');
   await tap(`${M} [data-vz=fechar]`); await p.evaluate(() => { S.settings.ia.key = 'chave-falsa'; });
 
