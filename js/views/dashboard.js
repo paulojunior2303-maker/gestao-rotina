@@ -35,7 +35,8 @@ Views.dashboard = {
     const oc = D.dayBlocks(t).filter(b => b.occurrenceId && !D.blockDone(b)).map(b => ({ b, o: S.occurrences.find(o => o.id === b.occurrenceId) })).filter(({ b, o }) => o && o.status === 'andamento' && U.toMin(b.start) <= n)
       .map(({ b, o }) => ({ id: o.id, title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: true, correndo: true }));
     const com = [
-      ...D.dayBlocks(t).filter(b => !D.isBreak(b) && !D.exemplo(b) && !D.blockDone(b) && !oc.some(i => i.id === b.occurrenceId)).map(b => ({ bid: b.id, title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: !!b.occurrenceId })),
+      // Imprevisto aberto que não está em andamento fica só no quadro vermelho, com o botão Começar
+      ...D.dayBlocks(t).filter(b => !D.isBreak(b) && !D.exemplo(b) && !D.blockDone(b) && !Occ.aberto(b)).map(b => ({ bid: b.id, title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: !!b.occurrenceId })),
       ...Relogio.itens(t).filter(i => !i.done && !run.some(x => x.id === i.id)).filter(i => { const e = i.tipo === 'agenda' && S.events.find(y => y.id === i.id); return !e || (!e.registro && !e.gravacaoId); }),
     ].sort((a, b) => a.s - b.s || a.e - b.e);
     return { run, agora: [...oc, ...com.filter(i => i.s <= n && n < i.e)], prox: com.find(i => i.s > n) || null };
@@ -85,7 +86,7 @@ Views.dashboard = {
     const vazio = !cima && !lista ? `<div class="vazio-menor">${H.vazio('Nada para hoje.', nome ? `Pode respirar, ${nome}.` : 'Dia livre.', nCaixa ? 'Se quiser adiantar algo, <button class="link" data-act="tkSemData">abra a Caixa de entrada</button> em Tarefas.' : 'Toque em <strong>+</strong> e escreva o que precisa fazer.')}</div>` : '';
     return `<div class="hj ${lista ? 'duas' : ''}"><div class="hj-col">${vazio}${cima}${tempo}</div><div class="hj-col">${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}
       ${dobra('hjFeitas', 'check', 'Concluídas hoje', feitas)}
-      ${S.occurrences.length ? '<a class="link hj-hist" href="#imprevistos">Histórico de imprevistos</a>' : ''}</div></div>`;
+      ${S.occurrences.length ? `<a class="link hj-hist" href="#imprevistos">Histórico de imprevistos (${U.plural(S.occurrences.filter(o => !OPEN(o.status)).length, 'encerrado')})</a>` : ''}</div></div>`;
   },
   /* Avisos de configuração (somem depois de respondidos): no fim, para não passar na frente do dia */
   avisos() {

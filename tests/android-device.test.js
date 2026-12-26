@@ -182,6 +182,8 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   s = await st(); const occ = s.occurrences[0];
   check(occ.scheduled && s.days[occ.scheduled.date].some(x => x.id === occ.scheduled.blockId), 'registrar e encaixar na agenda');
   await overflow('04-imprevistos');
+  check(await p.locator('.occ').count() === 0 && /1 imprevisto aberto está em Hoje/.test(await p.textContent('.tk-emhoje')), 'o histórico abre nos encerrados e só diz que há um aberto em Hoje');
+  await tap('[data-act=occFilter][data-v=abertas]');
   await tap('[data-act=occStatus][data-s=concluida]');
   s = await st(); check(s.days[occ.scheduled.date].find(x => x.id === occ.scheduled.blockId).status === 'concluida', 'resolver imprevisto conclui o horário na agenda');
   await tap('[data-act=occFilter][data-v=encerradas]'); check(await p.locator('.occ').count() === 1, 'filtro Encerrados');

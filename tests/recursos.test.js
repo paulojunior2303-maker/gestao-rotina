@@ -53,7 +53,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await tap('#fab'); await p.locator(`${M} #cap-t`).fill('Gravador sem disco'); await tap(`${M} [data-dur="60"]`); await tap(`${M} [data-save]`);
   s = await st(); const occ = s.occurrences.find(o => o.title === 'Gravador sem disco');
   const ob0 = s.days[today].find(x => x.id === occ.scheduled.blockId);
-  await p.clock.fastForward('20:00'); await go('dashboard'); await go('imprevistos');
+  await p.clock.fastForward('20:00'); await go('dashboard'); await go('imprevistos'); await p.locator('[data-act=occFilter][data-v=abertas]').tap(); await W();
   await p.locator('.occ', { hasText: 'Gravador sem disco' }).locator('[data-act=occStatus][data-s=concluida]').tap(); await W();
   s = await st(); const ob = s.days[today].find(x => x.id === occ.scheduled.blockId);
   check(ob.end < ob0.end && ob.status === 'concluida', `horário reservado encolhe até agora (${ob0.end} → ${ob.end})`);

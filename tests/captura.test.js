@@ -113,6 +113,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.tap(`${M} [data-save]`); await W();
   const oz = (await st()).occurrences.find(x => x.title === 'Falta de energia no cliente Z');
   check(oz && oz.priority === 'alta' && !oz.dueDate && oz.description === 'Aguardando a concessionária', 'imprevisto gravado com prioridade, prazo e observação');
+  await p.locator('[data-act=occFilter][data-v=abertas]').tap(); await p.waitForTimeout(200);
   await p.locator('.occ', { hasText: 'Falta de energia' }).locator('[data-act=occEdit]').tap(); await W(400);
   check(await p.locator(`${M} [data-more-tg]`).count() === 0 && await p.locator(`${M} [name=status]`).count() === 0 && await p.locator(`${M} [name=dueDate]`).count() === 0 && await p.inputValue(`${M} [name=description]`) === 'Aguardando a concessionária', 'Editar imprevisto: tudo à vista, sem "Mais opções"');
   await p.tap(`${M} [data-cancel]`); await W();

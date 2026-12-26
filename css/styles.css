@@ -1432,8 +1432,12 @@ body.intro .day-card { animation-delay: .14s; }
 .oc-btn.ghost { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); padding: 0 12px; }
 .oc-btn:active { transform: scale(.96); }
 /* Bloco do imprevisto na linha do tempo e o dia de hoje no calendário */
-.blk.blk-occ { background: color-mix(in srgb, var(--red) 16%, var(--surface)) !important; box-shadow: inset 4px 0 0 var(--red) !important; }
-.blk.blk-occ .blk-title { font-weight: 700; }
+.ag-tar.ag-occ { border: 1px solid transparent; background: color-mix(in srgb, var(--red) 16%, var(--surface)); box-shadow: inset 4px 0 0 var(--red); color: var(--text); }
+.ag-tar.ag-occ b { color: var(--text); }
+.modal .ia-falta { flex-wrap: wrap; align-items: flex-start; margin-bottom: 12px; text-align: left; }
+.modal .ia-falta .ic { flex: none; margin-top: 2px; }
+.modal .ia-falta span { flex: 1 1 calc(100% - 40px); min-width: 0; }
+.modal .ia-falta .link { margin-left: 21px; }
 .calx-d.has-occ .calx-n { box-shadow: 0 0 0 2px var(--red); }
 @media (prefers-reduced-motion: reduce) { .oc-card.run { animation: none; } }
 /* Botão ⚠ de imprevisto ao lado da busca, na tela Tarefas */

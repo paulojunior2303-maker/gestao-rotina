@@ -1,4 +1,5 @@
 // Imprevisto em 1 toque a partir de Hoje: começa na hora de registrar, empurra tarefas e rotina de verdade e desfaz tudo
+const OUT = require('path').join(__dirname, 'output'); require('fs').mkdirSync(OUT, { recursive: true });
 const { chromium } = require('playwright');
 const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('ok -', m); };
 (async () => {
@@ -64,6 +65,29 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.evaluate(() => S.tasks.find(x => x.id === 'a').dueTime) === '17:00', '"Começar" empurra as tarefas também');
   await p.locator('.toast').last().locator('.link').tap(); await W();
   check(await foto() === so, '…e Desfazer devolve');
+
+  // Aberto = uma vez só em Hoje (Agora ou quadro vermelho), em qualquer situação, e os números batem com o que está listado
+  const nome = t => p.evaluate(t => { let n = 0; const w = document.createTreeWalker(document.querySelector('#view'), NodeFilter.SHOW_TEXT); while (w.nextNode()) if (w.currentNode.textContent.includes(t)) n++; return n; }, t);
+  await p.evaluate(() => { S.occurrences = []; S.days = {}; S.tasks = S.tasks.filter(x => x.id !== 'v' && x.id !== 'r'); S.tasks.push({ id: 'vv', title: 'Tarefa de ontem', priority: 'media', status: 'pendente', dueDate: U.addDays(U.today(), -1), dueTime: '', createdAt: '' }); commit(); });
+  await bt.tap(); await W(); await p.locator(`${M} #cap-t`).fill('Portão travado'); await p.tap(`${M} [data-save]`); await W(400);
+  await p.tap('.hj-tl-h'); await W();
+  const olha = async q => {
+    check(await nome('Portão travado') === 1, `${q}: o imprevisto aparece uma vez só, com a linha do tempo aberta`);
+    const c = await p.evaluate(() => ({ topo: +document.querySelector('.in-carga [data-g=atrasadas] b').textContent, lista: document.querySelectorAll('.hj .task .dl-late, .hj .hj-ag .dl-late, .hj .tk-foco .dl-late').length, badge: App.badge('dashboard').n, alerta: !!document.querySelector('.hj-tl .a-red') }));
+    check(c.topo === 1 && c.lista === 1 && c.badge === 2 && !c.alerta, `${q}: 1 atrasada no topo e na lista (a tarefa), 1 imprevisto no selo ${JSON.stringify(c)}`);
+  };
+  await olha('em andamento'); check(await p.locator('.hj-ag.oc').count() === 1 && /imprevisto aberto/.test(await p.textContent('.hj-tl .ag-occ')), 'está em Agora; a linha do tempo só marca o horário ocupado');
+  await p.screenshot({ path: OUT + '/imprevisto-uma-vez.png', fullPage: true });
+  await p.clock.setSystemTime(new Date('2026-11-12T15:29:00-03:00')); await p.evaluate(() => App.render()); await olha('passou do tempo');
+  await p.clock.setSystemTime(new Date('2026-11-12T15:10:00-03:00')); await p.evaluate(() => { const o = S.occurrences[0]; Actions.occStatus({ id: o.id, s: 'pendente' }); }); await W(); await olha('pausado dentro do horário');
+  check(await p.locator('.oc-painel .oc-card').count() === 1 && await p.locator('.hj-ag.oc').count() === 0, 'pausado: fica no quadro vermelho, com Começar');
+  await p.evaluate(() => { Occ.comecar(S.occurrences[0]); S.occurrences.push({ id: 'o2', title: 'Nobreak apitando', priority: 'alta', status: 'pendente', date: U.today(), time: '15:00', scheduled: null, createdAt: '' }); commit(); }); await W();
+  check(/Mais 1 imprevisto aberto/.test(await p.textContent('.oc-h')), 'com um em Agora, o quadro diz "Mais 1": a soma bate com o selo');
+  check(/Histórico de imprevistos \(0 encerrados\)/.test(await p.textContent('.hj-hist')), 'o histórico só conta os encerrados');
+  await p.tap('.hj-hist'); await W(); check(await p.locator('.occ').count() === 0 && /2 imprevistos abertos estão em Hoje/.test(await p.textContent('.tk-emhoje')), 'histórico: os abertos viram uma linha que leva a Hoje');
+  await p.tap('[data-act=occFilter][data-v=abertas]'); await W(); check(await p.locator('.occ [data-act=occSchedule]').count() === 2, 'editar, reagendar e excluir continuam em Abertos');
+  await p.tap('#bottom-nav a[href="#dashboard"]'); await W(); await p.locator('.hj-ag.oc [data-act=occStatus]').tap(); await W();
+  check(/\(1 encerrado\)/.test(await p.textContent('.hj-hist')) && await p.evaluate(() => App.badge('dashboard').n) === 2, 'resolveu: passa para o histórico e o selo diminui');
   check(await p.evaluate(() => document.documentElement.scrollWidth) <= 393 && !errs.length, 'cabe em 393 px, sem erros ' + errs);
   await b.close();
 })().catch(e => { console.error(e.message.startsWith('FALHOU') ? e.message : 'ERRO ' + e.message); process.exit(1); });

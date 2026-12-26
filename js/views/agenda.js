@@ -20,7 +20,7 @@ const Agenda = {
     const blocosBatendo = new Set([...bate.values()].flat().map(b => b.id));
     const nBate = [...bate.values()].filter(l => l.length).length;
     const prog = D.progress(k);
-    const late = blocks.filter(b => D.blockLate(b, k));
+    const late = blocks.filter(b => D.blockLate(b, k) && !Occ.aberto(b));
     // Imprevisto aberto tem o quadro dele no topo de Hoje; aqui só aparece o que tem hora na agenda (a atividade "Imprevisto: …")
     const items = Cal.itemsOn(k).filter(i => i.type !== 'imprevisto' && !i.semData);
 
@@ -29,6 +29,8 @@ const Agenda = {
     const nowM = U.nowMin();
     const linhaAgora = (s0, e0) => `<span class="ag-agora" style="top:${Math.round(Math.max(4, Math.min(96, (nowM - s0) / Math.max(1, e0 - s0) * 100)))}%" aria-hidden="true"></span>`;
     const row = b => {
+      // Imprevisto aberto está em Agora ou no quadro vermelho, com nome e botões: aqui só o horário que ele ocupa
+      if (k === t && Occ.aberto(b)) return `<div class="ag-tar ag-occ" role="button" tabindex="0" data-act="agEdit" data-id="${b.id}" aria-label="${U.esc(`Abrir: ${b.title}`)}"><b>${b.start} – ${b.end}</b><span>imprevisto aberto</span></div>`;
       const c = D.cat(b.category);
       const isLate = D.blockLate(b, k), isNow = D.blockNow(b, k);
       if (D.isBreak(b)) {
@@ -40,7 +42,7 @@ const Agenda = {
         conflicts.has(b.id) || blocosBatendo.has(b.id) ? '<span class="badge b-yellow">Conflito</span>' : '',
         b.status === 'andamento' && !isNow ? H.status('andamento') : '',
       ].join('');
-      return `<div class="blk st-${b.status} ${isLate ? 'late' : ''} ${isNow ? 'now' : ''} ${b.occurrenceId && OPEN(b.status) ? 'blk-occ' : ''}" style="--c:${c.color};${alto(U.toMin(b.start), U.toMin(b.end))}">${isNow ? linhaAgora(U.toMin(b.start), U.toMin(b.end)) : ''}
+      return `<div class="blk st-${b.status} ${isLate ? 'late' : ''} ${isNow ? 'now' : ''}" style="--c:${c.color};${alto(U.toMin(b.start), U.toMin(b.end))}">${isNow ? linhaAgora(U.toMin(b.start), U.toMin(b.end)) : ''}
         <div class="blk-time"><strong>${b.start}</strong><span>${b.end}</span></div>
         <div class="blk-body" data-act="agEdit" data-id="${b.id}">
           <div class="blk-head"><span class="blk-title">${U.esc(b.title)}${H.demo({ demo: D.exemplo(b) })}</span>${badges}</div>
@@ -94,7 +96,7 @@ const Agenda = {
   proximos(k, fora = new Set(), max = 3) {
     const n = U.nowMin();
     const l = [
-      ...D.dayBlocks(k).filter(b => !D.exemplo(b) && !D.blockDone(b) && !fora.has(b.id) && !fora.has(b.occurrenceId)).map(b => ({ s: U.toMin(b.start), e: U.toMin(b.end), h: b.start, f: b.end, t: b.title, cor: D.cat(b.category).color })),
+      ...D.dayBlocks(k).filter(b => !D.exemplo(b) && !D.blockDone(b) && !fora.has(b.id) && !Occ.aberto(b)).map(b => ({ s: U.toMin(b.start), e: U.toMin(b.end), h: b.start, f: b.end, t: b.title, cor: D.cat(b.category).color })),
       ...Cal.itemsOn(k).filter(i => !i.task && !i.semData && i.type !== 'imprevisto' && !i.done && !fora.has(i.id)).map(i => ({ s: i.time ? U.toMin(i.time) : -1, e: i.end ? U.toMin(i.end) : i.time ? U.toMin(i.time) + Relogio.MIN_FIM : 1440, h: i.time, f: i.end, t: i.label, cor: `var(--t-${i.type})`, tipo: Cal.TYPES[i.type] })),
     ].filter(i => i.e > n).sort((a, b) => a.s - b.s || a.e - b.e);
     return { itens: l.slice(0, max), mais: Math.max(0, l.length - max) };
