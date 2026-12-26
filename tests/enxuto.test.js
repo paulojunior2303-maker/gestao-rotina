@@ -72,7 +72,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[2] Gravar com um toque');
   await gravar();
   const opts = await p.$$eval(`${M} .sheet-item`, a => a.map(x => x.textContent.trim()));
-  check(opts.length === 4 && /Reunião/.test(opts[0]) && /Feedback/.test(opts[1]) && /Relatório do dia/.test(opts[2]) && /Montar pacote/.test(opts[3]) && !(await p.evaluate(() => Gravador.recording())), 'Gravar abre as opções (Reunião, Feedback, Relatório do dia, Montar pacote) e ainda não grava');
+  check(opts.length === 3 && /Reunião/.test(opts[0]) && /Feedback/.test(opts[1]) && /Relatório do dia/.test(opts[2]) && !(await p.evaluate(() => Gravador.recording())), 'Gravar abre as opções (Reunião, Feedback, Relatório do dia) e ainda não grava');
   await p.screenshot({ path: OUT + '/enxuto-0-opcoes.png' });
   await tap(`${M} .sheet-item:has-text("Reunião")`);
   check(await p.locator(`${M} .gv-clock`).count() === 1 && await p.locator(`${M} h2`, { hasText: 'Gravando a reunião' }).count() === 1, 'escolheu Reunião: começa a gravar na hora (sem criar a reunião antes)');
@@ -227,27 +227,22 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[10] Áudio ou texto: vários áudios e texto juntos');
   await p.evaluate(() => { App.ui.gvId = null; location.hash = '#dashboard'; App.render(); document.querySelectorAll('.toast').forEach(t => t.remove()); }); await W(300);
-  await gravar();
-  check(await p.locator(`${M} .sheet-item`, { hasText: 'Montar pacote' }).count() === 1 && await p.locator(`${M} .sheet-item`, { hasText: 'Colar' }).count() === 0, 'Gravar: uma opção só para áudio e texto');
-  await tap(`${M} .sheet-item:has-text("Montar pacote")`);
-  check(await p.locator(`${M} h2`, { hasText: 'Montar pacote' }).count() === 1 && await p.locator(`${M} [data-txt]`).count() === 1, 'abre a tela única "Montar pacote"');
+  await tap('#fab');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator(`${M} [data-add]`).tap()]);
   check(fc.isMultiple() && !(await fc.element().getAttribute('accept')), 'escolher áudios: vários de uma vez, pelo gerenciador de arquivos (sem limitar a câmera/gravador)');
   await fc.setFiles([{ name: 'PTT-20261115-WA0007.opus', mimeType: '', buffer: Buffer.alloc(9000, 7) }, { name: 'AUD-20261115-WA0008.m4a', mimeType: 'audio/mp4', buffer: Buffer.alloc(9000, 8) }, { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(9000, 9) }]); await W(400);
-  check(await p.locator(`${M} .pd-list li`).count() === 2 && await p.locator('.toast', { hasText: 'foto.jpg' }).count() === 1, '2 áudios na lista; a foto é recusada com aviso');
-  await tap(`${M} [data-txt]`);
-  await p.locator(`${M} [name=pdTexto]`).fill('Bom dia! Preciso que instale 2 câmeras na portaria até sexta. E marca a visita técnica no Jardins quinta às 10h.');
-  await p.locator(`${M} [name=pdDe]`).fill('meu chefe');
+  check(await p.locator(`${M} .pl-list li`).count() === 2 && await p.locator('.toast', { hasText: 'foto.jpg' }).count() === 1, '2 áudios na lista; a foto é recusada com aviso');
+  await p.locator(`${M} #cap-t`).fill('Bom dia! Preciso que instale 2 câmeras na portaria até sexta. E marca a visita técnica no Jardins quinta às 10h.');
   await p.screenshot({ path: OUT + '/enxuto-8-pedido.png' }); await fits('Áudio ou texto');
-  await tap(`${M} [data-go]`);
+  await tap(`${M} [data-save]`); await p.waitForSelector(`${M} .rl-it`); await tap(`${M} [data-vz=ver]`);
   await espera(() => { const g = S.gravacoes.find(x => x.tipo === 'audio'); return g && g.status === 'pronta'; }, 20000, 'pedido analisado');
   const ga = await p.evaluate(() => S.gravacoes.find(x => x.tipo === 'audio'));
   const mimes = await p.evaluate(id => Promise.all([AudioDB.get('partes', [id, 0]), AudioDB.get('partes', [id, 1])]).then(l => l.map(a => a && a.mime)), ga.id);
   check(mimes[0] === 'audio/ogg' && mimes[1] === 'audio/mp4', 'os 2 áudios guardados no aparelho (.opus como ogg, .m4a como mp4)');
-  check(ia.msg.includes('2 ÁUDIOS RECEBIDOS') && ia.msg.includes('MENSAGEM ESCRITA') && ia.msg.includes('de meu chefe') && ia.msg.includes('[1] ÁUDIO') && ia.msg.includes('[3] TEXTO') && ia.msg.includes('Paulo Júnior'), 'a IA analisa tudo de uma vez: os 2 áudios transcritos + a mensagem');
+  check(ia.msg.includes('2 ÁUDIOS RECEBIDOS') && ia.msg.includes('MENSAGEM ESCRITA') && ia.msg.includes('[1] ÁUDIO') && ia.msg.includes('[3] TEXTO') && ia.msg.includes('Paulo Júnior'), 'a IA analisa tudo de uma vez: os 2 áudios transcritos + a mensagem');
   check(ga.itens.length === 2 && ga.resumo.includes('portaria'), 'resumo único do pedido com os itens');
   await p.evaluate(id => { App.ui.gvId = id; location.hash = '#gravacoes'; App.render(); }, ga.id); await W(400);
-  check(await p.locator('.ps-head h2', { hasText: '2 áudios e mensagem de meu chefe' }).count() === 1 && await p.locator('.gv-part audio').count() === 2, 'tela do pedido: nome claro e os 2 áudios para ouvir');
+  check(await p.locator('.ps-head h2', { hasText: '2 áudios e mensagem recebidos' }).count() === 1 && await p.locator('.gv-part audio').count() === 2, 'tela do pedido: nome claro e os 2 áudios para ouvir');
   await p.screenshot({ path: OUT + '/enxuto-9-pedido-pronto.png', fullPage: true });
   await tap('[data-act=pcTudo]');
   s = await st();
@@ -260,12 +255,13 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     { nome: 'PTT-20261115-WA0011.opus', tipo: '', tamanho: 6000, dados: btoa('b'.repeat(6000)) },
     { nome: 'video.mp4x', tipo: 'video/mp4', tamanho: 6000, dados: btoa('c'.repeat(6000)) },
   ] })); await W(700);
-  check(await p.textContent('#page-title') === 'Gravações' && await p.locator(`${M} .pd-list li`).count() === 2, 'compartilhou 2 áudios do WhatsApp: abre o pedido já com os dois');
+  check(await p.textContent('#page-title') !== 'Gravações' && await p.locator(`${M} .pl-list li`).count() === 2, 'compartilhou 2 áudios do WhatsApp: caem direto na pilha');
   await p.evaluate(() => Gravador.compartilhado({ id: 77, arquivos: [{ nome: 'x.opus', dados: btoa('z'.repeat(900)) }] })); await W(300);
   check(await p.locator('.modal-wrap.open').count() === 1, 'o mesmo compartilhamento não abre duas vezes');
-  await p.locator(`${M} [name=pdDe]`).fill('Carlos Souza'); await tap(`${M} [data-go]`);
+  await tap(`${M} [data-save]`);
   await espera(() => S.gravacoes.filter(x => x.tipo === 'audio' && x.status === 'pronta').length === 2, 20000, 'áudios compartilhados analisados');
   const gc = await p.evaluate(() => S.gravacoes.filter(x => x.tipo === 'audio').sort((a, b) => b.at.localeCompare(a.at))[0]);
+  await p.waitForSelector(`${M} .rl-it`); await tap(`${M} [data-close]`);
   check(gc.partes.length === 2 && gc.itens.length === 3 && ia.recado.includes('2 ÁUDIOS RECEBIDOS'), 'os dois áudios viram um pedido só, analisado de uma vez');
   check(!ia.recado.includes('ATA DE REUNIÃO'), 'recado curto continua em poucas linhas (sem ata)');
   await p.evaluate(() => IA.recado({ date: U.today(), conversa: 'Bom, pessoal, vamos falar da nova escala e do checklist diário. '.repeat(30) }));
@@ -273,8 +269,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const arrumada = await p.evaluate(() => IA.tidy('ATA DE REUNIÃO\n\n1. Escala\n• Folga fixa\n\n8. Considerações finais:\nTexto final.'));
   check(arrumada.includes('8. Considerações finais:'), 'a arrumação do texto não separa o número do título "8. Considerações finais:"');
   await p.evaluate(() => Gravador.compartilhado({ id: 78, texto: 'Me liga amanhã às 9h para falar do orçamento', arquivos: [] })); await W(700);
-  check((await p.inputValue(`${M} [name=pdTexto]`)).includes('Me liga amanhã'), 'texto compartilhado do WhatsApp entra no campo da mensagem');
-  await p.keyboard.press('Escape'); await W(); await tap(`${M} [data-yes]`);
+  check((await p.textContent(`${M} .pl-list`)).includes('Me liga amanhã'), 'texto compartilhado do WhatsApp entra na pilha');
+  await p.keyboard.press('Escape'); await W(500); check(await p.evaluate(() => S.gravacoes.some(g => g.origem === 'texto')), 'fechar sem mandar guarda em Gravações');
 
   check(!errs.length, 'sem erros no console' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

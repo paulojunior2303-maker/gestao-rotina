@@ -1,6 +1,6 @@
 'use strict';
 /* Pacote: um ou vários áudios e textos, na ordem em que foram mandados, lidos como uma conversa só.
-   1. Pacote.editor: junta as peças (áudios e textos) e deixa acertar a ordem; Gravador.importarPedido guarda tudo e transcreve.
+   1. Pacote.pilha: as peças juntadas no "+" (áudios e textos), na ordem; Gravador.importarPedido guarda tudo e transcreve.
    2. IA.recado lê a conversa inteira (correção posterior vence, pedido espalhado vira um item, repetidos se fundem).
    3. Pacote.conferir confere no aparelho o que a IA devolveu: dia ou horário que ninguém disse sai, e o que faltar vira pergunta.
    4. Pacote.revisaoHtml: a revisão. NADA entra em Hoje, Tarefas ou no calendário sem a pessoa aprovar; cada item mostra o trecho de onde saiu.
@@ -30,95 +30,72 @@ const Pacote = {
     return c.sort((a, b) => a[1].ordem.localeCompare(b[1].ordem)).map(([f]) => f);
   },
 
-  aberto: null,   // editor aberto: o que for compartilhado agora entra nele
-  editor({ arquivos = [], texto = '', de = '' } = {}) {
-    if (this.aberto) { this.aberto.add(arquivos, texto); return this.aberto.m; }
-    const st = { pecas: [], de }, G = Gravador;
-    const temAlgo = () => st.pecas.some(p => p.f || p.texto.trim());
-    const ler = () => { box.querySelectorAll('[data-tx]').forEach(t => { st.pecas[+t.dataset.tx].texto = t.value; }); const d = box.querySelector('[name=pdDe]'); if (d) st.de = d.value; };
-    const poeTexto = t => { const vazio = st.pecas.find(p => !p.f && !p.texto.trim()); if (vazio) vazio.texto = t; else st.pecas.push({ texto: t }); };
-    const add = (list, tx) => {
-      const avisos = [], novos = [];
-      [...list].forEach(f => {
-        if (!G.ehAudio(f)) return avisos.push(`"${f.name}" não é um áudio`);
-        if (f.size > G.MAX_ARQ) return avisos.push(`"${f.name}" é grande demais (máx. ~19 MB)`);
-        if (f.size < 300) return avisos.push(`"${f.name}" está vazio`);
-        if (![...st.pecas.map(p => p.f).filter(Boolean), ...novos].some(x => x.name === f.name && x.size === f.size)) novos.push(f);
-      });
-      this.ordenar(novos).forEach(f => st.pecas.push({ f }));
-      if (tx && !st.pecas.some(p => !p.f && p.texto.trim() === tx.trim())) poeTexto(tx);
-      if (avisos.length) UI.toast(avisos.join('; ') + '.', 'warn');
+  /* ---------- A pilha do "+" (Capture.open): áudios gravados ali, arquivos e textos, na ordem ----------
+     Peça: { f: File, dur } | { texto } | { g: id de uma gravação feita na folha }. mudou() redesenha a folha.
+     Gravar usa o Gravador (o áudio vai para o aparelho a cada 5 s): g.pilha segura a leitura até a pessoa mandar; se o app fechar antes, a gravação é recuperada */
+  pilha(mudou) {
+    const G = Gravador, q = {
+      l: [], rec: null, fora: [], parando: null,
+      vazia: () => !q.l.length && !q.rec,
+      addTexto(t) { t = String(t || '').trim(); if (!t || q.l.some(p => p.texto === t)) return; q.l.push({ texto: t }); mudou(); },
+      addArquivos(list) {
+        const avisos = [], novos = [];
+        [...list].forEach(f => {
+          if (!G.ehAudio(f)) return avisos.push(`"${f.name}" não é um áudio`);
+          if (f.size > G.MAX_ARQ) return avisos.push(`"${f.name}" é grande demais (máx. ~19 MB)`);
+          if (f.size < 300) return avisos.push(`"${f.name}" está vazio`);
+          if (![...q.l.map(p => p.f).filter(Boolean), ...novos].some(x => x.name === f.name && x.size === f.size)) novos.push(f);
+        });
+        Pacote.ordenar(novos).forEach(f => { const p = { f }; q.l.push(p); G.duracao(f).then(s => { if (s) { p.dur = s; mudou(); } }); });
+        if (avisos.length) UI.toast(avisos.join('; ') + '.', 'warn');
+        mudou();
+      },
+      async gravar() { const g = await G.start({ tipo: 'audio', voz: true, pilha: true }); if (!g) return false; q.rec = g.id; mudou(); return true; },
+      parar() {
+        if (!q.rec || q.parando) return q.parando || Promise.resolve();
+        return q.parando = G.stop().then(() => { q.l.push({ g: q.rec }); q.rec = null; q.parando = null; mudou(); });
+      },
+      async descartarGravacao() { const g = G.find(q.rec); if (!g) return; g.descartada = true; await G.stop(); q.rec = null; await G.excluir(g); mudou(); },
+      /* O áudio gravado só é apagado de vez quando a folha fecha: até lá dá para desfazer */
+      tirar(i) {
+        const [p] = q.l.splice(i, 1); q.fora.push(p); mudou();
+        UI.toast('Tirado da pilha.', 'ok', { label: 'Desfazer', feito: 'De volta na pilha.', onClick: () => { const n = q.fora.indexOf(p); if (n < 0) return; q.fora.splice(n, 1); q.l.splice(Math.min(i, q.l.length), 0, p); mudou(); } });
+      },
+      mover(i, d) { const j = i + d; if (j < 0 || j >= q.l.length) return; [q.l[i], q.l[j]] = [q.l[j], q.l[i]]; mudou(); },
+      async limparFora() { const l = q.fora.splice(0); for (const p of l) { const g = p.g && G.find(p.g); if (g) await G.excluir(g); } },
+      /* Guarda tudo numa gravação só e manda ler. dia: o escolhido no Mês */
+      async guardar(dia) {
+        await q.parar(); await q.limparFora();
+        const l = q.l, um = l.length === 1 && l[0].g && G.find(l[0].g);
+        dia = dia > U.today() ? dia : '';
+        if (um) { delete um.pilha; um.dia = dia; um.status = 'processando'; G.salvar(); G.processar(); return um; }
+        return G.importarPedido({ pecas: l, dia });
+      },
+      html() {
+        const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB', N = q.l.length, dias = Pacote.dias(q.l);
+        const it = (p, i) => {
+          const g = p.g && G.find(p.g), nome = p.f ? U.esc(p.f.name) : g ? 'Áudio gravado' : 'Texto', dia = p.f && dias[i] !== U.today() ? ' · mandado em ' + U.fmtShort(dias[i]) : '';
+          const corpo = p.texto ? `<span class="pl-tx">${U.esc(p.texto)}</span>` : `<span>${nome}<small>${g ? G.fmt(g.dur) : (p.dur ? G.fmt(p.dur) + ' · ' : '') + kb(p.f.size)}${dia}</small></span>`;
+          return `<li><b class="pl-n">${U.icon(p.texto ? 'chat' : 'mic', 16)}</b>${corpo}<span class="pl-mv">${N > 1 ? `<button type="button" class="icon-btn" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir ${i + 1}: ${nome}">${U.icon('up', 16)}</button><button type="button" class="icon-btn" data-mv="${i}" data-d="1" ${i < N - 1 ? '' : 'disabled'} aria-label="Descer ${i + 1}: ${nome}">${U.icon('down', 16)}</button>` : ''}<button type="button" class="icon-btn" data-rm="${i}" aria-label="Tirar ${i + 1}: ${nome}">${U.icon('x', 15)}</button></span></li>`;
+        };
+        return `${N ? `<ol class="pl-list" aria-label="Pilha, na ordem">${q.l.map(it).join('')}</ol>` : ''}
+          ${q.rec ? `<div class="pl-rec"><span class="gv-dot"></span><strong class="gv-clock">${G.fmt(G.elapsed())}</strong><span class="grow">Gravando</span><button type="button" class="btn ghost" data-larga>Descartar</button><button type="button" class="btn" data-parar>${U.icon('stop', 15)} Parar</button></div>${AudioDB.persistente() ? '' : '<p class="c-yellow small">Este navegador não deixa guardar o áudio: não feche o app até terminar.</p>'}` : ''}`;
+      },
     };
-    let certo = false;
-    const m = UI.modal({ title: 'Montar pacote', body: '<div class="pd"></div>',
-      footer: `<span class="grow"></span><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-go>${IA.ready() ? 'Ler e revisar' : 'Guardar pacote'}</button>`,
-      canClose: () => { ler(); if (certo || !temAlgo()) return true; UI.confirm('Fechar sem ler? O que você juntou aqui não fica guardado (os originais continuam no WhatsApp ou no celular).', () => { certo = true; m.close(); }, { danger: true, okLabel: 'Fechar sem ler' }); return false; },
-      onClose: () => { this.aberto = null; } });
-    const box = m.el.querySelector('.pd');
-    const paint = () => {
-      const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB', N = st.pecas.length, dias = this.dias(st.pecas), mandado = i => dias[i] === U.today() ? '' : 'mandado em ' + U.fmtShort(dias[i]);
-      box.innerHTML = `${IA.avisoChave('Pode montar o pacote: ele fica guardado em Gravações.', '<button type="button" class="link" data-chave>Configurar agora</button>')}
-        <p class="muted small">Junte os áudios e os textos do pedido, <strong>na ordem em que foram mandados</strong>. O app lê tudo como uma conversa só, e a última correção vale.</p>
-        ${N ? `<ol class="pd-list">${st.pecas.map((p, i) => { const nome = p.f ? U.esc(p.f.name) : 'texto ' + (i + 1); return `<li><b class="pd-n">${i + 1}</b>${p.f ? `<span>${U.icon('mic', 14)} ${nome}<small>${kb(p.f.size)}${mandado(i) ? ' · ' + mandado(i) : ''}</small></span>`
-          : `<textarea data-tx="${i}" name="pdTexto" class="cap-in" rows="3" placeholder="Cole ou escreva o texto" aria-label="Texto ${i + 1}">${U.esc(p.texto)}</textarea>${mandado(i) ? `<small class="pd-dia">${mandado(i)}, como os áudios</small>` : ''}`}
-          <span class="pd-mv">${N > 1 ? `<button type="button" class="icon-btn" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir ${nome}">${U.icon('up', 16)}</button><button type="button" class="icon-btn" data-mv="${i}" data-d="1" ${i < N - 1 ? '' : 'disabled'} aria-label="Descer ${nome}">${U.icon('down', 16)}</button>` : ''}<button type="button" class="icon-btn" data-rm="${i}" aria-label="Tirar ${nome}">${U.icon('x', 15)}</button></span></li>`; }).join('')}</ol>` : ''}
-        <div class="pd-bts"><button type="button" class="btn ghost" data-add>${U.icon('mic', 16)} ${st.pecas.some(p => p.f) ? 'Mais áudios' : 'Escolher áudios'}</button><button type="button" class="btn ghost" data-txt>${U.icon('chat', 16)} ${st.pecas.some(p => !p.f) ? 'Mais um texto' : 'Colar ou escrever texto'}</button></div>
-        ${N > 1 && st.pecas.filter(p => p.f).length > 1 ? '<small class="hint">Confira a ordem: as setas mudam. Os do WhatsApp já vêm na ordem do nome do arquivo.</small>' : N ? '' : '<small class="hint">No app instalado: no WhatsApp, selecione os áudios, toque em Compartilhar e escolha FlowFire. Com esta janela aberta, dá para ir ao WhatsApp e mandar mais.</small>'}
-        <label class="cap-l" for="pd-de">De quem é? (opcional)</label>
-        <input id="pd-de" name="pdDe" class="cap-in" value="${U.esc(st.de)}" placeholder="Ex.: meu chefe, Carlos, cliente X" list="pd-dl" autocomplete="off"><datalist id="pd-dl">${D.techNames().map(n => `<option value="${U.esc(n)}">`).join('')}</datalist>
-        <div class="form-error" hidden></div>`;
-    };
-    const guardar = async (b, depois) => {
-      b.disabled = true;
-      try { const g = await G.importarPedido({ pecas: st.pecas.filter(p => p.f || p.texto.trim()), de: st.de }); certo = true; m.close(true); depois(g); }
-      catch (err) { b.disabled = false; UI.toast('Não foi possível guardar: ' + err.message, 'error'); }
-    };
-    this.aberto = { m, add: (l, t) => { ler(); add(l, t); paint(); } };
-    add(arquivos, texto); paint();
-    m.el.addEventListener('click', async e => {
-      const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.rm !== undefined) { ler(); st.pecas.splice(+b.dataset.rm, 1); paint(); return; }
-      if (b.dataset.mv !== undefined) {
-        ler(); const i = +b.dataset.mv, j = i + +b.dataset.d; [st.pecas[i], st.pecas[j]] = [st.pecas[j], st.pecas[i]]; paint();
-        const f = box.querySelector(`[data-mv="${j}"][data-d="${b.dataset.d}"]:not(:disabled)`) || box.querySelector(`[data-mv="${j}"]:not(:disabled)`); if (f) f.focus({ preventScroll: true });
-        return;
-      }
-      if (b.hasAttribute('data-add')) {
-        ler();
-        const inp = document.createElement('input');
-        inp.type = 'file'; inp.multiple = true; inp.style.display = 'none';   // sem "accept": o Android abre o gerenciador de arquivos (não só câmera/gravador)
-        document.body.appendChild(inp);
-        inp.addEventListener('change', () => { ler(); add(inp.files || []); inp.remove(); paint(); });
-        inp.click(); return;
-      }
-      if (b.hasAttribute('data-txt')) { ler(); if (!st.pecas.some(p => !p.f && !p.texto.trim())) st.pecas.push({ texto: '' }); paint(); const l = [...box.querySelectorAll('[data-tx]')].find(t => !t.value.trim()); if (l) l.focus(); return; }
-      if (b.hasAttribute('data-no')) { m.tryClose(); return; }
-      if (b.hasAttribute('data-go')) {
-        ler();
-        const pecas = st.pecas.filter(p => p.f || p.texto.trim());
-        if (!pecas.length || (pecas.every(p => !p.f) && pecas.map(p => p.texto.trim()).join('').length < 3)) { const er = box.querySelector('.form-error'); er.textContent = 'Escolha pelo menos um áudio ou cole um texto.'; er.hidden = false; return; }
-        await guardar(b, g => Actions.gvOpen({ id: g.id }));
-      }
-      if (b.hasAttribute('data-chave')) {   // o que já foi montado não se perde
-        ler();
-        if (temAlgo()) await guardar(b, () => { Actions.cfgJump({ id: 'ia' }); UI.toast('O pacote está guardado em Gravações. Ele é lido quando a chave estiver salva.'); });
-        else { m.close(true); Actions.cfgJump({ id: 'ia' }); }
-      }
-    });
-    return m;
+    return q;
   },
 
   /* ---------- Fontes: cada áudio ou texto, numerado na ordem ---------- */
   rotulo(g, n) { const p = g.partes[n - 1]; return !p ? (n === g.partes.length + 1 && g.notas ? 'Anotação' : '') : p.rotulo || (g.partes.length > 1 ? `Parte ${n}` : g.origem === 'texto' ? 'Texto' : 'Áudio'); },
   async fontes(g) {
     const by = new Map((await AudioDB.all('textos', [g.id])).map(x => [x.n, x.text]));
-    const l = g.partes.map(p => ({ n: p.n + 1, rotulo: this.rotulo(g, p.n + 1), texto: (by.get(p.n) || '').trim(), dia: p.quando || g.date, escrito: !!p.texto || g.origem === 'texto' }));
+    const l = g.partes.map(p => ({ n: p.n + 1, rotulo: this.rotulo(g, p.n + 1), texto: (by.get(p.n) || '').trim(), dia: p.quando || g.date, escrito: !!p.texto || g.origem === 'texto', meu: !!p.meu }));
     if ((g.notas || '').trim()) l.push({ n: l.length + 1, rotulo: 'Anotação', texto: g.notas.trim(), dia: g.date, escrito: true, nota: true });
     return l;
   },
   /* O texto que a IA lê: "[2] ÁUDIO, mandado em terça-feira, 10/11/2026" + transcrição */
   conversa(fontes) {
-    return fontes.map(f => `[${f.n}] ${f.nota ? 'ANOTAÇÃO de quem usa o app, feita em' : f.escrito ? 'TEXTO, mandado em' : 'ÁUDIO, mandado em'} ${U.WD[U.weekday(f.dia)].toLowerCase()}, ${U.fmtDate(f.dia)}:\n${f.texto || '(sem fala reconhecida)'}`).join('\n\n');
+    return fontes.map(f => `[${f.n}] ${f.nota ? 'ANOTAÇÃO de quem usa o app, feita em' : f.escrito ? 'TEXTO, mandado em' : f.meu ? 'ÁUDIO gravado por quem usa o app em' : 'ÁUDIO, mandado em'} ${U.WD[U.weekday(f.dia)].toLowerCase()}, ${U.fmtDate(f.dia)}:\n${f.texto || '(sem fala reconhecida)'}`).join('\n\n');
   },
 
   /* ---------- Conferência no aparelho: a IA pode errar; o que ninguém disse não passa ---------- */

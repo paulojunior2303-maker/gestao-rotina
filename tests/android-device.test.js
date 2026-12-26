@@ -252,7 +252,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await go('tarefas'); await tap('.in-tab[data-v=mes]');
   check(await p.locator('.calx-day h2').count() === 1 && await p.locator('.calx-d.sel').count() === 1, 'Mês abre com a lista do dia escolhido');
   await fab(); await p.locator(`${M} #cap-t`).fill('Reunião com fornecedor às 11h'); await tap(`${M} [data-save]`);
-  check((await st()).tasks.some(x => x.title === 'Reunião com fornecedor' && x.dueTime === '11:00' && x.dueDate > today) && await p.locator('.calx-day .calx-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'o + no Mês cria no dia escolhido e a tarefa aparece na lista do dia');
+  check((await st()).events.some(x => x.title === 'Reunião com fornecedor' && x.time === '11:00' && x.date > today) && await p.locator('.calx-day .calx-it', { hasText: 'Reunião com fornecedor' }).count() === 1, 'o + no Mês cria no dia escolhido e a tarefa aparece na lista do dia');
   await overflow('07-inicio-calendario');
   // Arrastar o dedo no calendário troca de mês
   const t0 = await p.textContent('.calx-t');
@@ -268,7 +268,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   check((await st()).settings.technicians.length === 1, 'cadastrar técnico');
   await tap('[data-act=demoLoad]'); check(await p.locator('.demo-banner').count() === 1, 'carregar demonstração');
   await tap('.demo-banner [data-act=demoRemove]'); await tap(`${M} [data-yes]`);
-  check(!(await st()).tasks.some(t => t.demo) && (await st()).tasks.length === 2, 'remover demonstração mantém seus dados');
+  check(!(await st()).tasks.some(t => t.demo) && (await st()).tasks.length === 1 && (await st()).events.length === 1, 'remover demonstração mantém seus dados');
   await tap('[data-act=dataExport]'); await W(400);
   check(calls.some(c => c[0] === 'share' && c[1].files[0].endsWith('.json')), 'backup → menu Compartilhar');
 

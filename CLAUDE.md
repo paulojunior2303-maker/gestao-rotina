@@ -45,11 +45,14 @@ e diga o que mudou e como testar no celular.
   "Outros ajustes": uma linha com o estado atual (`dob`), que abre no lugar (`cfgAbre`, `App.ui.cfgOpen`; não redesenha a tela). `cfgJump` abre a seção sozinho. Nada foi removido.
 - **Botão flutuante "+"** (`#fab`, `FAB` em `app.js`): cada view declara `fab` (objeto ou função `{ act, label, data }`). Hoje e Tarefas usam `quickAdd` → `Capture.open`;
   Imprevistos usa `capture` com `type: 'imprevisto'`.
-- **"+" de um campo só (issue #2, Fase 1: capturar nunca exige decisão)**: abriu, escreveu, salvou. É sempre **tarefa**; só o texto é obrigatório. **Não** pôr de volta no "+" abas de tipo,
-  dia, horário, prioridade, duração, quem faz ou observação (a única opção à vista é o chip **Repetir**): isso é do formulário de editar (`Tasks.form`, ao tocar na tarefa).
-  `Capture.destino(texto, k)` decide para onde vai: data do texto > dia escolhido no calendário/agenda (`k`, se não for hoje) > hoje, quando o texto tem horário ou repetição > **"Sem data"**.
-  Com outro dia escolhido, a data aparece no título da janela. A linha `.cap-lido` ("Vai para: amanhã, 12/11, às 10:00 · 30 min") mostra o que foi entendido.
-  **"Outro tipo"** (`data-outro`, link discreto embaixo do campo): Imprevisto (preenchido ali mesmo) e Reunião, Compromisso e Feedback (`Capture.OUTROS` → `Events.form` / `FB.form`, já no dia e com o texto).
+- **"+" = folha "Capturar", uma porta só (auditoria de praticidade, aprovada pelo usuário; não voltar atrás)**: `Capture.open` tem o campo de texto, **Falar** e **Anexar** ao lado e a pilha (`Pacote.pilha`: áudios gravados ali, arquivos e textos, na ordem; tirar, mover, desfazer).
+  Princípio dele: "quanto mais opções conseguirmos unificar e otimizar, melhor"; ele não decide a porta antes de saber o que tem na mão. **Não** criar tela separada para falar, montar pacote ou escolher o tipo, nem pôr de volta no "+" dia, horário, prioridade, duração, quem faz ou observação (só o chip **Repetir**).
+  - **Um texto curto** (`!Capture.longo`): Enter salva na hora, com a prévia `.cap-lido`. `Capture.destino(texto, k)`: data do texto > dia escolhido no Mês (`k`) > hoje, quando há horário ou repetição > "Sem data". Só o texto é obrigatório.
+  - **`Capture.tipo`** separa sozinho (reunião/compromisso com dia, "perdi 30min" = imprevisto resolvido, "Feedback com Fulano: …"). Na dúvida é tarefa. A prévia diz o tipo e tem "Salvar como tarefa"; depois, muda no campo **Tipo** da edição (`Capture.trocarTipo`).
+  - **Pilha, áudio ou texto comprido**: o botão vira **"Entender e organizar"** → uma gravação só (`Gravador.importarPedido`) → leitura e revisão em `Voz.janela`, na mesma hora. Durante a fala o botão já encerra e manda.
+  - Áudio gravado na folha fica com `g.pilha` (não é lido nem listado) até mandar; app fechado no meio → `recuperar` solta. **Fechar a folha com algo guarda em Gravações** e lê, sem perguntar (nada entra sem revisão).
+  - Compartilhar do Android cai na pilha (`Capture.receber`), somando na folha aberta. Sem chave ou sem internet: um aviso só, no topo (`IA.aviso`); "Configurar agora" guarda o que foi escrito (`guardarRascunho`) ou empilhado.
+  - O botão **Imprevisto** de Hoje abre a mesma folha no modo imprevisto, como antes.
 - **Aviso depois de salvar** (`Capture.aviso`, `UI.toast(msg, tipo, ação, chips)`): diz onde a tarefa foi parar, "Desfazer" e **Hoje · Amanhã · Sem data** (um toque). Hoje/Amanhã trocam só o dia e mantêm o horário;
   "Sem data" tira os dois, e "Desfazer" (ou os outros botões) devolve o que veio do texto. Os botões ignoram toques nos primeiros 450 ms (toque duplo no Salvar). Tarefa que se repete só tem "Desfazer".
   Se bater com a rotina, ganha "Reorganizar".
@@ -77,9 +80,8 @@ e diga o que mudou e como testar no celular.
 - **Relatório do dia por voz** (`tipo: 'relatorio'` na gravação; botão em Gravações): `IA.relatorio` recebe a transcrição
   e o contexto do dia (`Gravador.contextoDia`) e devolve o relatório pronto (WhatsApp/copiar) + `g.itens` (tarefa | imprevisto | compromisso | agenda, com data,
   hora, duração, responsável e situação feito|pendente|futuro). Os itens passam pela revisão (`Pacote`); o já feito não entra no "Aprovar tudo", exceto imprevisto. Testes em `tests/enxuto.test.js` [7].
-- **Sem chave da IA, avisar antes (pedido do usuário)**: `IA.avisoChave` é a primeira coisa em `Pacote.editor` e na gravação de `Voz`. No "+", "Falar o pedido" sem chave abre antes `Voz.antes` (nem pede o microfone); "Configurar agora" guarda o que foi escrito (`Capture.guardarRascunho`) ou falado. Nunca bloqueia: monta, "Guardar pacote" e lê quando a chave existir.
-  Na interface a seção se chama **"Leitura por IA (Gemini)"** e a tela, **"Montar pacote"**.
-- **Áudio ou texto = pacote em contexto** (`js/pacote.js`, `Pacote`; pedido do usuário; `tipo: 'audio'`, `g.de`, `origem` audio|texto|misto|voz): `Pacote.editor` junta vários áudios e textos **na ordem**
+- **Sem chave da IA**: além do aviso da folha, em Gravações o estado é honesto (`Views.gravacoes.chip`/`tentar`): "Esperando a chave da IA" com "Configurar a chave"; "Tentar agora" só quando dá para tentar. Na interface a seção se chama **"Leitura por IA (Gemini)"**.
+- **Áudio ou texto = pacote em contexto** (`js/pacote.js`, `Pacote`; pedido do usuário; `tipo: 'audio'`, `g.de`, `origem` audio|texto|misto|voz): a pilha do "+" junta vários áudios e textos **na ordem**
   (setas; nome do WhatsApp dá ordem e dia do envio, `doNome`/`dias`; input sem `accept`; `ehAudio`/`mimeDe`; até ~19 MB cada). `Gravador.importarPedido({ pecas })` guarda cada um como parte (`quando` = dia do envio).
   `IA.recado({ conversa })` lê as fontes numeradas como **uma conversa só** (correção vence, espalhado junta, repetido funde). `Pacote.conferir` confere no aparelho: dia/hora que ninguém disse **sai**, trecho que não existe
   some, contradição vira pergunta. **Nunca** voltar com dia padrão (antes caía no próximo dia útil): sem dia vai para a Caixa de entrada.
@@ -87,10 +89,9 @@ e diga o que mudou e como testar no celular.
   ocorrências). O que foi criado leva `audioId`/`audioItem`; "De onde saiu" (`origemHtml`/`montarOrigem`) mostra trecho e player. Testes: `tests/pacote.test.js` (IA simulada: não mede a qualidade da IA real).
   **Compartilhar do Android** (WhatsApp → Compartilhar → FlowFire, um ou vários áudios e/ou texto): `CompartilharPlugin.java` (intent-filters SEND/SEND_MULTIPLE `*/*` no
   `AndroidManifest.xml`, porque o WhatsApp manda .opus com tipo desconhecido) lê os arquivos e manda em base64 no evento `recebido` (retido até o app ouvir; reserva `pendentes()`);
-  `Gravador.ouvirCompartilhar/compartilhado` abre a tela do pedido já preenchida. Só funciona no APK (testado com build local `assembleDebug`).
-- **Falar no "+"** (`js/voz.js`, `Voz`; pedido do usuário): botão grande "Falar o pedido" (`.cap-mic`) e link "Montar pacote com áudios e textos recebidos" (abre `Pacote.editor`). É uma gravação do `Gravador` com `voz: true`, `origem: 'voz'`
-  (mesma fila, recuperação e IA); o texto já digitado vai em `g.notas` e o dia escolhido em `g.dia`. A prévia é a mesma revisão; fechar a janela guarda, nunca perde. IA falhou na leitura: `Voz.local` usa o leitor do "+".
-  Só horário dito = hoje (já passou = amanhã), sempre escrito na prévia. Já resolvidos ficam recolhidos em Gravações (`.gv-vozes`). Testes: `tests/voz.test.js`.
+  `Gravador.ouvirCompartilhar/compartilhado` põe tudo na pilha do "+". Só funciona no APK (testado com build local `assembleDebug`).
+- **Pedido falado** (`js/voz.js`, `Voz`): a janela de espera e revisão, e as regras de quem fala para o próprio app (`g.voz`): IA falhou na leitura, `Voz.local` usa o leitor do "+"; só horário dito = hoje (já passou = amanhã), sempre escrito na prévia.
+  Na pilha mista, a parte gravada pela pessoa vai marcada (`p.meu`) para a IA não achar que é recado de outro. Já resolvidos ficam recolhidos em Gravações (`.gv-vozes`). Testes: `tests/voz.test.js`.
 - **Nome de quem usa o app** (`settings.usuario`; cartão "Como você se chama?" no fim de Hoje enquanto estiver vazio e Configurações → Você): vai na saudação e em `IA.system`
   (quem fala na primeira pessoa nas gravações é essa pessoa). No relatório do dia, item do próprio usuário fica com `responsavel` vazio (agenda/tarefa dele); de outra pessoa, com o nome dela.
 - **Gravador**: as cópias "enxuto" e "essencial" acabaram (Fase 5; ver "Um caminho só para os dados").
@@ -185,7 +186,7 @@ e diga o que mudou e como testar no celular.
   sugestões (`Tasks.livresDica`). (3) **Rápidas** (`Tasks.rapida`: pendente, até 15 min, média/baixa, de hoje, sem horário) ficam juntas no grupo `g-rapidas`
   ("Rápidas · até 15 min", em Hoje) e **tarefa grande** (`Tasks.grande`: 1 h ou mais e alta/urgente) ganha a marca `.tk-grande` na lista e no Foco.
   Testes no fim de `tests/melhorias.test.js`.
-- **Marcar reunião/compromisso/feedback sem gravar**: pelo "+" → "Outro tipo" (`Capture.OUTROS` → `Events.form(null, dia, { reuniao, title, time })` / `FB.form(null, pessoa, { date, notas })`).
+- **Marcar reunião/compromisso/feedback sem gravar**: escrevendo no "+" (`Capture.tipo`); os formulários completos (`Events.form`, `FB.form`) abrem ao editar.
 - **Gravação com tela bloqueada (Android)**: `GravacaoService.java` (serviço em primeiro plano tipo microfone + wake lock parcial, aviso fixo "FlowFire está gravando"),
   ligado por `Sistema.gravando({ ligada })` a partir de `Recorder.keepScreen` (vale para o `Gravador` e o `Recorder`). Só liga com a permissão do microfone já dada.
 - **Tarefa com horário x rotina**: tarefa aberta com `dueTime` + `dur` ocupa o horário (`Cal.ocupados`, `Cal.batem`): a Agenda mostra "Conflito" e o aviso `.ag-bate`,

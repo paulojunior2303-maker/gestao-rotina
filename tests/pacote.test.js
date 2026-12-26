@@ -35,25 +35,22 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[1] Juntar as peças, na ordem');
   await p.evaluate(() => App.go('gravacoes')); await W();
-  await tap('[data-act=gvArq]');
+  await tap('#fab');
   await escolher([audio('b', 'PTT-20261110-WA0008.opus'), audio('a', 'PTT-20261110-WA0007.opus')]);
-  const nomes = () => p.locator(`${M} .pd-list li`).allInnerTexts();
+  const nomes = () => p.locator(`${M} .pl-list li`).allInnerTexts();
   check((await nomes())[0].includes('WA0007') && (await nomes())[1].includes('WA0008'), 'áudios do WhatsApp entram na ordem do nome do arquivo, mesmo escolhidos ao contrário');
   check((await nomes())[0].includes('mandado em 10/11'), 'mostra o dia em que o áudio foi mandado (ontem)');
-  await tap(`${M} [data-txt]`); await p.locator(`${M} [data-tx]`).fill('Leva a escada');
+  await p.locator(`${M} #cap-t`).fill('Leva a escada');
   await escolher([audio('c', 'gravacao solta.m4a')]);
-  check(await p.locator(`${M} [data-tx]`).inputValue() === 'Leva a escada', 'escolher mais áudios não apaga o texto escrito');
+  check((await nomes())[2].includes('Leva a escada'), 'o texto escrito entra na pilha antes do áudio seguinte');
   await tap(`${M} [data-mv="3"][data-d="-1"]`);
-  check((await nomes())[2].includes('gravacao solta') && await p.locator(`${M} li:nth-child(4) textarea`).count() === 1, 'as setas mudam a ordem');
+  check((await nomes())[2].includes('gravacao solta') && (await nomes())[3].includes('Leva a escada'), 'as setas mudam a ordem');
   await tap(`${M} [data-mv="3"][data-d="-1"]`);
   await p.evaluate(() => Gravador.compartilhado({ id: 5, texto: 'Ah, e a escada é a grande', arquivos: [] })); await W(600);
-  check(await p.locator(M).count() === 1 && await p.locator(`${M} .pd-list li`).count() === 5, 'compartilhar com a janela aberta junta no mesmo pacote (não abre outra)');
-  await p.locator(`${M} [name=pdDe]`).fill('meu chefe');
+  check(await p.locator(M).count() === 1 && await p.locator(`${M} .pl-list li`).count() === 5, 'compartilhar com a janela aberta junta no mesmo pacote (não abre outra)');
   await p.screenshot({ path: OUT + '/pacote-1-pecas.png' }); await fits('Peças');
-  const alvos = await p.evaluate(() => [...document.querySelectorAll('.modal-wrap.open .pd button')].every(x => x.getBoundingClientRect().height >= 43.5));
+  const alvos = await p.evaluate(() => [...document.querySelectorAll('.modal-wrap.open .cap button')].every(x => x.getBoundingClientRect().height >= 43.5));
   check(alvos, 'botões de pelo menos 44 px');
-  await p.keyboard.press('Escape'); await W();
-  check(await p.locator(`${M}`).count() === 2, 'fechar sem ler pede confirmação'); await tap(`${M} [data-no] >> nth=-1`);
 
   console.log('\n[2] Correção, pedido espalhado, repetido e o que faltou');
   resposta = { resumo: '• Visita no Jardins na sexta, levando a escada.\n• Comprar luvas.', itens: [
@@ -61,7 +58,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     { tipo: 'tarefa', titulo: 'Comprar as luvas', data: '2026-11-12', hora: '09:00', situacao: 'futuro', trechos: [{ fonte: 4, texto: 'compra as luvas também' }] },
     { tipo: 'tarefa', titulo: 'comprar as luvas.', situacao: 'futuro', trechos: [{ fonte: 4, texto: 'frase que ninguém disse' }] },
   ] };
-  await tap(`${M} [data-go]`); await pronto(); await W(400);
+  await tap(`${M} [data-save]`); await pronto(); await W(400);
+  check(await p.locator(`${M} .rl-it`).count() === 2, 'a revisão abre na hora, sem ir para outra tela'); await tap(`${M} [data-vz=ver]`); await W(400);
   check(chamadas.tr === 3 && chamadas.recado === 1, '3 áudios transcritos e uma leitura só, do pacote inteiro');
   const pos = ['[1] ÁUDIO, mandado em terça-feira, 10/11/2026', 'amanhã, tá?', '[2] ÁUDIO', 'Vai na sexta', '[3] TEXTO', 'Leva a escada', '[4] ÁUDIO', 'luvas', '[5] TEXTO', 'a grande'].map(x => pedido.txt.indexOf(x));
   check(pos.every((x, i) => x >= 0 && (!i || x > pos[i - 1])), 'a IA recebe tudo junto, numerado, na ordem e com o dia do envio');
@@ -125,9 +123,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[6] Sem internet e sem chave: nada se perde');
   await mais(); await ctx.setOffline(true);
-  await p.evaluate(() => { App.ui.gvId = null; App.go('gravacoes'); App.render(); }); await W(); await tap('[data-act=gvArq]');
+  await p.evaluate(() => { App.ui.gvId = null; App.go('gravacoes'); App.render(); }); await W(); await tap('#fab');
   resposta = { resumo: 'x', itens: [{ tipo: 'tarefa', titulo: 'Fazer a visita', data: '2026-11-12', situacao: 'futuro', trechos: [{ fonte: 1, texto: 'Faz a visita' }] }] };
-  await escolher([audio('a', 'um.opus')]); await tap(`${M} [data-go]`); await W(500);
+  await escolher([audio('a', 'um.opus')]); await tap(`${M} [data-save]`); await W(500); await tap(`${M} [data-vz=fechar]`);
   check((await p.textContent(V)).includes('Sem internet') && (await ult()).status === 'pendente', 'sem internet: fica na fila, com aviso claro');
   await p.evaluate(() => { S.settings.ia.key = ''; }); await ctx.setOffline(false); await W(300); await p.evaluate(() => Gravador.processar()); await W(400);
   check((await p.textContent(V)).includes('Falta a chave da IA'), 'sem chave: diz o que falta e que o áudio está guardado');
@@ -135,20 +133,6 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { S.settings.ia = { key: 'chave-falsa' }; commit(); Gravador.processar(); }); await pronto();
   g = await ult(); check(g.itens.length === 1 && g.itens[0].data === '2026-11-12', 'com internet e chave de volta (mesmo fechando o app), lê sozinho');
 
-  // Sem chave: avisa no topo ANTES de montar, deixa montar, guarda e fecha limpo
-  await p.evaluate(() => { S.settings.ia.key = ''; App.ui.gvId = null; App.render(); }); await tap('[data-act=gvArq]');
-  check(await p.locator(`${M} .pd > :first-child.ia-falta`).count() === 1 && /ainda não está configurada.*fica guardado em Gravações.*Leitura por IA \(Gemini\)/.test(await p.textContent(`${M} .ia-falta`)), 'sem chave: o aviso é a primeira coisa da tela, antes de montar');
-  check((await p.textContent(`${M} [data-go]`)) === 'Guardar pacote' && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'o botão diz o que vai acontecer, e cabe em 393 px');
-  await p.screenshot({ path: OUT + '/pacote-sem-chave.png' });
-  let nG = await p.evaluate(() => S.gravacoes.length);
-  await tap(`${M} [data-txt]`); await p.locator(`${M} [data-tx]`).fill('Visita no cliente na sexta');
-  await p.evaluate(() => { window.__sobra = null; new MutationObserver(() => { if (window.__sobra === null && document.querySelector('#view .ps-head')) window.__sobra = document.querySelectorAll('.modal-wrap').length; }).observe(document.body, { childList: true, subtree: true }); });
-  await tap(`${M} [data-go]`); await W(400);
-  check(await p.evaluate(() => S.gravacoes.length) === nG + 1 && await p.evaluate(() => window.__sobra) === 0, `guardou, e a janela já tinha saído quando a tela abriu (${await p.evaluate(() => window.__sobra)})`);
-  await p.evaluate(() => { App.ui.gvId = null; App.render(); }); await tap('[data-act=gvArq]'); await tap(`${M} [data-txt]`); await p.locator(`${M} [data-tx]`).fill('Comprar luvas'); await tap(`${M} [data-chave]`); await W(500);
-  check(await p.evaluate(() => S.gravacoes.length) === nG + 2 && await p.evaluate(() => App.route) === 'config' && await p.locator('#ia-key').isVisible(), '"Configurar agora" guarda o que já foi montado e abre o lugar da chave');
-  await p.evaluate(() => { S.gravacoes = S.gravacoes.slice(0, -2); S.settings.ia.key = 'chave-falsa'; commit(); App.go('gravacoes'); }); await W(400); await tap('[data-act=gvArq]');
-  check(await p.locator(`${M} .ia-falta`).count() === 0 && (await p.textContent(`${M} [data-go]`)) === 'Ler e revisar', 'com chave: sem aviso'); await p.keyboard.press('Escape'); await W(400);
 
   console.log('\n[7] Combinados de reunião passam pela mesma revisão');
   await p.evaluate(() => { S.gravacoes.push({ id: 'reu', at: '2026-11-11T12:00:00Z', date: '2026-11-11', time: '09:00', dur: 1800, status: 'pronta', partes: [], tipo: 'reuniao', titulo: 'Equipe', resumo: 'ATA', combinados: ['Carlos monta a escala do sábado', 'Comprar luvas até quarta'], audio: false, dev: Fire.dev }); commit(); Actions.gvOpen({ id: 'reu' }); }); await W(400);

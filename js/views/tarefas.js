@@ -194,11 +194,12 @@ const Tasks = {
         { name: 'repeat', label: 'Repetir', type: 'select', options: Tasks.REPEAT, value: x.repeat || '', half: true },
         { type: 'html', html: '<div class="tk-dias" hidden></div>' },
         { name: 'description', label: 'Observação', type: 'textarea', rows: 2, value: obs, placeholder: 'Opcional' },
+        ...(isNew ? [] : [{ name: 'tipo', label: 'Tipo', type: 'select', options: Capture.TIPOS, value: 'tarefa', half: true }]),
         ...(x.audioId ? [{ type: 'html', html: Pacote.origemHtml(x) }] : []),
         { type: 'html', html: `<p class="muted small tk-form-dica">Sem dia, a tarefa fica na Caixa de entrada.${isNew ? '' : ` Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.`}</p>` },
       ],
       extra: isNew ? [] : [{ label: `${U.icon('trash', 15)} Excluir`, cls: 'ghost danger-text', onClick: (_, m) => { m.close(); Actions.tkDelete({ id: x.id }); } }],
-      onSubmit(v) {
+      onSubmit({ tipo, ...v }) {
         if (v.repeat && !v.dueDate) v.dueDate = U.today();
         v.repeatDias = v.repeat === 'dias' ? dias.slice() : undefined;
         const pedido = v.dueDate; if (v.repeat === 'dias') v.dueDate = Tasks.primeiroDia(v.dueDate, 'dias', dias);
@@ -207,6 +208,7 @@ const Tasks = {
         v.notes = '';
         if (isNew) S.tasks.push({ id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, category: x.category, status: 'pendente', startDate: x.startDate || U.today(), ...v });
         else { Object.assign(x, v); if (x.status === 'arquivada' && x.dueDate) Tasks.setStatus(x, 'pendente'); }   // ganhou dia: volta para a lista
+        if (!isNew && tipo !== 'tarefa') { Capture.trocarTipo('tarefa', x.id, tipo); commit(); UI.toast(`Agora é ${tipo}.`); return; }
         commit(); UI.toast((isNew ? 'Tarefa criada.' : 'Tarefa atualizada.') + (v.dueDate !== pedido ? ` Fica para ${Capture.dia(v.dueDate)}, o primeiro dia marcado.` : ''));
       },
     });

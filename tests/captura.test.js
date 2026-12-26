@@ -67,10 +67,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.locator(`${M} #cap-t`).isVisible(), '+ abre a anotação rápida com campo de texto');
   check(await p.locator(`${M} input:visible, ${M} select:visible, ${M} textarea:visible`).count() === 1 && (await p.textContent(`${M} [data-save]`)) === 'Salvar', 'um campo só e o botão Salvar (nada de dia, horário, prioridade…)');
   check((await p.textContent(`${M} .cap-lido`)).trim() === 'Vai para: Sem data', 'hoje escolhido e nada escrito: vai para "Sem data"');
-  check(await p.locator(`${M} [data-type]`).count() === 0 && await p.locator(`${M} [data-outro]`).isVisible(), 'os outros tipos ficam atrás do link "Outro tipo"');
-  await p.tap(`${M} [data-outro]`); await W(100);
-  check((await p.locator(`${M} [data-type]`).evaluateAll(l => l.map(b => b.dataset.type))).join() === 'imprevisto,reuniao,compromisso,feedback', '"Outro tipo": Imprevisto, Reunião, Compromisso e Feedback');
-  await p.tap(`${M} [data-type=imprevisto]`); await W(100);
+  check(await p.locator(`${M} [data-type], ${M} [data-outro]`).count() === 0, 'sem escolher tipo: o app separa sozinho');
+  await p.keyboard.press('Escape'); await W(300); await p.tap('.in-imp'); await W();
   await p.tap(`${M} [data-save]`); await W(150);
   check(await p.locator(`${M} .form-error:not([hidden])`).count() === 1, 'sem texto não grava');
   await p.locator(`${M} #cap-t`).fill('Câmeras offline no cliente X, uns 30 min, Carlos vai junto');
@@ -289,7 +287,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // ---- Outro dia escolhido: salva naquele dia e mostra a data no título (o texto, se tiver data, vale mais)
   await p.evaluate(() => Agenda.abrir('2026-11-16')); await W();
   await p.tap('#fab'); await W();
-  check((await p.textContent(`${M} .modal-head h2`)) === 'Adicionar em segunda, 16/11' && (await p.textContent(`${M} .cap-lido`)).includes('segunda-feira, 16 de novembro'), 'dia futuro: a data aparece no título e na linha');
+  check((await p.textContent(`${M} .modal-head h2`)) === 'Capturar em segunda, 16/11' && (await p.textContent(`${M} .cap-lido`)).includes('segunda-feira, 16 de novembro'), 'dia futuro: a data aparece no título e na linha');
   await p.locator(`${M} #cap-t`).fill('Conferir NVR amanhã'); await W(100);
   check((await p.textContent(`${M} .cap-lido`)).includes('amanhã, quinta-feira, 12 de novembro'), 'a data escrita vale mais que o dia escolhido');
   await p.locator(`${M} #cap-t`).fill('Conferir NVR às 9h'); await p.tap(`${M} [data-save]`); await W();

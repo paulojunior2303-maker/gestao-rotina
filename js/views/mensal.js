@@ -23,15 +23,17 @@ const Events = {
         ...(meet && pautaIA ? [{ type: 'html', html: pautaIA }] : []),
         { name: 'pauta', label: meet ? 'Pauta' : 'Pauta (se for reunião)', type: 'textarea', rows: meet ? 4 : 2, value: (e.pautas || []).map(x => x.text).join('\n'), placeholder: 'Um assunto por linha', hint: 'Depois da reunião, abra-a e toque em “Registrar reunião” para marcar o que foi tratado e anotar os combinados.' },
         { name: 'notes', label: 'Observações', type: 'textarea', rows: 2, value: e.notes },
+        ...(isNew || e.registro || e.gravacaoId ? [] : [{ name: 'tipo', label: 'Tipo', type: 'select', options: Capture.TIPOS, value: 'compromisso', half: true }]),
         ...(isNew ? [{ name: 'toAgenda', label: 'Adicionar também na agenda do dia (30 min)', type: 'checkbox', value: false }] : []),
       ],
       extra: isNew ? [] : [{ label: `${U.icon('trash', 15)} Excluir`, cls: 'ghost danger-text', onClick: (_, m) => { m.close(); S.events = S.events.filter(x => x.id !== e.id); commit(); UI.toast(meet ? 'Reunião excluída.' : 'Compromisso excluído.'); } }],
       validate: v => v.toAgenda && !v.time ? 'Informe o horário para adicionar à agenda.' : null,
       onSubmit(v) {
-        const { toAgenda, pauta, ...data } = v;
+        const { toAgenda, pauta, tipo, ...data } = v;
         data.pautas = Events.pautaFromText(pauta, e.pautas || []);
         if (e.reuniao || data.pautas.length) data.reuniao = true;
         if (isNew) S.events.push({ id: U.uid(), ...data }); else Object.assign(e, data);
+        if (tipo && tipo !== 'compromisso') { Capture.trocarTipo('compromisso', e.id, tipo); commit(); UI.toast(`Agora é ${tipo}.`); return; }
         if (toAgenda) D.ensureDay(v.date).push({ id: U.uid(), title: v.title, start: v.time, end: U.fromMin(U.toMin(v.time) + 30), category: data.reuniao ? 'equipe' : 'administrativo', priority: 'media', status: 'pendente', notes: v.notes, fixed: true });
         commit(); UI.toast(data.reuniao ? 'Reunião salva.' : 'Compromisso salvo.');
       },

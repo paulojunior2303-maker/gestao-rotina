@@ -27,28 +27,15 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { location.hash = '#dashboard'; }); await W(400);
   await p.evaluate(() => Actions.quickAdd({ k: '2026-11-13' })); await W(300);
   check((await p.textContent(`${M} .modal-head h2`)).includes('sexta, 13/11'), 'dia escolhido no calendário aparece no título');
-  // Os tipos saíram das abas e ficaram atrás de "Outro tipo" (issue #2, Fase 1): tarefa é sempre o padrão
-  await p.tap(`${M} [data-outro]`); await W(150);
-  const tipos = await p.locator(`${M} [data-type]`).evaluateAll(l => l.map(b => b.dataset.type));
-  check(tipos.join() === 'imprevisto,reuniao,compromisso,feedback', '"Outro tipo" com Imprevisto, Reunião, Compromisso e Feedback');
-  check(await p.evaluate(() => { return [...document.querySelectorAll('.modal-wrap.open [data-type]')].every(s => s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().right <= innerWidth && s.getBoundingClientRect().height >= 44); }), 'os tipos cabem em 393 px, sem cortar o nome, com toque de 44 px');
-  await p.locator(`${M} #cap-t`).fill('Reunião de metas às 10h');
-  await p.tap(`${M} [data-type=reuniao]`); await W(400);
-  check(await p.textContent(`${M} .modal-title, ${M} h2`).then(t => t.includes('Nova reunião')) && await p.inputValue(`${M} [name=title]`) === 'Reunião de metas' && await p.inputValue(`${M} [name=date]`) === '2026-11-13' && await p.inputValue(`${M} [name=time]`) === '10:00', 'Reunião abre o formulário já no dia escolhido, com o texto e o horário');
-  await p.tap(`${M} [data-submit]`); await W(400);
-  check(await p.evaluate(() => S.events.some(e => e.date === '2026-11-13' && e.time === '10:00' && e.reuniao)), 'reunião futura marcada (aparece no calendário)');
+  // Uma porta só: o tipo sai do que foi escrito, sem escolher antes
+  await p.locator(`${M} #cap-t`).fill('Reunião de metas às 10h'); await p.tap(`${M} [data-save]`); await W(400);
+  check(await p.evaluate(() => S.events.some(e => e.title === 'Reunião de metas' && e.date === '2026-11-13' && e.time === '10:00' && e.reuniao)), 'reunião marcada no dia escolhido (aparece no calendário)');
   await p.evaluate(() => Actions.quickAdd({ k: '2026-11-13' })); await W(300);
-  await p.tap(`${M} [data-outro]`); await p.tap(`${M} [data-type=compromisso]`); await W(400);
-  check(await p.textContent(`${M} .modal-title, ${M} h2`).then(t => t.includes('Novo compromisso')) && await p.inputValue(`${M} [name=date]`) === '2026-11-13', 'Compromisso abre o formulário no dia escolhido');
-  await p.fill(`${M} [name=title]`, 'Visita técnica'); await p.tap(`${M} [data-submit]`); await W(400);
-  check(await p.evaluate(() => S.events.some(e => e.title === 'Visita técnica' && e.date === '2026-11-13' && !e.reuniao)), 'compromisso salvo');
-  await p.evaluate(() => Actions.quickAdd({ k: '2026-11-12' })); await W(300);
-  await p.locator(`${M} #cap-t`).fill('Conversa sobre atrasos');
-  await p.tap(`${M} [data-outro]`); await p.tap(`${M} [data-type=feedback]`); await W(400);
-  check(await p.textContent(`${M} .modal-title, ${M} h2`).then(t => t.includes('Novo feedback')) && await p.inputValue(`${M} [name=date]`) === '2026-11-12', 'Feedback abre o formulário no dia escolhido');
-  check((await p.inputValue(`${M} [name=iaNotas]`)) === 'Conversa sobre atrasos', '…com o texto nas anotações');
-  await p.evaluate(() => document.querySelector('.modal-wrap.open [data-close], .modal-wrap.open .modal-x') && document.querySelector('.modal-wrap.open [data-close], .modal-wrap.open .modal-x').click()); await W(300);
-  await p.evaluate(() => document.querySelector('.modal-wrap.open [data-close], .modal-wrap.open .modal-x') && document.querySelector('.modal-wrap.open [data-close], .modal-wrap.open .modal-x').click()); await W(300);
+  await p.locator(`${M} #cap-t`).fill('Compromisso: visita técnica'); await p.tap(`${M} [data-save]`); await W(400);
+  check(await p.evaluate(() => S.events.some(e => e.title === 'visita técnica' && e.date === '2026-11-13' && !e.reuniao)), 'compromisso salvo');
+  await p.evaluate(() => Actions.quickAdd({})); await W(300);
+  await p.locator(`${M} #cap-t`).fill('Feedback com Carlos: conversa sobre atrasos'); await p.tap(`${M} [data-save]`); await W(400);
+  check(await p.evaluate(() => S.feedbacks.some(f => /Carlos/.test(f.pessoa) && f.resumo === 'conversa sobre atrasos')), 'feedback escrito fica registrado com a pessoa');
   await p.evaluate(() => { location.hash = '#tarefas'; }); await W(400);
   check(await p.evaluate(() => document.querySelector('#fab').dataset.act) === 'quickAdd', 'o "+" de Tarefas é o mesmo das outras telas');
   // 4. Tarefa com horário x rotina
@@ -72,9 +59,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
       { id: 'trun2', title: 'Segunda rodando', status: 'andamento', priority: 'media', category: 'administrativo', dueDate: U.today(), dueTime: '', createdAt: '' }); commit(); App.go('dashboard'); });
   await W(400);
   check(await p.locator('.oc-card').count() === 0 && await p.locator('.oc-painel').count() === 0 && await p.locator('.tk-oc').count() === 0, 'sem imprevisto: nada de quadro em Hoje');
-  await p.evaluate(() => Actions.quickAdd({})); await W(300);
-  await p.tap(`${M} [data-outro]`); await p.tap(`${M} [data-type=imprevisto]`); await W(200);
-  check((await p.textContent(`${M} .modal-head h2`)) === 'Registrar imprevisto' && await p.locator(`${M} #cap-odue`).count() === 0, '"+" → Imprevisto, sem prazo');
+  await p.tap('.in-imp'); await W(400);
+  check((await p.textContent(`${M} .modal-head h2`)) === 'Registrar imprevisto' && await p.locator(`${M} #cap-odue`).count() === 0, 'botão Imprevisto, sem prazo');
   await p.locator(`${M} #cap-t`).fill('Câmera do portão caiu'); await p.tap(`${M} [data-dur="0"]`); await p.tap(`${M} [data-save]`); await W(400);
   check(await p.locator('.oc-card', { hasText: 'Câmera do portão caiu' }).count() === 1, 'imprevisto registrado aparece em destaque no topo de Hoje');
   check((await p.textContent('#bottom-nav a[href="#dashboard"] .nav-badge')).includes('1 imprevisto aberto'), '…com o número em Hoje, na barra');

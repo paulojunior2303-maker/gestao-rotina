@@ -32,11 +32,11 @@ Views.guia = {
       'No fim, toque em <strong>Encerrar gravação</strong> e diga o assunto da reunião ou com quem foi o feedback. Se estiver com pressa, complete depois.',
     ]), true)}
     ${sec('audio', 'upload', 'Pacote de áudios e textos', li([
-      'Em <strong>Gravações → Montar pacote de áudios e textos</strong>, junte todos os áudios e textos do pedido, na ordem em que foram mandados. As setas mudam a ordem.',
+      'No <strong>+</strong>, use <strong>Falar</strong>, <strong>Anexar</strong> e o campo de texto para juntar tudo, na ordem em que foi mandado. As setas mudam a ordem. Depois toque em <strong>Entender e organizar</strong>.',
       'O app lê tudo como uma conversa só: se disseram "amanhã" e depois "não, sexta", vale sexta. O que não foi dito, ele não inventa: avisa ou pergunta.',
       'Na revisão, cada item mostra o trecho de onde saiu. Toque em <strong>Aprovar tudo</strong>, ou aprove, edite e descarte um por um. <strong>Nada entra no app antes disso</strong>, e <strong>Desfazer</strong> tira o pacote inteiro.',
       'Os originais ficam guardados. Na tarefa, <strong>De onde saiu</strong> mostra o trecho e toca o áudio.',
-      'No app instalado, você manda direto do WhatsApp: selecione os áudios, toque em <strong>Compartilhar</strong> e escolha <strong>FlowFire</strong>. Com a janela aberta, o que você compartilhar em seguida entra no mesmo pacote.',
+      'No app instalado, você manda direto do WhatsApp: selecione os áudios, toque em <strong>Compartilhar</strong> e escolha <strong>FlowFire</strong>. Com o <strong>+</strong> aberto, o que você compartilhar em seguida entra na mesma pilha.',
     ]))}
     ${sec('transcricao', 'spark', 'Transcrição e resumo', li([
       'O app corta a gravação em <strong>partes de 10 minutos</strong> e transcreve cada parte assim que ela fecha.',
@@ -57,8 +57,8 @@ Views.guia = {
       'O <strong>+</strong> anota uma <strong>tarefa</strong>: escreva e toque em <strong>Salvar</strong>. Dia e horário são opcionais. Se você escrever "amanhã às 10h", "30 min" ou "toda segunda", o app entende; embaixo do campo aparecem o dia por extenso, o horário e o nome que vai ficar. O que ele não entender fica destacado. Para repetir, toque em <strong>Repetir</strong>.',
       'Sem data no texto, ela vai para a <strong>Caixa de entrada</strong>, em Tarefas. Com um dia escolhido em Tarefas → Mês, ela vai para aquele dia.',
       'Depois de salvar, o aviso tem <strong>Desfazer</strong> e os botões <strong>Hoje</strong>, <strong>Amanhã</strong> e <strong>Sem data</strong>. Prioridade, duração, responsável e observação: toque na tarefa para editar.',
-      'Prefere falar? No <strong>+</strong>, toque em <strong>Falar o pedido</strong>, diga algo como "marca dentista amanhã às dez" e toque em <strong>Pronto, já falei</strong>. Confira o que o app entendeu e aprove. O áudio fica guardado com a tarefa. Sem internet, ele espera em Gravações e é transcrito depois.',
-      'Para marcar reunião, compromisso ou feedback sem gravar, toque no <strong>+</strong> e em <strong>Outro tipo</strong>.',
+      'Prefere falar? No <strong>+</strong>, toque em <strong>Falar</strong>, diga algo como "marca dentista amanhã às dez" e toque em <strong>Entender e organizar</strong>. Confira o que o app entendeu e aprove. Sem internet, o áudio espera em Gravações.',
+      'O app separa o tipo sozinho: "Reunião com a equipe amanhã 10h" vira compromisso. A prévia mostra, e dá para trocar na hora ou ao editar.',
     ]))}
     ${sec('tarefas', 'tasks', 'Tarefas: organizar o resto', li([
       'Em <strong>Tarefas</strong> fica o que <strong>não</strong> é de hoje. O que é de hoje, está atrasado ou em execução fica em Hoje; uma linha no fim da lista diz quantas são e leva até lá.',
@@ -102,7 +102,7 @@ Views.guia = {
     ${sec('iphone', 'info', 'No iPhone', li([
       'Abra o link do FlowFire no <strong>Safari</strong>, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>. Ele abre como app, em tela cheia.',
       'Entre com a mesma <strong>conta FlowFire</strong> do Android para ver as mesmas tarefas nos dois aparelhos.',
-      'No iPhone, os lembretes só aparecem com o app aberto, e o compartilhar áudio do WhatsApp direto para o FlowFire não existe: use <strong>Gravações → Montar pacote de áudios e textos</strong>.',
+      'No iPhone, os lembretes só aparecem com o app aberto, e o compartilhar áudio do WhatsApp direto para o FlowFire não existe: use <strong>Anexar</strong>, no <strong>+</strong>.',
     ]))}`;
   },
   render() { return this.renderEnxuto(); },

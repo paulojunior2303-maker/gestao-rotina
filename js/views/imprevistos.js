@@ -113,17 +113,19 @@ const Occ = {
       { name: 'description', label: 'Observação', type: 'textarea', rows: 2, value: obs, placeholder: 'Opcional' },
       { type: 'html', html: '<span class="tk-form-dica" hidden></span>' },
     ];
+    if (!isNew && OPEN(o.status)) fields.push({ name: 'tipo', label: 'Tipo', type: 'select', options: Capture.TIPOS, value: 'imprevisto', half: true });
     if (isNew) fields.push({ name: 'schedule', label: 'Encaixar na agenda depois de salvar', type: 'checkbox', value: scheduleAfter });
     UI.form({
       title: isNew ? 'Registrar imprevisto' : 'Editar imprevisto',
       fields,
       onSubmit(v) {
-        const { schedule, ...data } = v;
+        const { schedule, tipo, ...data } = v;
         data.notes = '';
         let target = o;
         if (isNew) { target = { id: U.uid(), createdAt: new Date().toISOString(), scheduled: null, status: o.status || 'pendente', ...data }; S.occurrences.push(target); }
         else Object.assign(target, data);
         Occ.syncBlock(target);
+        if (tipo && tipo !== 'imprevisto') { Capture.trocarTipo('imprevisto', target.id, tipo); commit(); UI.toast(`Agora é ${tipo}.`); return; }
         commit();
         UI.toast(isNew ? 'Imprevisto registrado.' : 'Imprevisto atualizado.');
         if (schedule) setTimeout(() => Agenda.scheduleDialog(target), 200);

@@ -11,9 +11,12 @@ const IA = {
   ready() { return !!this.key() && this.supported(); },
   supported() { return !Cloud.available(); },   // o link do Claude bloqueia chamadas a outros sites
   /* Aviso para o topo de quem depende da leitura (montar pacote, falar o pedido): aparece ANTES, para ninguém descobrir no fim. Vazio quando está tudo certo */
-  avisoChave(guarda, botao = '') {
-    if (this.ready()) return '';
-    return `<div class="alert a-yellow ia-falta">${U.icon('info')} <span>${this.supported() ? `<strong>A leitura por IA ainda não está configurada.</strong> ${guarda} A leitura e a revisão só acontecem depois que você puser a chave em Configurações → Outros ajustes → Leitura por IA (Gemini).` : '<strong>A leitura por IA não funciona no link do Claude.</strong> Use o app ou o site do FlowFire.'}</span>${this.supported() ? botao : ''}</div>`;
+  /* Uma linha no topo da folha do "+": áudio e pilha ficam guardados; digitar funciona sem nada disso */
+  aviso() {
+    if (!this.supported()) return '';
+    if (this.ready() && navigator.onLine) return '';
+    return `<div class="alert a-yellow ia-falta">${U.icon('info')} <span>${this.ready() ? '<strong>Sem internet.</strong> Áudios e pilha ficam guardados em Gravações e são lidos quando ela voltar.'
+      : '<strong>A leitura por IA ainda não está configurada.</strong> Pode falar e anexar: fica guardado em Gravações e só é lido depois da chave (Configurações → Outros ajustes → Leitura por IA (Gemini)).'}</span>${this.ready() ? '' : '<button type="button" class="link" data-chave>Configurar agora</button>'}</div>`;
   },
 
   /* Chamada genérica. schema = JSON Schema da resposta (devolve o objeto já lido). */
@@ -225,7 +228,7 @@ ${this.ITENS_REGRAS}`);
     const eu = this.usuario(), quem = eu || 'quem usa o aplicativo';
     /* Decidido aqui, não pela IA (ela tendia a resumir em tópicos): conteúdo longo (~1,5 min de fala) vira ata detalhada */
     const ata = !voz && conversa.trim().length > IA.ATA_MIN;
-    const system = this.system(`Tarefa: /recado. ${voz ? `Abaixo está um pedido que ${quem} falou para o próprio aplicativo anotar (transcrição).` : `Abaixo está o conteúdo de ${fontes} ${de ? `de ${de}` : '(de outra pessoa)'} por ${quem} (não foi gravado nem escrito por quem usa o app).`}
+    const system = this.system(`Tarefa: /recado. ${voz ? `Abaixo está um pedido que ${quem} falou para o próprio aplicativo anotar (transcrição).` : `Abaixo está o conteúdo de ${fontes} ${de ? `de ${de}` : '(de outra pessoa)'} por ${quem} (não foi gravado nem escrito por quem usa o app, a não ser as partes marcadas como "gravado por quem usa o app", que são instruções dele).`}
 As partes estão numeradas, na ordem em que foram mandadas, cada uma com o dia do envio. Leia TODAS antes de responder: é uma conversa só, e uma parte sozinha pode não fazer sentido.
 Hoje é ${U.fmtDate(date)} (${U.WD[U.weekday(date)]}).
 Regras da leitura:
