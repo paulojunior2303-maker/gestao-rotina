@@ -205,8 +205,14 @@ e diga o que mudou e como testar no celular.
   sugestões (`Tasks.livresDica`). (3) **Rápidas** (`Tasks.rapida`: pendente, até 15 min, média/baixa, de hoje, sem horário) ficam juntas no fim de "Sem horário", com a marca "rápida", e **tarefa grande** (`Tasks.grande`: 1 h ou mais e alta/urgente) ganha a marca `.tk-grande` na lista.
   Testes no fim de `tests/melhorias.test.js`.
 - **Marcar reunião/compromisso/feedback sem gravar**: escrevendo no "+" (`Capture.tipo`); os formulários completos (`Events.form`, `FB.form`) abrem ao editar.
-- **Gravação com tela bloqueada (Android)**: `GravacaoService.java` (serviço em primeiro plano tipo microfone + wake lock parcial, aviso fixo "FlowFire está gravando"),
-  ligado por `Sistema.gravando({ ligada })` a partir de `Recorder.keepScreen` (vale para o `Gravador` e o `Recorder`). Só liga com a permissão do microfone já dada.
+- **Gravação fora do app (Android; pedido do usuário, depois de a notificação ficar presa no 1.1.38; não voltar atrás)**: no APK quem grava é o **serviço** (`GravacaoService.java`), não a tela.
+  Sair do app, trocar de app, apagar a tela ou tirar dos recentes não para; a notificação tem o tempo e **Pausar, Continuar e Encerrar**, e o toque abre `flowfire://gravacao` (`Gravador.abrirUrl`).
+  - **A notificação nunca mente**: é desenhada só pelo serviço, a partir do estado real; some com ele. Causa antiga: a tela era destruída (com ela o microfone) e o serviço ficava. Microfone tomado por ligação ou outro app: ela diz (`mudo`).
+  - **O áudio nunca se perde**: `GravacaoArquivo.java` escreve AAC em blocos (ADTS) em `no_backup/gravacoes`, que se lê mesmo cortado no meio. `Gravador.trazer` busca em partes de 10 min para o IndexedDB e **só depois** manda `apagar`.
+    Android matou o app: aviso "A gravação parou" (o serviço religa só para isso; o microfone não volta sozinho, o Android proíbe) e, ao abrir, `Gravador.sincronizar` recolhe o que havia (`g.parouAs`).
+  - A tela só acompanha (evento `estado`, `Gravador.acompanhar`) e, aberta de novo, reassume a gravação (`assumir`). `g.nativa` marca essas gravações. "Voltar" gravando só minimiza (`js/native.js`). Limite de 8 h.
+  - No navegador continua o `MediaRecorder` da página, também com Pausar. Os formulários antigos de reunião e feedback (`Recorder`, IA ao vivo) ainda gravam na tela: `Sistema.gravando` liga o serviço no modo `TELA`, sem botões, que termina com a tela.
+  - Testes: `tests/gravacao-fundo.test.js` (serviço simulado) e `tests/android/gravacao.js` (emulador, botões de verdade, processo morto no meio).
 - **Tarefa com horário x rotina**: tarefa aberta com `dueTime` + `dur` ocupa o horário (`Cal.ocupados`, `Cal.batem`): a Agenda mostra "Conflito" e o aviso `.ag-bate`,
   o aviso do "+" diz que bate, e `Replan.plan` trata essas tarefas como horário fixo (a rotina desvia). Testes: `tests/melhorias.test.js`.
 - **Rodada de correções da simulação** (lista aprovada pelo usuário; sobre o PR #10):

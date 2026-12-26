@@ -998,6 +998,9 @@ body.intro .day-card { animation-delay: .14s; }
 .gv-bar-t { font-variant-numeric: tabular-nums; font-weight: 600; }
 .gv-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: gvBlink 1.2s ease-in-out infinite; flex: none; }
 .gv-dot.lg { width: 16px; height: 16px; }
+.gv-dot.off { background: var(--muted); animation: none; }
+.gv-perm p { display: flex; gap: 10px; margin: 0 0 12px; }
+.gv-perm .ic { flex: none; margin-top: 2px; color: var(--accent); }
 @keyframes gvBlink { 50% { opacity: .25; } }
 .gv-tela { display: flex; flex-direction: column; align-items: stretch; gap: 14px; text-align: center; padding: 8px 0 4px; }
 .gv-big { display: flex; align-items: center; justify-content: center; gap: 14px; }
@@ -1109,6 +1112,8 @@ body.intro .day-card { animation-delay: .14s; }
 .pl-rec .gv-clock { font-size: 22px; }
 .pl-rec .grow { font-size: 13.5px; }
 .pl-rec .btn { min-height: 44px; padding-inline: 10px; }
+.pl-bts { display: flex; gap: 8px; flex-basis: 100%; }
+.pl-bts .btn { flex: 1; justify-content: center; }
 .pl-rec small, .pl-rec .link { flex-basis: 100%; }
 .pl-rec .link { min-height: 44px; text-align: left; }
 .gv-lido { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; text-align: left; font-size: 14px; }

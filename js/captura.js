@@ -405,6 +405,7 @@ const Capture = {
     ta.value = texto;
     this.aberta = { m, vazia: () => q.vazia() && !ta.value.trim(),
       somar: l => { st.type = 'tarefa'; subir(); l.forEach(i => i.texto ? q.addTexto(i.texto, i.veio) : q.addArquivos([i.f], i.veio)); paint(); },
+      pinta: () => paint(), parar: () => q.parar(),
       relogio: () => { const c = $('.gv-clock'); if (c) c.textContent = Gravador.fmt(Gravador.elapsed()); }, receber: (arqs, tx) => { if (st.type !== 'tarefa') { st.type = 'tarefa'; } subir(); q.addArquivos(arqs); if (tx) q.addTexto(tx); paint(); } };
     paint();
 
@@ -421,6 +422,7 @@ const Capture = {
       if (e.target.closest('[data-no-app]')) { st.foi = true; setTimeout(() => m.close(true), 400); return; }   // segue no app: aqui não fica uma segunda cópia para salvar
       const b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-voz')) { b.disabled = true; gravarJa(); return; }
+      if (b.dataset.pausa) { b.disabled = true; Gravador.pausar(b.dataset.pausa === '1').then(paint); return; }
       if (b.hasAttribute('data-parar')) { b.disabled = true; q.parar(); return; }
       if (b.hasAttribute('data-solta')) { st.foi = true; q.soltar(k, ta.value.trim()); m.close(true); App.render(); UI.toast('Gravando. A barra vermelha leva de volta à gravação.'); return; }
       if (b.hasAttribute('data-larga')) { UI.confirm('Descartar este áudio? Ele não vai ser transcrito nem guardado.', () => q.descartarGravacao(), { danger: true, okLabel: 'Descartar' }); return; }

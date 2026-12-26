@@ -46,7 +46,7 @@
 
         </activity>
 
-        <!-- Mantém a gravação com a tela bloqueada (aviso fixo "Gravando") -->
+        <!-- O gravador: continua fora do app e com a tela apagada (notificação com Pausar, Continuar e Encerrar) -->
         <service
             android:name=".GravacaoService"
             android:exported="false"

@@ -59,7 +59,7 @@ const IA = {
 
   /* Transcrição de um trecho de áudio (rápida: usa primeiro o modelo leve) */
   /* O iPhone (Safari) grava em MP4/AAC e às vezes manda "audio/mp4;codecs=…": a IA quer o tipo sem os parâmetros */
-  mimeIA(m) { m = String(m || ''); return /^audio\/(mp4|x-m4a|aac)/.test(m) ? 'audio/mp4' : m; },
+  mimeIA(m) { m = String(m || ''); return /^audio\/(mp4|x-m4a)/.test(m) ? 'audio/mp4' : m; },
   /* recado: áudio de WhatsApp ou pedido falado (não é trecho de reunião) */
   async transcribe(audio, { timeout = 45000, recado = false } = {}) {
     const t = await this.call({ models: ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'], timeout,

@@ -19,7 +19,7 @@ const Guide = {
       ${l('right', 'Adiar', 'Deslize a tarefa para a esquerda e ela passa para o dia seguinte. Outro dia: ⋯ → Adiar para…')}
       ${l('flag', 'Prioridade', 'Segure o dedo na tarefa. Lembrete, repetição e o resto: toque nela e em Mais detalhes.')}
       ${l('alert', 'Imprevisto', 'O botão fica no topo de Hoje. Diga o que foi e quanto vai tomar: o app empurra o resto e mostra os novos horários.')}
-      ${l('mic', 'Gravações', 'Guarda os áudios, as transcrições e os resumos, e o que espera internet ou a chave da IA. O áudio fica só neste aparelho até você apagar.')}
+      ${l('mic', 'Gravações', `Guarda os áudios, as transcrições e os resumos, e o que espera internet ou a chave da IA. O áudio fica só neste aparelho até você apagar.${Native.available() ? ' Pode sair do app gravando: a notificação tem Pausar, Continuar e Encerrar.' : ''}`)}
       ${l('clock', 'Na tela inicial do celular', Native.available() ? 'Há dois widgets, Relógio da agenda e Mês: segure um espaço vazio da tela inicial e toque em Widgets.' : 'No iPhone, abra no Safari e use Compartilhar → Adicionar à Tela de Início. No Android, o app instalado tem widgets.')}
     </ul>`;
   },
