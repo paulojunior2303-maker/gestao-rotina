@@ -50,11 +50,13 @@ const Pacote = {
         if (avisos.length) UI.toast(avisos.join('; ') + '.', 'warn');
         mudou();
       },
-      async gravar() { const g = await G.start({ tipo: 'audio', voz: true, pilha: true }); if (!g) return false; q.rec = g.id; mudou(); return true; },
+      async gravar() { const g = await G.start(); if (!g) return false; q.rec = g.id; mudou(); return true; },
       parar() {
         if (!q.rec || q.parando) return q.parando || Promise.resolve();
         return q.parando = G.stop().then(() => { q.l.push({ g: q.rec }); q.rec = null; q.parando = null; mudou(); });
       },
+      /* Gravação longa: sai da folha e segue na barra vermelha (Gravador.tela). O texto já escrito vira anotação dela */
+      soltar(dia, notas) { const g = G.find(q.rec); if (!g) return; delete g.pilha; g.dia = dia > U.today() ? dia : ''; g.notas = notas; q.rec = null; q.limparFora(); G.salvar(); G.processar(); },
       async descartarGravacao() { const g = G.find(q.rec); if (!g) return; g.descartada = true; await G.stop(); q.rec = null; await G.excluir(g); mudou(); },
       /* O áudio gravado só é apagado de vez quando a folha fecha: até lá dá para desfazer */
       tirar(i) {
@@ -79,7 +81,7 @@ const Pacote = {
           return `<li><b class="pl-n">${U.icon(p.texto ? 'chat' : 'mic', 16)}</b>${corpo}<span class="pl-mv">${N > 1 ? `<button type="button" class="icon-btn" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Subir ${i + 1}: ${nome}">${U.icon('up', 16)}</button><button type="button" class="icon-btn" data-mv="${i}" data-d="1" ${i < N - 1 ? '' : 'disabled'} aria-label="Descer ${i + 1}: ${nome}">${U.icon('down', 16)}</button>` : ''}<button type="button" class="icon-btn" data-rm="${i}" aria-label="Tirar ${i + 1}: ${nome}">${U.icon('x', 15)}</button></span></li>`;
         };
         return `${N ? `<ol class="pl-list" aria-label="Pilha, na ordem">${q.l.map(it).join('')}</ol>` : ''}
-          ${q.rec ? `<div class="pl-rec"><span class="gv-dot"></span><strong class="gv-clock">${G.fmt(G.elapsed())}</strong><span class="grow">Gravando</span><button type="button" class="btn ghost" data-larga>Descartar</button><button type="button" class="btn" data-parar>${U.icon('stop', 15)} Parar</button></div>${AudioDB.persistente() ? '' : '<p class="c-yellow small">Este navegador não deixa guardar o áudio: não feche o app até terminar.</p>'}` : ''}`;
+          ${q.rec ? `<div class="pl-rec"><span class="gv-dot"></span><strong class="gv-clock">${G.fmt(G.elapsed())}</strong><span class="grow">Gravando</span><button type="button" class="btn ghost" data-larga>Descartar</button><button type="button" class="btn" data-parar>${U.icon('stop', 15)} Parar</button><small>Pedido, reunião, feedback ou relatório do dia: o app separa sozinho.</small>${N ? '' : '<button type="button" class="link" data-solta>Continuar gravando e usar o app</button>'}</div>${AudioDB.persistente() ? '' : '<p class="c-yellow small">Este navegador não deixa guardar o áudio: não feche o app até terminar.</p>'}` : ''}`;
       },
     };
     return q;
@@ -204,6 +206,7 @@ const Pacote = {
   /* ---------- Aprovar e desfazer ---------- */
   aprovar(g, itens) {
     const now = new Date().toISOString(), t = U.today();
+    if (g.palpite && (g.tipo !== 'feedback' || g.pessoa)) Gravador.confirmar(g);
     itens.filter(i => !i.aplicado && !i.fora).forEach(i => {
       const feito = i.situacao === 'feito', id = U.uid(), x = this.campos(i, g), kind = this.tipoFinal(i, g), resp = i.responsavel || '';
       // Nada do que foi dito se perde: o que não tem campo próprio vai para a observação
@@ -302,7 +305,7 @@ Object.assign(Actions, {
   pcTudo({ id }) { const g = Gravador.find(id); if (!g) return; const l = Pacote.marcados(g); if (!l.length) return; Pacote.aprovar(g, l); Pacote.salvar(); Pacote.aviso(g, l); },
   pcAprovar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; Pacote.aprovar(g, [i]); Pacote.salvar(); Pacote.aviso(g, [i]); },
   pcEditar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (i && !i.aplicado) Pacote.editar(g, i); },
-  pcFora({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; i.fora = !i.fora; Pacote.salvar(); if (g.voz && i.fora && !Pacote.pendentes(g).length) UI.toast('Descartado. O áudio continua em Gravações.', 'ok', { label: 'Trazer de volta', onClick: () => { Actions.pcFora({ id, it }); Voz.janela(id); } }); },
+  pcFora({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; i.fora = !i.fora; Pacote.salvar(); if (Gravador.pedido(g) && i.fora && !Pacote.pendentes(g).length) UI.toast('Descartado. O áudio continua em Gravações.', 'ok', { label: 'Trazer de volta', onClick: () => { Actions.pcFora({ id, it }); Voz.janela(id); } }); },
   pcDia({ id, it, d }) { const [, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; Object.assign(i, { data: d, pergunta: '', outraData: '', diaIncerto: false }); Pacote.salvar(); },
   pcVoltar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || !i.aplicado) return; Pacote.desfazer(g, [i]); Pacote.salvar(); UI.toast(`Desfeito: “${i.titulo}” voltou para a revisão.`); },
   pcDesfazer({ id }) {

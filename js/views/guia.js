@@ -25,11 +25,11 @@ Views.guia = {
     const sec = (id, icon, title, html, open) => `<details class="guide-sec card" ${open ? 'open' : ''} id="g-${id}"><summary>${U.icon(icon)}<span>${title}</span>${U.icon('right', 16)}</summary><div class="guide-body">${html}</div></details>`;
     const li = arr => `<ul>${arr.map(x => `<li>${x}</li>`).join('')}</ul>`;
     return `<div class="card guide-hero"><div><h2>FlowFire</h2><p class="muted">Você grava ou cola o que aconteceu, e o app põe na agenda: tarefas, compromissos e imprevistos do seu dia.</p></div></div>
-    ${sec('gravar', 'mic', 'Gravar uma reunião ou feedback', li([
-      'Toque em <strong>Gravações</strong>, na barra de baixo, depois em <strong>Gravar reunião ou feedback</strong> e escolha <strong>Reunião</strong>, <strong>Feedback</strong> ou <strong>Relatório do dia</strong>. A gravação começa na hora, sem você criar a reunião antes.',
-      'Pode deixar o celular na mesa. A tela fica acesa e você grava por horas.',
-      'Para usar o app enquanto grava, toque em <strong>Continuar gravando e usar o app</strong>. A barra vermelha mostra o tempo; toque nela para voltar à gravação.',
-      'No fim, toque em <strong>Encerrar gravação</strong> e diga o assunto da reunião ou com quem foi o feedback. Se estiver com pressa, complete depois.',
+    ${sec('gravar', 'mic', 'Gravar uma reunião, um feedback ou o relatório do dia', li([
+      'Toque no <strong>+</strong> e em <strong>Falar</strong>. Não precisa dizer antes o que é: o app separa sozinho se foi pedido, reunião, feedback ou relatório do dia.',
+      'Vai demorar? Toque em <strong>Continuar gravando e usar o app</strong>. A barra vermelha mostra o tempo; toque nela para voltar e encerrar. Pode deixar o celular na mesa e gravar por horas.',
+      'No fim aparece <strong>Lido como: Reunião</strong> (ou o que o app entendeu). Toque em <strong>Está certo</strong> ou em <strong>Mudar</strong>. Só depois disso a reunião ou o feedback fica registrado.',
+      'Em <strong>Gravações</strong> fica tudo o que você capturou: a situação, a transcrição, o resumo e o áudio.',
     ]), true)}
     ${sec('audio', 'upload', 'Pacote de áudios e textos', li([
       'No <strong>+</strong>, use <strong>Falar</strong>, <strong>Anexar</strong> e o campo de texto para juntar tudo, na ordem em que foi mandado. As setas mudam a ordem. Depois toque em <strong>Entender e organizar</strong>.',
@@ -40,7 +40,7 @@ Views.guia = {
     ]))}
     ${sec('transcricao', 'spark', 'Transcrição e resumo', li([
       'O app corta a gravação em <strong>partes de 10 minutos</strong> e transcreve cada parte assim que ela fecha.',
-      'Com todas as partes prontas, a IA escreve o <strong>resumo</strong> (ata ou registro do feedback, no padrão do seu agente) e lista os <strong>combinados</strong>. <strong>Virar tarefas</strong> abre a revisão dos combinados, e só o que você aprovar vira tarefa.',
+      'Com todas as partes prontas, a IA escreve o <strong>resumo</strong> (ata ou registro do feedback, no padrão do seu agente) e lista os <strong>combinados</strong>. Os combinados vão para a revisão, e só o que você aprovar vira tarefa.',
       'A IA precisa da sua chave em <strong>Configurações → Outros ajustes → Leitura por IA (Gemini)</strong>. Enquanto você não cadastra, o app avisa antes e guarda as gravações e os pacotes.',
       'Cadastre <strong>o seu nome</strong> em <strong>Configurações → Você</strong>. Quando você disser "eu vou…", o item entra na <strong>sua agenda</strong>; quando falar de alguém da equipe, o item vai com essa pessoa de responsável.',
     ]))}

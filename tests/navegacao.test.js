@@ -30,7 +30,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[1] A barra');
   check((await p.$$eval('#bottom-nav > *', l => l.map(e => e.getAttribute('href') || '+'))).join(' ') === '#dashboard #tarefas + #gravacoes #mais', 'Hoje · Tarefas · + · Gravações · Mais');
   check(await p.locator('.nav-badge:visible').count() === 0 && await txt('.in-resumo') === '8 hoje · 1 atrasada', `em Hoje o número está só no topo: ${await txt('.in-resumo')}`);
-  await aba('gravacoes'); check(/2 ?1 atrasada e 1 imprevisto aberto/.test(await txt('#bottom-nav a[href="#dashboard"] .nav-badge')) && await p.locator('.gv-rec-big').isVisible(), 'Gravações: um toque e o botão de gravar está na tela');
+  await aba('gravacoes'); check(/2 ?1 atrasada e 1 imprevisto aberto/.test(await txt('#bottom-nav a[href="#dashboard"] .nav-badge')) && await p.locator('[data-act=gvRec]').count() === 0, 'Gravações: a um toque, só o arquivo (gravar é no +)');
   await aba('mais'); check((await p.$$eval('.mais-it', l => l.map(e => e.getAttribute('href')))).join() === '#config,#guia', 'Mais: só Configurações e Guia');
 
   console.log('\n[2] Nada em duas abas');

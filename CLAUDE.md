@@ -42,7 +42,8 @@ e diga o que mudou e como testar no celular.
     Mais de 2 atividades da rotina que já passaram viram uma linha (`hjVelhas`). Testes: `tests/hoje.test.js`, `tests/contadores.test.js`.
   - **Tarefas** organiza o resto. **Lista**: Caixa de entrada (sem data, com triagem), Amanhã, Próximos 7 dias (os dois com as repetidas **previstas**), Mais adiante, Concluídas (de outros dias), Arquivadas; sem seção de hoje, só a linha `.tk-emhoje` que leva para lá.
     A busca acha todas. **Mês** (`Cal`, abre em amanhã): lista do dia escolhido + "Rotina do dia" (`App.ui.mesRot`). O dia de hoje no Mês só tem o atalho para Hoje.
-  - **Gravações** a um toque. **Mais** (`js/views/mais.js`): só Configurações e Guia. Imprevistos abertos (e o em andamento) ficam no quadro vermelho de Hoje; o histórico (`#imprevistos`) abre no fim de Hoje, com Hoje aceso, já nos **encerrados** (os abertos viram uma linha que leva a Hoje).
+  - **Gravações** a um toque, **só arquivo e fila** (auditoria; condição do usuário: continua na barra): situação, detalhe, tentar de novo, excluir. **Nenhum botão de gravar ali**: capturar tem uma porta só, o "+".
+    **Mais** (`js/views/mais.js`): só Configurações e Guia. Imprevistos abertos (e o em andamento) ficam no quadro vermelho de Hoje; o histórico (`#imprevistos`) abre no fim de Hoje, com Hoje aceso, já nos **encerrados** (os abertos viram uma linha que leva a Hoje).
   - A **Agenda não é mais tela**: `#agenda`/`#semanal`/`#mensal` e os widgets abrem Hoje em Horários. Para abrir um dia, use sempre `Agenda.abrir(k)` (hoje → Hoje; outro dia → Tarefas → Mês).
   - Selo só no botão Hoje, e só quando a pessoa está em **outra** tela (`App.badge`: atrasadas + imprevistos abertos). Trocar de aba não tem animação (parecia lentidão). O "+" é o próprio `#fab`, no meio da barra (`.bn-vao`). No computador, tudo no menu lateral; Tarefas em três colunas.
 - **Configurações enxutas (issue #2, Fase 4)**: à vista Você, Aparência, Google, Lembretes e Dados. **Google** (`#cfg-google`) junta os três usos, cada um com para que serve e a situação: Conta FlowFire (`#cfg-conta`), Backup no Drive (`#cfg-drive`) e Google Calendar (`#cfg-gcal`); não separar de novo. IA, Jornada, Rotina, Categorias, Prioridades e Equipe ficam em
@@ -81,7 +82,7 @@ e diga o que mudou e como testar no celular.
 - **Recursos do dia a dia que ficaram**: `js/replan.js` (`Replan`, "Reorganizar meu dia" no menu da Agenda; `Replan.fromNow` adianta a agenda quando um imprevisto
   termina antes); tarefas que se repetem (`task.repeat` diaria|semanal|quinzenal|mensal, `repeatDay`; `Tasks.setStatus` cria a próxima e a apaga ao reabrir);
   `UI.form` com campos `more: true` em "Mais opções" (`moreOpen`). Testes: `tests/recursos.test.js`.
-- **Relatório do dia por voz** (`tipo: 'relatorio'` na gravação; botão em Gravações): `IA.relatorio` recebe a transcrição
+- **Relatório do dia por voz** (`tipo: 'relatorio'` na gravação; falado no "+", a IA reconhece): `IA.relatorio` recebe a transcrição
   e o contexto do dia (`Gravador.contextoDia`) e devolve o relatório pronto (WhatsApp/copiar) + `g.itens` (tarefa | imprevisto | compromisso | agenda, com data,
   hora, duração, responsável e situação feito|pendente|futuro). Os itens passam pela revisão (`Pacote`); o já feito não entra no "Aprovar tudo", exceto imprevisto. Testes em `tests/enxuto.test.js` [7].
 - **Sem chave da IA**: além do aviso da folha, em Gravações o estado é honesto (`Views.gravacoes.chip`/`tentar`): "Esperando a chave da IA" com "Configurar a chave"; "Tentar agora" só quando dá para tentar. Na interface a seção se chama **"Leitura por IA (Gemini)"**.
@@ -98,6 +99,10 @@ e diga o que mudou e como testar no celular.
   Na pilha mista, a parte gravada pela pessoa vai marcada (`p.meu`) para a IA não achar que é recado de outro. Já resolvidos ficam recolhidos em Gravações (`.gv-vozes`). Testes: `tests/voz.test.js`.
 - **Nome de quem usa o app** (`settings.usuario`; cartão "Como você se chama?" no fim de Hoje enquanto estiver vazio e Configurações → Você): vai na saudação e em `IA.system`
   (quem fala na primeira pessoa nas gravações é essa pessoa). No relatório do dia, item do próprio usuário fica com `responsavel` vazio (agenda/tarefa dele); de outra pessoa, com o nome dela.
+- **Reunião, feedback e relatório entram pelo "+" → Falar, sem escolher tipo** (`IA.recado` com `voz` devolve `natureza` e `pessoa`; só vale para uma gravação falada sozinha, nunca para pilha, áudio recebido, `g.decidido` ou item já aprovado).
+  `Voz.entender` → `Gravador.resumir` troca `g.tipo` e refaz pelo caminho certo (ata/feedback/relatório). O tipo deduzido fica com `g.palpite`: `vincular` **não registra** reunião nem feedback até a pessoa confirmar
+  ("Lido como… Está certo / Mudar", `Gravador.tipoHtml`/`confirmar`; aprovar um item também confirma). `Gravador.descrever` ("Tipo e detalhes") troca entre os quatro tipos. `Gravador.pedido(g)` = falado e ainda lido como pedido.
+  Gravação longa: "Continuar gravando e usar o app" na folha (`Pacote.pilha.soltar`) fecha a folha e segue na barra vermelha. Se a IA falhar numa conversa longa, espera e tenta de novo (o leitor simples só serve para frase curta).
 - **Gravador**: as cópias "enxuto" e "essencial" acabaram (Fase 5; ver "Um caminho só para os dados").
   **Gravador** (`js/gravador.js`, `Gravador` + `AudioDB` + `Views.gravacoes`): um toque grava; pedaços a cada 5 s no IndexedDB (`pedacos`), parte de 10 min (`partes`)
   transcrita assim que fecha (`IA.transcribe`, texto em `textos`); sem internet/chave fica `pendente` e tenta de novo (evento `online`, abrir o app, a cada 10 s/1 min);

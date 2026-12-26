@@ -397,6 +397,7 @@ const Capture = {
       const b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-voz')) { b.disabled = true; gravarJa(); return; }
       if (b.hasAttribute('data-parar')) { b.disabled = true; q.parar(); return; }
+      if (b.hasAttribute('data-solta')) { st.foi = true; q.soltar(k, ta.value.trim()); m.close(true); App.render(); UI.toast('Gravando. A barra vermelha leva de volta à gravação.'); return; }
       if (b.hasAttribute('data-larga')) { UI.confirm('Descartar este áudio? Ele não vai ser transcrito nem guardado.', () => q.descartarGravacao(), { danger: true, okLabel: 'Descartar' }); return; }
       if (b.hasAttribute('data-add')) {
         const inp = document.createElement('input');

@@ -12,7 +12,7 @@ const Voz = {
       title: 'Entendendo', body: '<div class="vz"></div>',
       onClose: () => {
         this.j = null; const g = Gravador.find(id);
-        if (g && !g.descartada && !g.vazia && (g.status !== 'pronta' || Pacote.marcados(g).length)) UI.toast('Está guardado em Gravações.', 'ok', { label: 'Abrir', onClick: () => Actions.gvOpen({ id }) });
+        if (g && !g.descartada && !g.vazia && (g.status !== 'pronta' || g.palpite || Pacote.marcados(g).length)) UI.toast('Está guardado em Gravações.', 'ok', { label: 'Abrir', onClick: () => Actions.gvOpen({ id }) });
       },
     });
     m.setFooter(''); m.el.classList.add('vz-modal');
@@ -50,18 +50,24 @@ const Voz = {
       h = '<p>Não reconheci nenhuma fala neste áudio. Tente mais perto do microfone.</p><button class="btn primary" data-vz="denovo">Gravar de novo</button><button class="btn ghost" data-vz="fechar">Guardar assim mesmo</button>';
     } else {
       titulo('Confira antes de salvar');
-      h = `<div class="vz-rev">${Pacote.revisaoHtml(g)}</div>${g.voz && g.partes.length === 1 && !Pacote.aprovados(g).length ? `<button class="btn ghost" data-vz="denovo">${U.icon('mic', 16)} Falar de novo</button>` : ''}<button class="btn ghost" data-vz="ver">${g.resumo ? 'Ver o resumo e os originais' : 'Ver os originais'}</button>`;
+      const so = Gravador.pedido(g) || (g.itens || []).length;   // ata sem combinados: não há o que revisar aqui
+      h = `${g.voz ? Gravador.tipoHtml(g) : ''}<div class="vz-rev">${so ? Pacote.revisaoHtml(g) : '<p class="muted small">Está pronto. Nenhum combinado para anotar.</p>'}</div>${Gravador.pedido(g) && g.partes.length === 1 && !Pacote.aprovados(g).length ? `<button class="btn ghost" data-vz="denovo">${U.icon('mic', 16)} Falar de novo</button>` : ''}<button class="btn ghost" data-vz="ver">${g.tipo === 'relatorio' ? 'Ver o relatório' : g.resumo ? 'Ver o resumo e os originais' : 'Ver os originais'}</button>`;
     }
     if (this.j.h !== h) { this.j.h = h; box.innerHTML = h; }
   },
 
   /* ---------- Entender ---------- */
   async entender(g, fs) {
+    const conversa = Pacote.conversa(fs);
     let itens;
-    try { itens = Pacote.conferir((await IA.recado({ date: g.date, conversa: Pacote.conversa(fs), equipe: D.techNames(), voz: true })).itens, fs); }
-    catch (e) { itens = []; }
+    try {
+      const r = await IA.recado({ date: g.date, conversa, equipe: D.techNames(), voz: true });
+      // Só uma gravação sozinha pode ser reunião, feedback ou relatório; e nunca contra o que a pessoa já escolheu ou aprovou
+      if (r.natureza && !g.decidido && !g.partes.some(p => p.rotulo) && !Pacote.aprovados(g).length) return { natureza: r.natureza, pessoa: r.pessoa };
+      itens = Pacote.conferir(r.itens, fs);
+    } catch (e) { if (conversa.length > IA.ATA_MIN) throw e; itens = []; }   // conversa longa não cabe no leitor simples: espera e tenta de novo
     if (!itens.length) itens = this.local(fs);   // já está transcrito: não faz a pessoa esperar pela IA
-    return itens.map(i => this.dia(i, g));
+    return { itens: itens.map(i => this.dia(i, g)) };
   },
   /* Reserva sem IA: o leitor de datas do "+" lê a transcrição */
   local(fs) {

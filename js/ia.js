@@ -241,7 +241,9 @@ Regras da leitura:
 Responda em JSON com:
 - "resumo": ${voz ? 'vazio.' : `o texto pronto para copiar e enviar pelo WhatsApp, já com as correções. ${ata ? `É uma reunião ou conversa longa: NÃO faça um resumo em tópicos soltos; ${this.MODELO_ATA(date)}
     O documento deve ser longo e completo: cada assunto com seu parágrafo de explicação e todos os pontos ditos (normalmente de 4 a 8 seções e várias linhas por seção). Um resumo curto está errado.` : `Em poucas linhas, o que ${de || 'a pessoa'} pediu ou informou, com prazos quando ditos, um tópico "• " por pedido.`}`}
-- "itens": cada pedido ou combinado concreto, um por item, com:
+${voz ? `- "natureza": o que é esta gravação. "pedido" (o normal: coisas a anotar, inclusive marcar uma reunião ou um feedback), "reuniao" (é a gravação de uma reunião acontecendo, com assuntos discutidos), "feedback" (é a conversa ou o relato de um feedback dado a uma pessoa da equipe) ou "relatorio" (${quem} conta como foi o dia de trabalho: o que fez, o que ficou pendente e o que vem depois). Na dúvida, "pedido";
+- "pessoa": só em "feedback", o nome de quem recebeu, se foi dito; senão vazio;
+` : ''}- "itens": cada pedido ou combinado concreto, um por item, com:
   - "tipo": "tarefa" (algo a fazer, com ou sem horário), "compromisso" (reunião, visita ou entrega marcada com alguém) ou "imprevisto" (problema relatado que precisa de atenção);
   - "titulo": curto, no infinitivo, sem dia nem horário (ex.: "Enviar o orçamento ao cliente X");
   - "data": AAAA-MM-DD; vazio se não foi dita;
@@ -250,9 +252,9 @@ Responda em JSON com:
   - "responsavel": vazio quando é para ${quem}; o nome de outra pessoa da equipe se o pedido for para ela (equipe: ${equipe.join(', ') || 'não cadastrada'});
   - "situacao": "futuro" (a fazer) ou "feito" (se só informa algo que já aconteceu);
 ${this.ITENS_REGRAS}`);
-    const r = await this.call({ system, timeout: voz ? 45000 : conversa.length > 8000 ? 180000 : 120000, parts: [{ text: `Conversa (os áudios foram transcritos automaticamente e podem ter erros; os textos estão como vieram):\n"""\n${conversa.trim()}\n"""` }],
-      schema: { type: 'OBJECT', required: ['resumo', 'itens'], properties: { resumo: { type: 'STRING' }, itens: this.ITENS_SCHEMA } } });
-    return { resumo: this.tidy(String(r.resumo || '')), itens: this.itensNorm(r.itens, eu) };
+    const r = await this.call({ system, timeout: voz && conversa.length < 3000 ? 45000 : conversa.length > 8000 ? 180000 : 120000, parts: [{ text: `Conversa (os áudios foram transcritos automaticamente e podem ter erros; os textos estão como vieram):\n"""\n${conversa.trim()}\n"""` }],
+      schema: { type: 'OBJECT', required: ['resumo', 'itens'], properties: { resumo: { type: 'STRING' }, ...(voz ? { natureza: { type: 'STRING' }, pessoa: { type: 'STRING' } } : {}), itens: this.ITENS_SCHEMA } } });
+    return { resumo: this.tidy(String(r.resumo || '')), itens: this.itensNorm(r.itens, eu), natureza: ['reuniao', 'feedback', 'relatorio'].includes(r.natureza) ? r.natureza : '', pessoa: String(r.pessoa || '').trim() };
   },
 
   /* Comandos rápidos do agente sobre um texto pronto */

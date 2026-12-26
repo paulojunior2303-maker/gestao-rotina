@@ -1025,13 +1025,6 @@ body.intro .day-card { animation-delay: .14s; }
 :root[data-theme="dark"] { --t-gravacao: #3fb5a8; }
 .calx-dots i.t-gravacao, i.t-gravacao, .legend i.t-gravacao { background: var(--t-gravacao); }
 .calx-it.t-gravacao::before { background: var(--t-gravacao); }
-.gv-rec-big { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; border-radius: 18px; border: 0; cursor: pointer; font: inherit; color: #fff; background: var(--primary); }
-.gv-rec-big strong { display: block; font-family: var(--font-d); font-size: 17px; }
-.gv-rec-big small { display: block; font-size: 12.5px; }
-.gv-rec-ic { flex: none; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .18); }
-.gv-rec-big.on { background: #b3203a; }
-.gv-rec-big.on .gv-rec-ic { animation: gvPulse 1.4s ease-in-out infinite; }
-@keyframes gvPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .35); } 50% { box-shadow: 0 0 0 10px rgba(255, 255, 255, 0); } }
 .gv-bar { display: flex; align-items: center; gap: 9px; width: 100%; margin-bottom: 10px; padding: 9px 14px; border-radius: 14px; border: 1px solid var(--red-border); background: var(--red-bg); color: var(--red-text); font: inherit; cursor: pointer; }
 .gv-bar small { opacity: .8; }
 .gv-bar-t { font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -1094,13 +1087,6 @@ body.intro .day-card { animation-delay: .14s; }
 .cp-lista li > span { display: flex; align-items: center; gap: 4px; flex: none; }
 
 /* Relatório do dia */
-.gv-rel-btn { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 13px 15px; margin-bottom: 10px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: linear-gradient(120deg, color-mix(in srgb, var(--primary) 22%, var(--surface)), var(--surface)); color: var(--text); font: inherit; cursor: pointer; }
-.gv-rel-btn > .ic:first-child { color: var(--accent); flex: none; width: 22px; height: 22px; }
-.gv-rel-btn span { flex: 1; display: flex; flex-direction: column; }
-.gv-rel-btn strong { font-family: var(--font-d); font-size: 15.5px; }
-.gv-rel-btn small { color: var(--muted); font-size: 12.5px; }
-.gv-guia { display: flex; gap: 8px; text-align: left; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.gv-guia .ic { flex: none; margin-top: 2px; color: var(--accent); }
 .rl-list { list-style: none; margin: 10px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .rl-it { display: flex; flex-direction: column; gap: 8px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 14px; }
 .rl-it.off { flex-direction: row; align-items: center; justify-content: space-between; color: var(--muted); }
@@ -1163,7 +1149,12 @@ body.intro .day-card { animation-delay: .14s; }
 .pl-rec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--red-border); border-radius: 12px; background: var(--red-bg); }
 .pl-rec .gv-clock { font-size: 22px; }
 .pl-rec .grow { font-size: 13.5px; }
-.pl-rec .btn { min-height: 44px; }
+.pl-rec .btn { min-height: 44px; padding-inline: 10px; }
+.pl-rec small, .pl-rec .link { flex-basis: 100%; }
+.pl-rec .link { min-height: 44px; text-align: left; }
+.gv-lido { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; text-align: left; font-size: 14px; }
+.gv-lido > span { flex: 1 1 150px; }
+.gv-lido .btn { min-height: 44px; }
 
 /* Revisão de design (skill impeccable): no celular, tudo que se toca tem pelo menos 44 px (uso com uma mão, na rua) */
 @media (max-width: 900px) {

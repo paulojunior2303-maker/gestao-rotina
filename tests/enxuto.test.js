@@ -6,11 +6,12 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 (async () => {
   const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const ctx = await b.newContext({ viewport: { width: 393, height: 873 }, isMobile: true, hasTouch: true, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', permissions: ['microphone'] });
-  let tr = 0; const ia = { ata: 0, fb: 0 }; let amanha = '';
+  let tr = 0, nat = 'reuniao', quem = ''; const ia = { ata: 0, fb: 0 }; let amanha = '';
   await ctx.route('https://generativelanguage.googleapis.com/**', r => {
     const txt = JSON.stringify(r.request().postDataJSON());
     const ok = text => r.fulfill({ json: { candidates: [{ content: { parts: [{ text }] } }] } });
     if (txt.includes('Transcreva fielmente')) { tr++; return ok(`— Trecho ${tr}: falamos da escala do sábado e da compra de luvas. Amanhã às 9h tem visita e às 14h o orçamento.`); }
+    if (txt.includes('Tarefa: /recado') && txt.includes('para o próprio aplicativo')) { ia.nat = (ia.nat || 0) + 1; return ok(JSON.stringify({ resumo: '', natureza: nat, pessoa: quem, itens: [{ tipo: 'tarefa', titulo: 'Comprar luvas', situacao: 'futuro' }] })); }
     if (txt.includes('Tarefa: /recado') && txt.includes('MENSAGEM ESCRITA RECEBIDA')) { ia.msg = txt; return ok(JSON.stringify({ resumo: '• Instalar 2 câmeras na portaria até sexta.\n• Visita técnica quinta às 10h.', itens: [
       { tipo: 'tarefa', titulo: 'Instalar 2 câmeras na portaria', data: amanha, situacao: 'futuro' },
       { tipo: 'compromisso', titulo: 'Visita técnica ao condomínio Jardins', data: amanha, hora: '10:00', situacao: 'futuro' },
@@ -46,7 +47,11 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const tap = async sel => { await p.locator(sel).first().tap(); await W(); };
   const go = async r => { await p.evaluate(r => { location.hash = '#' + r; }, r); await W(); };
   const gravacoes = () => tap('#bottom-nav a[href="#gravacoes"]');
-  const gravar = async () => { await gravacoes(); await tap('.gv-rec-big'); };
+  const limpa = () => p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
+  const falar = async () => { await limpa(); await tap('#fab'); await tap(`${M} [data-voz]`); await espera(() => Gravador.cur, 8000, 'gravando'); await W(); };
+  const gravar = async () => { await falar(); await tap(`${M} [data-solta]`); };   // gravação longa: segue na barra vermelha
+  const encerrar = async () => { await limpa(); await tap('.gv-bar'); await tap(`${M} [data-stop]`); await W(500); };
+  const pronta = (tipo, n = 1) => espera(([t, n]) => S.gravacoes.filter(g => g.tipo === t && g.status === 'pronta').length >= n, 20000, `${tipo} pronta`, [tipo, n]);
   const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('gestao-rotina-wibicam:v1:teste')));
   const rapido = () => p.evaluate(() => { Gravador.SEG_MS = 3000; Gravador.SLICE_MS = 500; });
   const espera = async (fn, ms = 20000, msg = '', arg) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await p.evaluate(fn, arg).catch(() => false)) return true; await W(300); } throw new Error('FALHOU (tempo esgotado): ' + msg); };
@@ -58,24 +63,24 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[1] Telas enxutas');
   check(await p.locator('.teste-tag', { hasText: 'TESTE' }).count() === 1, 'marca TESTE no topo (dados separados)');
-  check(await p.locator('.in-topo').count() === 1 && await p.locator('.cal-home, .gv-rec-big, .gv-rel-btn, .gv-att').count() === 0, 'abre em Hoje, sem calendário nem gravações');
+  check(await p.locator('.in-topo').count() === 1 && await p.locator('.cal-home, .gv-list').count() === 0, 'abre em Hoje, sem calendário nem gravações');
   await tap('#bottom-nav a[href="#tarefas"]'); await tap('.in-tab[data-v=mes]');
   check(await p.locator('.cal-home .calx-grid .calx-d').count() >= 28, 'Tarefas → Mês é o calendário do mês inteiro');
   await fits('Calendário'); await p.screenshot({ path: OUT + '/enxuto-1-calendario.png' });
   await tap('#bottom-nav a[href="#gravacoes"]');
-  check(await p.locator('.gv-rec-big').isVisible(), 'Gravações na barra: um toque e o botão grande de gravar está à vista');
+  check(await p.locator('#view button').count() === 0 && (await p.textContent('#view')).includes('Toque no +'), 'Gravações na barra é só arquivo: nenhum botão de gravar; a tela vazia aponta para o +');
   const menu = await p.$$eval('#nav a', as => as.map(a => a.getAttribute('href')));
   check(!menu.some(h => /jornada|indicadores|projetos|equipe|checklists|pessoas|semana|reunioes/.test(h)) && menu.length === 5, `menu enxuto (${menu.length} telas): ${menu.join(' ')}`);
   await go('jornada'); check(await p.locator('.in-topo').count() === 1, 'telas retiradas voltam para a tela inicial');
   check(await p.locator('.jg-card').count() === 0, 'sem cartão do jogo');
 
-  console.log('\n[2] Gravar com um toque');
-  await gravar();
-  const opts = await p.$$eval(`${M} .sheet-item`, a => a.map(x => x.textContent.trim()));
-  check(opts.length === 3 && /Reunião/.test(opts[0]) && /Feedback/.test(opts[1]) && /Relatório do dia/.test(opts[2]) && !(await p.evaluate(() => Gravador.recording())), 'Gravar abre as opções (Reunião, Feedback, Relatório do dia) e ainda não grava');
-  await p.screenshot({ path: OUT + '/enxuto-0-opcoes.png' });
-  await tap(`${M} .sheet-item:has-text("Reunião")`);
-  check(await p.locator(`${M} .gv-clock`).count() === 1 && await p.locator(`${M} h2`, { hasText: 'Gravando a reunião' }).count() === 1, 'escolheu Reunião: começa a gravar na hora (sem criar a reunião antes)');
+  console.log('\n[2] Gravar uma reunião pelo "+"');
+  await falar();
+  check((await p.textContent(`${M} .pl-rec`)).includes('reunião, feedback ou relatório do dia'), 'no "+", Falar serve para tudo: 2 toques e grava, sem escolher o tipo');
+  await fits('Gravando na folha'); await p.screenshot({ path: OUT + '/enxuto-0-folha.png' });
+  await tap(`${M} [data-solta]`);
+  check(await p.locator(M).count() === 0 && await p.evaluate(() => Gravador.recording()) && await p.locator('.gv-bar').count() === 1, '"Continuar gravando e usar o app": a folha fecha e a gravação segue na barra vermelha');
+  await limpa(); await tap('.gv-bar'); check(await p.locator(`${M} .gv-clock`).count() === 1, 'tocar na barra abre a gravação');
   await espera(() => Gravador.cur && Gravador.cur.g.partes.length >= 3, 15000, 'três partes');
   await espera(() => Gravador.cur.g.partes.filter(p => p.st === 'ok').length >= 2, 15000, 'partes transcritas durante a gravação');
   check(true, 'partes fechadas e transcritas enquanto grava');
@@ -85,10 +90,14 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await go('tarefas'); await tap('.gv-bar');
   await tap(`${M} [data-stop]`); await W(800);
   check(await p.locator('.gv-bar').count() === 0, 'encerrou: a barra "Gravando" some na hora, em qualquer tela');
-  check(await p.locator(`${M} h2`, { hasText: 'Qual foi o assunto' }).count() === 1 && await p.locator(`${M} input[name=tipo][value=reuniao]:checked`).count() === 1, 'ao encerrar, pede os detalhes da reunião (dá para deixar para depois)');
-  await p.screenshot({ path: OUT + '/enxuto-3-descrever.png' });
-  await p.locator(`${M} .btn`, { hasText: 'Descrever depois' }).tap(); await W();
-  await espera(() => S.gravacoes[0].status === 'pronta', 20000, 'resumo pronto');
+  await pronta('reuniao');
+  await p.waitForSelector(`${M} .gv-lido`);
+  check((await p.textContent(`${M} .gv-lido`)).includes('Lido como: Reunião') && await p.locator(`${M} .rl-it`).count() === 2, 'o app separou sozinho: "Lido como: Reunião", com os combinados para revisar');
+  check(await p.evaluate(() => !S.events.length && !S.tasks.some(x => x.audioId)), 'antes de você confirmar, nada entrou no app');
+  await p.screenshot({ path: OUT + '/enxuto-3-lido-como.png' }); await fits('Lido como');
+  await tap(`${M} [data-act=gvCerto]`); await W(400);
+  check(await p.locator(`${M} [data-act=gvCerto]`).count() === 0, '"Está certo" confirma e o botão some');
+  await tap(`${M} [data-close]`);
   let s = await st(); let g = s.gravacoes[0];
   check(g.partes.every(x => x.st === 'ok') && g.resumo.startsWith('ATA DE REUNIÃO') && g.combinados.length === 2, `transcrição completa (${g.partes.length} partes) e resumo no fim`);
   const ev = s.events.find(e => e.gravacaoId === g.id);
@@ -103,16 +112,14 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await p.textContent('.gv-tx-body')).includes('[0:00]'), 'transcrição completa com o tempo de cada parte');
   check(await p.locator('.gv-part audio').count() === g.partes.length, 'dá para ouvir cada parte do áudio');
   await p.screenshot({ path: OUT + '/enxuto-4-detalhe.png', fullPage: true }); await fits('Detalhe');
-  await tap('[data-act=gvTasks]');
-  s = await st();
-  check(await p.locator('.rl-it').count() === 2 && !s.tasks.some(x => x.audioId), '"Virar tarefas" abre a revisão dos combinados, sem anotar nada');
+  check(await p.locator('.rl-it').count() === 2 && await p.locator('[data-act=gvTasks]').count() === 0, 'os combinados já estão em revisão no detalhe');
   await tap('[data-act=pcTudo]'); s = await st();
   check(s.tasks.filter(x => x.audioId === g.id).length === 2, 'combinados aprovados viram tarefas');
 
-  console.log('\n[3] Descrever depois como feedback');
+  console.log('\n[3] Corrigir o tipo: era feedback');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));   // aviso por cima da barra
   await gravacoes();
-  check(await p.locator('.gv-card').count() === 1, 'Mais → Gravações volta para a lista');
+  check(await p.locator('.gv-card').count() === 1, 'Gravações volta para a lista');
   await tap('.gv-card');
   await tap('[data-act=gvDesc]');
   await p.locator(`${M} input[name=tipo][value=feedback]`).check(); await W(150);
@@ -126,10 +133,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[4] Sem internet: o áudio espera e transcreve quando volta');
   const tr0 = tr;
   await ctx.setOffline(true);
-  await go('dashboard'); await gravar(); await tap(`${M} .sheet-item:has-text("Reunião")`);
+  await go('dashboard'); await gravar();
   await espera(() => Gravador.cur && Gravador.cur.g.partes.length >= 2, 10000, 'gravando sem internet');
-  await tap(`${M} [data-stop]`); await W(800);
-  await p.locator(`${M} .btn`, { hasText: 'Descrever depois' }).tap(); await W(600);
+  await encerrar(); await tap(`${M} [data-vz=fechar]`);
   s = await st(); g = s.gravacoes.find(x => x.id !== s.gravacoes[0].id) || s.gravacoes[1];
   g = s.gravacoes.sort((a, c) => c.at.localeCompare(a.at))[0];
   check(g.status === 'pendente' && /internet/i.test(g.motivo) && tr === tr0, 'sem internet: fica esperando, com o motivo');
@@ -141,7 +147,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(true, 'internet voltou: transcreveu e resumiu sozinho');
 
   console.log('\n[5] App fechou no meio da gravação');
-  await go('dashboard'); await gravar(); await tap(`${M} .sheet-item:has-text("Reunião")`);
+  await go('dashboard'); await gravar();
   await espera(() => Gravador.cur && Gravador.cur.g.partes.length >= 2, 10000, 'segunda parte começando');
   await W(1600);   // pedaços da parte em andamento já salvos
   const gid = await p.evaluate(() => Gravador.cur.g.id);
@@ -161,13 +167,11 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[7] Relatório do dia por voz');
   amanha = await p.evaluate(() => D.nextWorkday(U.today()));
   await p.evaluate(() => { App.ui.gvId = null; location.hash = '#gravacoes'; App.render(); }); await W(300);
-  await tap('.gv-rel-btn');
-  check(await p.locator(`${M} h2`, { hasText: 'relatório do dia' }).count() === 1 && await p.locator(`${M} .gv-guia`).count() === 1, 'botão "Gravar o relatório do dia" já grava, com a dica do que falar');
-  await p.screenshot({ path: OUT + '/enxuto-5-relatorio-gravando.png' });
+  await p.evaluate(() => { S.events.push({ id: 'ctx', title: 'Alinhamento', date: U.today(), time: '08:00' }); commit(); });
+  nat = 'relatorio'; await gravar();
   await espera(() => Gravador.cur && Gravador.cur.g.partes.length >= 2, 10000, 'gravando o relatório');
-  await tap(`${M} [data-stop]`); await W(800);
-  check(await p.locator(`${M} h2`, { hasText: 'O que foi' }).count() === 0, 'relatório não pergunta o tipo no fim');
-  await espera(() => { const g = S.gravacoes.find(x => x.tipo === 'relatorio'); return g && g.status === 'pronta'; }, 20000, 'relatório pronto');
+  await encerrar(); await pronta('relatorio'); await p.waitForSelector(`${M} .gv-lido`);
+  check((await p.textContent(`${M} .gv-lido`)).includes('Relatório do dia'), 'o app viu que era o relatório do dia'); await tap(`${M} [data-close]`);
   check(ia.rel === 1 && ia.relCtx, 'a IA recebe o relato e o que o app já sabe do dia');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   await gravacoes();
@@ -192,12 +196,17 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[8] Gravar feedback');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
-  await gravar(); await tap(`${M} .sheet-item:has-text("Feedback")`);
-  check(await p.locator(`${M} h2`, { hasText: 'Gravando o feedback' }).count() === 1, 'escolheu Feedback: grava na hora');
-  await espera(() => Gravador.cur && Gravador.cur.g.partes.length >= 1, 8000, 'gravando feedback'); await W(1200);
-  await tap(`${M} [data-stop]`); await W(800);
-  check(await p.locator(`${M} h2`, { hasText: 'Com quem foi' }).count() === 1 && await p.locator(`${M} input[name=tipo][value=feedback]:checked`).count() === 1 && await p.locator(`${M} [name=pessoa]`).isVisible(), 'ao encerrar, pergunta com quem foi o feedback');
+  nat = 'feedback'; quem = ''; const nFb = await p.evaluate(() => S.feedbacks.length);
+  await gravar(); await W(1500); await encerrar(); await pronta('feedback', 2); await p.waitForSelector(`${M} .gv-lido`);
+  check(await p.evaluate(() => S.feedbacks.length) === nFb, 'feedback sem o nome da pessoa: ainda não registra nada');
+  await tap(`${M} [data-act=gvCerto]`);
+  check(await p.locator(`${M} [name=pessoa]`).isVisible(), '"Está certo" pergunta com quem foi');
   await p.locator(`${M} [name=pessoa]`).fill('Carlos Souza'); await tap(`${M} [data-submit]`);
+  await espera(n => S.feedbacks.length === n + 1, 15000, 'feedback registrado', nFb);
+  await p.evaluate(() => Voz.j && Voz.j.m.close()); await W();
+  nat = 'pedido'; await falar(); await W(1500); await tap(`${M} [data-save]`); await p.waitForSelector(`${M} .rl-it`);
+  check((await p.textContent(`${M} .gv-lido`)).includes('Pedido ou recado') && (await p.textContent(`${M} .rl-it`)).includes('Comprar luvas'), 'pedido comum continua indo direto para a revisão');
+  await tap(`${M} [data-close]`); await p.evaluate(() => Gravador.excluir(S.gravacoes.find(g => g.tipo === 'audio')));
   check(await p.evaluate(() => S.gravacoes.some(g => g.tipo === 'feedback' && g.pessoa === 'Carlos Souza' && g.status !== 'gravando')), 'feedback salvo com a pessoa');
 
   console.log('\n[9] Seu nome');
@@ -210,10 +219,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await go('config');
   check(await p.inputValue('[data-change=cfgUsuario]') === 'Paulo Júnior', 'Configurações → Você mostra o nome (dá para mudar)');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
-  await go('dashboard'); await gravar(); await tap(`${M} .sheet-item:has-text("Relatório do dia")`);
+  nat = 'relatorio'; await go('dashboard'); await gravar();
   await espera(() => Gravador.cur && Gravador.cur.g.partes.length >= 1, 8000, 'gravando relatório com nome'); await W(1200);
-  await tap(`${M} [data-stop]`); await W(600);
-  await espera(() => S.gravacoes.filter(g => g.tipo === 'relatorio' && g.status === 'pronta').length === 2, 20000, 'segundo relatório pronto');
+  await encerrar(); await pronta('relatorio', 2); await p.waitForSelector(`${M} .gv-lido`); await tap(`${M} [data-close]`);
   check(ia.relEu.includes('Quem usa o aplicativo e grava') && ia.relEu.includes('Responsável pelo relatório (quem está falando): Paulo Júnior'), 'a IA sabe que quem fala é você (nome no cabeçalho e na primeira pessoa)');
   const gEu = await p.evaluate(() => { const l = S.gravacoes.filter(g => g.tipo === 'relatorio').sort((a, b) => b.at.localeCompare(a.at)); return l[0]; });
   check(gEu.itens[0].responsavel === '' && gEu.itens[1].responsavel === 'Carlos Souza', 'o que você vai fazer fica sem responsável (é seu); o do Carlos fica com ele');

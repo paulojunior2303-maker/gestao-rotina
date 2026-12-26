@@ -95,7 +95,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   check((await p.$$eval('#bottom-nav a', as => as.map(a => a.getAttribute('href')))).join(' ') === '#dashboard #tarefas #gravacoes #mais' && await p.locator('#bottom-nav .bn-rec').count() === 0, 'barra de baixo: Hoje, Tarefas, Gravações e Mais');
   await tap('#bottom-nav a[href="#tarefas"]');
   check(await p.textContent('#page-title') === 'Tarefas' && await p.locator('.ag-modos').count() === 0 && await p.locator('.tk-oc').count() === 0, 'barra de baixo → Tarefas (só a lista)');
-  await tap('#bottom-nav a[href="#gravacoes"]'); check(await p.locator('.gv-rec-big').isVisible() && await p.locator('#bottom-nav a.active[href="#gravacoes"]').count() === 1, 'barra de baixo → Gravações, com o botão aceso');
+  await tap('#bottom-nav a[href="#gravacoes"]'); check(await p.textContent('#page-title') === 'Gravações' && await p.locator('#bottom-nav a.active[href="#gravacoes"]').count() === 1, 'barra de baixo → Gravações, com o botão aceso');
   await tap('#bottom-nav a[href="#dashboard"]');
   check(await p.locator('.in-topo').count() === 1 && await p.locator('.cal-home').count() === 0, 'a tela inicial é Hoje, sem o calendário');
   check(await p.locator('#menu-btn').count() === 0 && !(await p.locator('#sidebar').isVisible()), 'no celular não há mais ☰ nem menu lateral');

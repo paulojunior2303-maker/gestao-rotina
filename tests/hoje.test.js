@@ -22,7 +22,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[1] Abre em Hoje, vazia e sem inventar nada');
   await p.evaluate(() => { S.routine = []; S.days = {}; S.settings.usuario = 'Paulo'; commit(); }); await W();
   check(await p.locator('.in-tab').count() === 2 && await p.locator('.in-imp').isVisible(), 'abre direto em Hoje, com Lista | Horários; Imprevisto no topo');
-  check(await p.locator('.rlx, .calx, .oc-painel, .gv-rec-big, .gv-rel-btn').count() === 0, 'sem relógio, calendário, imprevistos nem gravações na abertura');
+  check(await p.locator('.rlx, .calx, .oc-painel, .gv-list').count() === 0, 'sem relógio, calendário, imprevistos nem gravações na abertura');
   check((await p.textContent('.vazio-t')).includes('Nada para hoje.') && await p.locator('.hj-dobra, .hj-lista').count() === 0, 'sem tarefas: "Nada para hoje.", sem quadros vazios');
   check((await p.textContent('#bottom-nav a.active')).trim() === 'Hoje', 'o botão da barra de baixo se chama Hoje');
 
