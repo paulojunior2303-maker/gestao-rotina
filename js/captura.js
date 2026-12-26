@@ -183,7 +183,7 @@ const Capture = {
     // O que parece data ou hora e não foi usado
     const nao = [];
     const DUV = new RegExp(['(?:de )?\\b(?:anteontem|ontem|hoje|amanha)\\b', '\\b(?:toda |a |de |da |na |pela )(?:manha|tarde|noite|madrugada)\\b', '\\b(?:mais tarde|logo mais|cedinho|cedo)\\b',
-      // "quando" vago: não é dia nenhum, e a pessoa precisa saber que vai para Sem data ("quando der erro" é outra coisa)
+      // "quando" vago: não é dia nenhum, e a pessoa precisa saber que vai para a Caixa de entrada ("quando der erro" é outra coisa)
       '\\bquando (?:(?:eu |voce |a gente )?(?:puder|conseguir)|(?:eu )?(?:tiver|sobrar) (?:um )?(?:tempo|tempinho)|for possivel|possivel|der(?: tempo)?)\\b(?! (?:erro|problema|defeito|falha|pau|ruim|certo|errado|alarme|queda|sinal))',
       '\\b(?:assim|logo) que (?:der|puder|possivel|for possivel)\\b', '\\b(?:(?:qualquer|algum|outro) dia(?: desses)?|um dia desses)(?=$| ?[,.;!?])', '\\b(?:qualquer|outra|uma) hora(?: dess?as)?(?=$| ?[,.;!?])',
       '\\b(?:em breve|sem pressa|mais (?:pra|para a?) ?frente)\\b', '\\b(?:depois|antes) d[oa] (?:almoco|cafe|jantar|expediente|servico|trabalho|feriado|natal|ano novo|carnaval)\\b', '\\b(?:depois|logo)(?=$| ?[,.;!?])',
@@ -208,7 +208,7 @@ const Capture = {
   },
 
   /* O que a tarefa vai ser, com avisos para a prévia. k: dia escolhido no Calendário/Agenda; esc: o que a pessoa tocou na prévia ({ date, time }).
-     Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > "Sem data".
+     Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > Caixa de entrada.
      Horário que já passou nunca é salvo calado: vai para amanhã (ou para a próxima vez) e a prévia diz; quem quer atrasada de propósito toca em "Hoje mesmo". */
   /* rep: o que foi tocado em "Repetir" ({ repeat, dias }); vale mais que o texto */
   /* "…, observação: levar o contrato": o que vem depois é a observação, não o nome. Precisa de pontuação antes ou de dois-pontos depois:
@@ -255,13 +255,13 @@ const Capture = {
   dia(k) { const n = U.diffDays(U.today(), k); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : `${U.WD[U.weekday(k)].replace('-feira', '').toLowerCase()}, ${U.fmtShort(k)}`; },
   /* Data por extenso, com começo e fim: "amanhã, quinta-feira, 12 de novembro, das 10:00 às 10:30" */
   extenso(x) {
-    if (!x.dueDate) return 'Sem data';
+    if (!x.dueDate) return 'Caixa de entrada';
     const d = U.parse(x.dueDate), n = U.diffDays(U.today(), x.dueDate), fim = Cal.fimTarefa(x);
     return `${n === 0 ? 'hoje, ' : n === 1 ? 'amanhã, ' : n === -1 ? 'ontem, ' : ''}${U.WD[d.getDay()].toLowerCase()}, ${d.getDate()} de ${U.MONTHS[d.getMonth()].toLowerCase()}${x.dueDate.slice(0, 4) !== U.today().slice(0, 4) ? ` de ${d.getFullYear()}` : ''}${x.dueTime ? (fim ? `, das ${x.dueTime} às ${fim}` : `, às ${x.dueTime}`) : ''}`;
   },
-  /* O dia (e a hora) da tarefa em poucas letras (avisos e título da janela): "Sem data" ou "amanhã, 12/11, às 10:00" */
+  /* O dia (e a hora) da tarefa em poucas letras (avisos e título da janela): "Caixa de entrada" ou "amanhã, 12/11, às 10:00" */
   onde(x) {
-    if (!x.dueDate) return 'Sem data';
+    if (!x.dueDate) return 'Caixa de entrada';
     const n = U.diffDays(U.today(), x.dueDate);
     const dia = n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : U.WD[U.weekday(x.dueDate)].replace('-feira', '').toLowerCase();
     return `${dia}, ${U.fmtShort(x.dueDate)}${x.dueTime ? `, às ${x.dueTime}` : ''}`;

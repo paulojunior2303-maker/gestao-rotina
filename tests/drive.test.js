@@ -151,7 +151,7 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
 
   console.log('\n[8] Backup manual no Drive');
   const novoB = () => Object.values(drive.files).filter(f => /^flowfire-backup_/.test(f.name));
-  await a.evaluate(() => { S.settings.ia.key = 'CHAVE-SECRETA'; commit(); location.hash = '#config'; }); await W(a);
+  await a.evaluate(() => { S.settings.ia.key = 'CHAVE-SECRETA'; commit(); App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }); await W(a);
   await a.locator('[data-act=driveGuardar]').tap(); await W(a, 1200);
   check(novoB().length === 1 && /^flowfire-backup_\d{4}-\d\d-\d\d_\d\dh\d\d\.json$/.test(novoB()[0].name), 'celular: "Guardar no Google Drive" cria um arquivo com data e hora');
   check(!novoB()[0].content.includes('CHAVE-SECRETA') && remoteState().state.tasks.length > 0, 'sem a chave da IA, e o arquivo antigo não é mexido');
@@ -165,7 +165,7 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   check((await st(a)).tasks.length === n8 && (await a.evaluate(() => S.settings.ia.key)) === 'CHAVE-SECRETA', 'restaura as tarefas e mantém a chave da IA do aparelho');
   const t = await wctx.newPage(); t.on('pageerror', e => errs.push('teste: ' + e.message));
   await t.goto('http://localhost:8765/dist/gestao-rotina-teste.html'); await W(t, 700);
-  await t.evaluate(() => { S.tasks.push({ id: 'tt', title: 'Do teste', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() }); commit(); location.hash = '#config'; }); await W(t);
+  await t.evaluate(() => { S.tasks.push({ id: 'tt', title: 'Do teste', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() }); commit(); App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }); await W(t);
   check(!(await t.evaluate(() => Drive.connected())), 'site de teste não usa a conexão antiga do app oficial');
   await t.locator('[data-act=driveGuardar]').click(); await W(t, 1200);
   const pt = Object.values(drive.files).find(f => f.name === 'Gestão de Rotina (teste)');
@@ -181,7 +181,7 @@ const remoteState = () => { const f = Object.values(drive.files).find(x => x.nam
   const doDrive = await c.evaluate(() => S.tasks.length);
   const f9 = Object.values(drive.files).find(x => x.name === 'gestao-rotina-dados.json' && !x.trashed);   // outro aparelho gravou no Drive depois
   const d9 = JSON.parse(f9.content); d9.state.tasks.push(tk('od', 'Feita em outro aparelho')); d9.updatedAt = Date.now() + 5000; d9.state.meta.updatedAt = d9.updatedAt; f9.content = JSON.stringify(d9); f9.appProperties.updatedAt = String(d9.updatedAt);
-  await c.evaluate(t => { clearTimeout(Drive.timer); S.tasks.push(t); Store.save(); clearTimeout(Drive.timer); location.hash = '#config'; }, tk('aq', 'Feita só aqui')); await W(c);
+  await c.evaluate(t => { clearTimeout(Drive.timer); S.tasks.push(t); Store.save(); clearTimeout(Drive.timer); App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }, tk('aq', 'Feita só aqui')); await W(c);
   const antes9 = f9.content;
   await c.click('[data-act=fireEntrar]'); await W(c, 1500);
   const tc = await c.evaluate(() => S.tasks.map(x => x.title));

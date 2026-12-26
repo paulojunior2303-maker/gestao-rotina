@@ -131,7 +131,7 @@ const Gravador = {
     c.segTimer = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, this.SEG_MS);
   },
   /* ---------- Pilha do "+": áudios gravados, arquivos e textos ---------- */
-  SEM_CHAVE: 'Falta a chave da IA (Configurações → Outros ajustes → Leitura por IA (Gemini)). Está tudo guardado e é lido quando a chave existir.',
+  SEM_CHAVE: 'Falta a chave da IA (Configurações → Leitura por IA (Gemini)). Está tudo guardado e é lido quando a chave existir.',
   MAX_ARQ: 19 * 1024 * 1024,   // limite da IA para um arquivo de áudio enviado de uma vez
   EXT_AUDIO: ['opus', 'ogg', 'oga', 'm4a', 'mp4', 'aac', 'mp3', 'wav', 'webm', 'flac', 'amr', '3gp'],
   ext: f => ((f.name || '').split('.').pop() || '').toLowerCase(),

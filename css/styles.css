@@ -148,7 +148,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .main { flex: 1; margin-left: var(--side-w); min-width: 0; display: flex; flex-direction: column; }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 36px 14px; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid var(--line); }
 .topbar h1 { font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
-.top-clock { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* Situação dos dados: Salvo · Sincronizando… · Sem conexão */
 .sync-st { display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 4px; font-size: 13px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
 .sync-st small { display: block; font-size: 11.5px; }
@@ -237,7 +236,6 @@ label.inline input, .filters input, .filters select, .chart-ctrl select { min-he
 .topbar.is-hero h1 { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .th-greet { font-size: 12.5px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .th-date { font-size: 23px; font-weight: 600; letter-spacing: -.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.topbar.is-hero .top-clock { display: block; font-family: var(--font-d); font-size: 22px; color: var(--text-2); letter-spacing: -.01em; }
 /* Cartão "Hoje" da tela inicial: Jornada (XP e meta) + expediente e barra do dia */
 .day-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
 .day-card .jg-card { border: 0; border-radius: 0; background: transparent; }
@@ -470,9 +468,6 @@ label.check.radio input:checked + span, .cfg-form label.check input:checked + sp
 .table tr:hover td { background: var(--hover); }
 
 /* ---------- Configurações ---------- */
-.cfg-nav { display: flex; gap: 6px; flex-wrap: wrap; }
-.cfg-nav a { padding: 6px 13px; background: transparent; border: 1px solid var(--border); border-radius: 99px; font-size: 13px; font-weight: 550; color: var(--text-2); transition: border-color .15s, color .15s; }
-.cfg-nav a:hover { border-color: var(--accent); color: var(--link); }
 .cfg { scroll-margin-top: 80px; }
 .cfg .card-h h3 { font-size: 17px; }
 .cfg-outros { display: flex; flex-direction: column; }
@@ -646,7 +641,7 @@ body.intro .day-card { animation-delay: .14s; }
   .main { margin-left: 0; }
   .topbar { padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
   .view { padding: 18px 16px calc(120px + env(safe-area-inset-bottom)); gap: 16px; }
-  .fab { right: auto; left: calc(50% - 28px); bottom: calc(23px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border: 0; color: #fff; background: var(--primary); box-shadow: 0 0 0 4px var(--side-bg); }
+  .fab { right: auto; left: calc(16px + (100vw - 32px) * .625 - 28px); bottom: calc(23px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border: 0; color: #fff; background: var(--primary); box-shadow: 0 0 0 4px var(--side-bg); }
   .fab:hover { transform: none; box-shadow: 0 0 0 4px var(--side-bg); }
   .fab:active { transform: scale(.94); }
   .grid-2, .grid-3 { grid-template-columns: 1fr; }
@@ -669,10 +664,8 @@ body.intro .day-card { animation-delay: .14s; }
   .card.flat { padding: 16px 0 0; border-radius: 0; }
   .toolbar .btn { padding: 7px 11px; }
   .toolbar > .grow { display: none; }
-  .top-clock { display: none; }
   .topbar h1 { font-size: 19px; }
   .th-date { font-size: 18px; }
-  .topbar.is-hero .top-clock { font-size: 15px; color: var(--muted); }
   .row-actions { flex-wrap: wrap; }
   .row-actions .btn, .modal-foot .btn { white-space: normal; text-align: center; }
   .view { overflow-x: clip; }
@@ -739,7 +732,9 @@ body.intro .day-card { animation-delay: .14s; }
 .steps { margin: 0 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 
 /* ---------- Tutorial e guia ---------- */
-.help-btn { color: var(--muted); }
+.cfg-btn { color: var(--text-2); min-width: 44px; min-height: 44px; margin-right: -8px; }
+.cfg-btn[aria-current] { color: var(--accent); }
+@media (min-width: 901px) { .cfg-btn { display: none; } }
 .tour-wrap { align-items: center; }
 .tour { --tc: var(--primary); background: var(--surface); border: 1px solid var(--border); border-radius: 24px; width: 100%; max-width: 460px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: var(--shadow-pop); overflow: hidden; }
 .tour-top { display: flex; justify-content: space-between; align-items: center; padding: calc(12px + env(safe-area-inset-top)) 14px 0 22px; min-height: 40px; }
@@ -778,22 +773,6 @@ body.intro .day-card { animation-delay: .14s; }
 .tm-grid .ic { color: var(--accent); }
 .tm-grid small { color: var(--muted); font-size: 12px; }
 .tm-data { display: flex; gap: 8px; flex-wrap: wrap; }
-.guide-hero { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
-.guide-hero h2 { font-size: 21px; margin-bottom: 4px; letter-spacing: -.02em; }
-.guide-sec { padding: 0; scroll-margin-top: 80px; }
-.guide-sec summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 15px 18px; cursor: pointer; font-weight: 600; font-size: 15px; border-radius: var(--r-lg); }
-.guide-sec summary:hover { background: var(--hover); }
-.guide-sec summary::-webkit-details-marker { display: none; }
-.guide-sec summary > span { flex: 1; }
-.guide-sec summary .ic:first-child { color: var(--accent); }
-.guide-sec summary .ic:last-child { color: var(--muted); transition: transform .2s var(--ease); }
-.guide-sec[open] summary .ic:last-child { transform: rotate(90deg); }
-.guide-body { padding: 0 20px 16px 48px; font-size: 14px; color: var(--text-2); max-width: 760px; }
-.guide-body > p { margin: 10px 0 6px; }
-.guide-body > p:first-child { margin-top: 0; }
-.guide-body ul, .guide-body ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; }
-.guide-body li::marker { color: var(--lilac); }
-.guide-note { background: var(--blue-bg); border: 1px solid var(--blue-border); border-radius: 12px; padding: 10px 13px; margin-top: 12px; font-size: 13.5px; color: var(--text); }
 .faq dt { font-weight: 600; margin-top: 12px; color: var(--text); }
 .faq dt:first-child { margin-top: 0; }
 .faq dd { margin: 3px 0 0; color: var(--text-2); }
@@ -1052,15 +1031,6 @@ body.intro .day-card { animation-delay: .14s; }
 /* Barra de baixo: o espaço do "+" e a tela "Mais" */
 .bn-vao { flex: 1; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.mais-lista { display: flex; flex-direction: column; max-width: 560px; }
-.mais-it { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
-.mais-it > .ic { color: var(--muted); }
-.mais-it > span:not(.nav-badge) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.mais-it strong { font-size: 16px; font-weight: 600; }
-.mais-it small { font-size: 13px; color: var(--muted); }
-.mais-it .nav-badge { margin: 0; }
-.mais-it:active { opacity: .72; }
-.mais-dados { margin: 0; }
 /* Cópias de segurança (Configurações → Dados) */
 @media (max-width: 900px) { .cp-lista .btn { min-height: 44px; } .cp-lista .icon-btn { min-width: 44px; min-height: 44px; } }
 .btn.bloco { width: 100%; justify-content: center; min-height: 48px; margin: 4px 0 6px; }
@@ -1177,7 +1147,6 @@ body.intro .day-card { animation-delay: .14s; }
 /* Polimento (skill impeccable): abas, "Ver o mês inteiro", atalhos das Configurações e links dentro de avisos com área de toque maior no celular */
 @media (max-width: 900px) {
   .tab { min-height: 40px; }
-  .cfg-nav a { padding: 10px 14px; }
   .alert .link { display: inline-block; padding: 10px 4px; margin: -10px -4px; }
   .btn:not(.sm) { min-height: 44px; }
 }
@@ -1625,3 +1594,14 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 .ag-it > .badge { position: absolute; top: 10px; right: 52px; }
 .hj-lista .ag-day { gap: 8px; padding: 4px 0; }
 @media (max-width: 900px) { .hj-lista .tk-pausa span { display: none; } .hj-lista .tk-pausa { min-width: 44px; justify-content: center; padding-inline: 0; } }
+
+/* Configurações num lugar só: linhas recolhidas; "Como funciona" é uma lista curta */
+.sync-st[hidden], .sidebar-foot[hidden] { display: none; }
+.cfg-st { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 14px; color: var(--text-2); }
+.cfg-dob .cfg-g:first-of-type { border-top: 0; }
+.cfg-sub { margin-top: 16px; } .cfg-sub p { margin: 0 0 10px; }
+.cfg-outros { margin-top: 10px; }
+.como { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; max-width: 640px; }
+.como li { display: flex; gap: 12px; font-size: 14.5px; line-height: 1.5; color: var(--text-2); }
+.como .ic { flex: none; margin-top: 2px; color: var(--accent); }
+.como strong { display: block; color: var(--text); }

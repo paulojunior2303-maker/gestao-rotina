@@ -11,7 +11,7 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   const lista = () => p.evaluate(() => Copias.listar());
   const titulos = () => p.evaluate(() => S.tasks.map(t => t.title).sort().join('|'));
   const nova = (id, title) => p.evaluate(([id, title]) => { S.tasks.push({ id, title, status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() }); commit(); }, [id, title]);
-  const config = async () => { await p.evaluate(() => { location.hash = '#config'; }); await W(); };
+  const config = async () => { await p.evaluate(() => { App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }); await W(); };
 
   console.log('\n[1] Cópia do dia');
   await p.clock.install({ time: new Date('2026-11-11T09:00:00-03:00') });
@@ -26,7 +26,7 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   check((await lista()).length === 1, 'só uma por dia');
 
   console.log('\n[2] Apagar tudo tem volta');
-  await config(); await tap('[data-act=dataReset]'); await tap(`${M} [data-yes]`); await W();
+  await config(); await tap('#cfg-risco summary'); await tap('[data-act=dataReset]'); await tap(`${M} [data-yes]`); await W();
   check(await titulos() === '' && (await lista())[0].motivo === 'apagar', 'apaga tudo e guarda antes uma cópia');
   await config(); await tap('[data-act=cpVer]');
   check(await p.locator(`${M} .cp-lista li`).count() === 2 && (await p.textContent(`${M} .cp-lista li`)).includes('Antes de apagar tudo · 2 tarefas'), 'a lista diz o que é cada cópia e o que tem nela');
@@ -60,7 +60,7 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   console.log('\n[5] Sem lugar para guardar a cópia');
   await p.evaluate(() => { Copias.guardar = () => Promise.reject(new Error('cheio')); }); await config();
   const antes = await titulos();
-  await tap('[data-act=dataReset]'); await tap(`${M} [data-yes]`);
+  await tap('#cfg-risco summary'); await tap('[data-act=dataReset]'); await tap(`${M} [data-yes]`);
   check((await p.textContent(`${M} .confirm-msg`)).includes('não dá para voltar atrás') && await titulos() === antes, 'avisa e não apaga nada sem confirmar de novo');
   await tap(`${M} [data-no]`); check(await titulos() === antes, 'cancelar mantém os dados');
 
@@ -77,7 +77,7 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
     const nome = AudioDB.NAME, db = AudioDB.db; AudioDB.db = null; AudioDB.NAME = 'flowfire-audio:enxuto';
     await AudioDB.put('partes', { g: 'g1', n: 0, blob: new Blob(['som']), mime: 'audio/webm' }); await AudioDB.put('textos', { g: 'g1', n: 0, text: 'oi' }); AudioDB.db.close(); AudioDB.db = db; AudioDB.NAME = nome;
     S.tasks.push(tk('c1', 'Versão atual'), tk('ap', 'Já apagada aqui')); commit(); S.tasks = S.tasks.filter(t => t.id !== 'ap'); commit();
-    location.hash = '#config';
+    App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render();
   }); await q.waitForTimeout(400);
   const la = await q.evaluate(() => localStorage.getItem('gestao-rotina-wibicam:v1:enxuto'));
   check(await q.locator('.outra').count() === 1 && (await q.textContent('.outra')).includes('FlowFire Enxuto'), 'Configurações → Dados mostra que há dados do FlowFire Enxuto');
@@ -87,7 +87,7 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   check(r6.t === 'Da cópia enxuta|Versão atual' && r6.h === '08:00', 'entra o que faltava; o que já existia, o apagado, o exemplo e as configurações não mudam');
   check(r6.g === 1 && r6.a === 1 && r6.x === 1, 'a gravação vem com o áudio e a transcrição');
   check(await q.locator('.outra').count() === 0 && await q.evaluate(() => localStorage.getItem('gestao-rotina-wibicam:v1:enxuto')) === la, 'o aviso some e os dados da cópia antiga ficam como estavam');
-  await q.goto('http://localhost:8765/dist/gestao-rotina-teste.html#config'); await q.waitForTimeout(600);
+  await q.goto('http://localhost:8765/dist/gestao-rotina-teste.html#config'); await q.waitForTimeout(600); await q.evaluate(() => Actions.cfgAbre({ id: 'dados' }));
   const real = await q.evaluate(() => localStorage.getItem('gestao-rotina-wibicam:v1'));
   await q.locator('.outra:has-text("App oficial") button').tap(); await q.waitForTimeout(300); await q.locator(`${M} [data-yes]`).tap(); await q.waitForTimeout(800);
   check(await q.evaluate(() => S.tasks.length) === 2 && await q.evaluate(() => localStorage.getItem('gestao-rotina-wibicam:v1')) === real, 'no site de teste dá para trazer uma cópia dos dados reais, sem mexer neles');

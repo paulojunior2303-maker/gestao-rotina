@@ -1,4 +1,4 @@
-// Recursos do dia a dia: Reorganizar meu dia (Agenda), imprevisto resolvido antes da hora,
+// Recursos do dia a dia: Ajustar horários (Agenda), imprevisto resolvido antes da hora,
 // tarefas que se repetem e formulários curtos.
 const OUT = require('path').join(__dirname, 'output'); require('fs').mkdirSync(OUT, { recursive: true });
 const { chromium } = require('playwright');
@@ -28,12 +28,12 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const today = '2026-11-11';
   const blk = (s, t) => s.days[today].find(x => x.title === t);
 
-  console.log('\n[2] Reorganizar meu dia');
-  await go('agenda'); await tap('[data-act=agMenu]'); await tap('.sheet-item:has-text("Reorganizar meu dia")');
-  check(await p.locator(`${M} h2`, { hasText: 'Reorganizar meu dia' }).count() === 1, 'abre a prévia "Reorganizar meu dia"');
+  console.log('\n[2] Ajustar horários');
+  await go('agenda'); await tap('[data-act=agMenu]'); await tap('.sheet-item:has-text("Ajustar o que falta")');
+  check(await p.locator(`${M} h2`, { hasText: 'Ajustar horários' }).count() === 1, 'abre a prévia "Ajustar horários"');
   check(await p.locator(`${M} #rp-late:checked`).count() === 1, 'inclui as que ficaram para trás');
   check(await p.locator(`${M} .rp-over`).count() >= 1 && await p.locator(`${M} input[name=rp-over][value=amanha]:checked`).count() === 1, 'mostra o que passa do expediente e oferece mandar para o próximo dia útil');
-  await shot('2-reorganizar'); await fits('Reorganizar');
+  await shot('2-reorganizar'); await fits('Ajustar horários');
   await tap(`${M} [data-yes]`);
   const undoTxt = await p.locator('.toast', { hasText: 'Desfazer' }).last().textContent();
   s = await st();
@@ -43,7 +43,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(seq.every((x, i) => !i || seq[i - 1].end <= x.start), 'sem sobreposição');
   check(seq.every(x => !(x.start < '13:00' && x.end > '12:00')), 'nada cai em cima do intervalo');
   check(Object.keys(s.days).some(k => k === '2026-11-12' && s.days[k].some(x => (x.notes || '').includes('Remanejada'))), 'o que não coube foi para quinta (próximo dia útil)');
-  check(undoTxt.includes('reorganizada'), 'aviso com "Desfazer": ' + undoTxt.replace('Desfazer', '').trim());
+  check(undoTxt.includes('novo horário') || undoTxt.includes('novos horários'), 'aviso com "Desfazer": ' + undoTxt.replace('Desfazer', '').trim());
   await p.locator('.toast .link', { hasText: 'Desfazer' }).last().tap(); await W();
   s = await st();
   check(blk(s, 'Abertura e análise de demandas').start === '08:00' && !(s.days['2026-11-12'] || []).some(x => (x.notes || '').includes('Remanejada')), '"Desfazer" volta como estava');
@@ -102,7 +102,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.locator(`${M} [name=title]`).fill('Tarefa com descrição'); await p.locator(`${M} [name=description]`).fill('Detalhe importante');
   await tap(`${M} [data-submit]`);
   // Antes o formulário recusava salvar sem horário; dia e horário deixaram de ser obrigatórios (issue #2, Fase 1)
-  check(await p.locator(M).count() === 0 && (await st()).tasks.some(t => t.title === 'Tarefa com descrição' && !t.dueDate && !t.dueTime), 'sem dia e horário o formulário salva (fica em "Sem data")');
+  check(await p.locator(M).count() === 0 && (await st()).tasks.some(t => t.title === 'Tarefa com descrição' && !t.dueDate && !t.dueTime), 'sem dia e horário o formulário salva (fica em Caixa de entrada)');
   await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Tarefa com descrição'); x.notes = 'Nota antiga'; x.category = 'campo'; commit(); });
   await p.locator('.task', { hasText: 'Tarefa com descrição' }).locator('.tk-body').tap(); await W();
   check((await p.inputValue(`${M} [name=description]`)) === 'Detalhe importante\nNota antiga', 'ao editar, descrição e observações antigas aparecem juntas em "Observação"');

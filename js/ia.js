@@ -1,5 +1,5 @@
 'use strict';
-/* IA (Google Gemini) com a chave do próprio usuário (Configurações → Outros ajustes → Leitura por IA (Gemini)).
+/* IA (Google Gemini) com a chave do próprio usuário (Configurações → Leitura por IA (Gemini)).
    O app chama o Gemini direto, sem servidor. Nada é enviado sem o usuário tocar em "Preencher com IA". */
 const IA = {
   // Ordem de tentativa: se um modelo estiver sobrecarregado (503/429) ou indisponível, tenta o próximo.
@@ -16,12 +16,12 @@ const IA = {
     if (!this.supported()) return '';
     if (this.ready() && navigator.onLine) return '';
     return `<div class="alert a-yellow ia-falta">${U.icon('info')} <span>${this.ready() ? '<strong>Sem internet.</strong> Áudios e pilha ficam guardados em Gravações e são lidos quando ela voltar.'
-      : '<strong>A leitura por IA ainda não está configurada.</strong> Pode falar e anexar: fica guardado em Gravações e só é lido depois da chave (Configurações → Outros ajustes → Leitura por IA (Gemini)).'}</span>${this.ready() ? '' : '<button type="button" class="link" data-chave>Configurar agora</button>'}</div>`;
+      : '<strong>A leitura por IA ainda não está configurada.</strong> Pode falar e anexar: fica guardado em Gravações e só é lido depois da chave (Configurações → Leitura por IA (Gemini)).'}</span>${this.ready() ? '' : '<button type="button" class="link" data-chave>Configurar agora</button>'}</div>`;
   },
 
   /* Chamada genérica. schema = JSON Schema da resposta (devolve o objeto já lido). */
   async call({ system, parts, schema, timeout = 60000, models }) {
-    if (!this.key()) throw new Error('Cadastre a chave da IA em Configurações → Outros ajustes → Leitura por IA (Gemini).');
+    if (!this.key()) throw new Error('Cadastre a chave da IA em Configurações → Leitura por IA (Gemini).');
     const body = { contents: [{ role: 'user', parts }], ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
       generationConfig: { temperature: 0.2, ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}) } };
     let last = null;
@@ -50,8 +50,8 @@ const IA = {
   },
   explain(status, d) {
     const msg = (d && d.error && d.error.message) || '';
-    if (status === 400 && /api key/i.test(msg)) return 'Chave da IA inválida. Confira em Configurações → Outros ajustes → Leitura por IA (Gemini).';
-    if (status === 401 || status === 403) return 'A chave da IA foi recusada. Confira em Configurações → Outros ajustes → Leitura por IA (Gemini) ou crie outra no AI Studio.';
+    if (status === 400 && /api key/i.test(msg)) return 'Chave da IA inválida. Confira em Configurações → Leitura por IA (Gemini).';
+    if (status === 401 || status === 403) return 'A chave da IA foi recusada. Confira em Configurações → Leitura por IA (Gemini) ou crie outra no AI Studio.';
     if (status === 429) return 'Limite de uso da IA atingido por agora. Tente daqui a alguns minutos.';
     if (status >= 500) return 'A IA está sobrecarregada no momento. Tente de novo em instantes.';
     return 'Erro da IA: ' + (msg || status);
@@ -70,7 +70,7 @@ const IA = {
 
   async test() { const t = await this.call({ parts: [{ text: 'Responda apenas: ok' }], timeout: 30000 }); return /ok/i.test(t); },
 
-  /* Instruções do agente do usuário (Configurações → Outros ajustes → Leitura por IA (Gemini)). Sem elas, um estilo padrão enxuto. */
+  /* Instruções do agente do usuário (Configurações → Leitura por IA (Gemini)). Sem elas, um estilo padrão enxuto. */
   agent() { return ((S.settings.ia && S.settings.ia.agente) || '').trim(); },
   level() { return (S.settings.ia && S.settings.ia.nivel) || 'detalhada'; },
   LEVELS: { detalhada: 'ATA detalhada: registre os assuntos com contexto, problemas identificados, propostas, decisões e encaminhamentos', compacta: 'ATA compacta: mantenha apenas os principais assuntos, decisões e orientações', resumida: 'ATA resumida: apresente uma síntese geral da reunião, sem perder informações essenciais' },
@@ -78,7 +78,7 @@ const IA = {
 Escreva em português do Brasil, de forma profissional, natural e objetiva, direto ao ponto, sem burocracia e sem repetir informações.
 Não invente fatos, participantes, decisões ou responsabilidades. Não transforme sugestões em decisões; o que ficou sem definição é pendência.
 Elimine conversas paralelas. Preserve nomes, números, datas e prazos. Considere que transcrições automáticas podem ter erros e não complete trechos incompreensíveis com suposições.`,
-  /* Nome de quem usa o app (Configurações → Você) */
+  /* Nome de quem usa o app (Configurações → Geral) */
   usuario() { return ((S.settings && S.settings.usuario) || '').trim(); },
   system(task) {
     const eu = this.usuario();

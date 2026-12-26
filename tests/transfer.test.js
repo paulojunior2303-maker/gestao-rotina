@@ -27,8 +27,8 @@ const phone = { viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, 
   });
   const snapA = await a.evaluate(() => JSON.stringify(S));
   console.log('[APK → Enviar meus dados]');
-  await a.evaluate(() => location.hash = '#config'); await a.waitForTimeout(300);
-  await a.locator('#cfg-dados summary').click(); await a.locator('[data-act=xferOut]').tap(); await a.waitForTimeout(700);
+  await a.evaluate(() => { App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }); await a.waitForTimeout(300);
+  await a.locator('#cfg-dados summary').first().click(); await a.locator('[data-act=xferOut]').tap(); await a.waitForTimeout(700);
   const code = await a.locator('.modal-wrap.open .code-box').inputValue();
   const kb = Math.round(code.length / 1024);
   check(code.startsWith('GR1:'), `código comprimido gerado (${kb} KB para ${Math.round(snapA.length / 1024)} KB de dados)`);
@@ -44,8 +44,8 @@ const phone = { viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, 
   const ctxW = await b.newContext({ viewport: { width: 1366, height: 900 }, locale: 'pt-BR' });
   const w = await ctxW.newPage(); await w.clock.install({ time: new Date('2026-11-11T10:02:00-03:00') }); w.on('pageerror', e => errs.push('WEB: ' + e.message));
   await w.goto('http://localhost:8765/index.html'); await w.waitForTimeout(700);
-  await w.evaluate(() => location.hash = '#config'); await w.waitForTimeout(300);
-  await w.locator('#cfg-dados summary').click(); await w.locator('[data-act=xferIn]').click(); await w.waitForTimeout(300);
+  await w.evaluate(() => { App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }); await w.waitForTimeout(300);
+  await w.locator('#cfg-dados summary').first().click(); await w.locator('[data-act=xferIn]').click(); await w.waitForTimeout(300);
   await w.fill('.modal-wrap.open .code-box', code.slice(0, code.length - 200)); await w.locator('.modal-wrap.open [data-go]').click(); await w.waitForTimeout(400);
   check((await w.locator('.modal-wrap.open .form-error').textContent()).includes('incompleto'), 'código cortado → mensagem clara de "incompleto"');
   // simula código colado com quebras de linha e texto ao redor (como vem do WhatsApp)
@@ -65,7 +65,7 @@ const phone = { viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, 
   console.log('[Arquivo de backup sem tipo reconhecido]');
   await w.evaluate(() => { localStorage.clear(); }); await w.reload(); await w.waitForTimeout(600);
   if (await w.locator('[data-tour=skip]').count()) { await w.locator('[data-tour=skip]').click(); await w.waitForTimeout(300); }
-  await w.evaluate(() => location.hash = '#config'); await w.waitForTimeout(300);
+  await w.evaluate(() => { App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }); await w.waitForTimeout(300);
   check(await w.locator('input[data-change=dataImport]').getAttribute('accept') === null, 'seletor de arquivo não filtra mais por tipo');
   await w.setInputFiles('input[data-change=dataImport]', { name: 'backup-gestao-rotina (1).bin', mimeType: 'application/octet-stream', buffer: Buffer.from(snapA) });
   await w.waitForTimeout(500);
@@ -90,7 +90,7 @@ const phone = { viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, 
   });
   const c = await ctxC.newPage(); await c.clock.install({ time: new Date('2026-11-11T10:02:00-03:00') }); c.on('pageerror', e => errs.push('CLAUDE: ' + e.message));
   await c.goto('http://localhost:8765/dist/gestao-rotina.html'); await c.waitForTimeout(1200);
-  await c.evaluate(() => location.hash = '#config'); await c.waitForTimeout(300);
+  await c.evaluate(() => { App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }); await c.waitForTimeout(300);
   await c.locator('[data-act=xferIn]').tap(); await c.waitForTimeout(300);
   await c.fill('.modal-wrap.open .code-box', code); await c.locator('.modal-wrap.open [data-go]').tap(); await c.waitForTimeout(500);
   await c.locator('.modal-wrap.open [data-yes]').tap(); await c.waitForTimeout(1500);

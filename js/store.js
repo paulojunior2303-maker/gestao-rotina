@@ -48,13 +48,13 @@ const Store = {
         alertDays: 2,
         theme: 'escuro',  // escuro | claro | auto (segue o aparelho)
         showIndicadores: false,
-        showProjetos: false,     // tela Projetos oculta por padrão (Configurações → Aparência)
-        jogo: true,              // modo jogo: XP, sequência e conquistas (Configurações → Aparência)
+        showProjetos: false,     // tela Projetos oculta por padrão (Configurações → Geral)
+        jogo: true,              // modo jogo: XP, sequência e conquistas (Configurações → Geral)
         usuario: '',             // nome de quem usa o app (quem fala nas gravações e no relatório do dia)
-        empresa: '',             // nome da empresa/equipe mostrado no menu (opcional, Configurações → Aparência)
+        empresa: '',             // nome da empresa/equipe mostrado no menu (opcional, Configurações → Geral)
         metricNames: {},         // nomes personalizados dos indicadores (vazio = METRIC_DEFAULT_NAMES)
         lembretes: { on: true, antes: 15, repetir: true, resumo: true },   // avisos no celular/navegador
-        ia: { key: '', agente: '', nivel: 'detalhada' },   // chave do Google Gemini do próprio usuário (Configurações → IA)   // tela Indicadores oculta por padrão (Configurações → Aparência)
+        ia: { key: '', agente: '', nivel: 'detalhada' },   // chave do Google Gemini do próprio usuário (Configurações → IA)   // tela Indicadores oculta por padrão (Configurações → Geral)
         categories: [
           { id: 'demandas', name: 'Demandas', color: '#8e87a3' },
           { id: 'equipe', name: 'Equipe', color: '#b08cf5' },
@@ -230,7 +230,7 @@ const Store = {
       catch (e) {
         // Memória do navegador cheia (limite ~5 MB): continua tentando nas próximas gravações e avisa uma vez, com o que fazer
         let ok = false; try { localStorage.setItem('__teste__', '1'); localStorage.removeItem('__teste__'); ok = true; } catch (x) { /* sem armazenamento */ }
-        if (ok) { if (!this.cheio) { this.cheio = true; setTimeout(() => UI.toast('A memória deste navegador encheu e a última alteração pode não ter sido salva. Entre na conta FlowFire (Configurações → Conta) ou apague gravações antigas.', 'error'), 0); } }
+        if (ok) { if (!this.cheio) { this.cheio = true; setTimeout(() => UI.toast('A memória deste navegador encheu e a última alteração pode não ter sido salva. Entre na conta FlowFire (Configurações → Cópia de segurança) ou apague gravações antigas.', 'error'), 0); } }
         else this.persistent = false;
       }
     }

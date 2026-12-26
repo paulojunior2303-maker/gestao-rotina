@@ -14,14 +14,14 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   check(await theme() === 'dark' && await bg() === 'rgb(14, 12, 19)', 'padrão do novo visual: modo escuro (grafite)');
   const font = await p.evaluate(async () => { await document.fonts.ready; return [document.fonts.check('16px Geist'), document.fonts.check('16px "Bricolage Grotesque"')]; });
   check(font[0] && font[1], 'fontes da identidade (Geist e Bricolage Grotesque) carregadas sem internet');
-  await p.evaluate(() => location.hash = '#config'); await W(300);
-  check(await p.locator('#cfg-aparencia .theme-opt').count() === 4, 'Configurações → Aparência com 4 opções (Escuro, Claro, Automático, Sol forte)');
+  await p.evaluate(() => { App.ui.cfgOpen = { geral: true }; location.hash = '#config'; App.render(); }); await W(300);
+  check(await p.locator('#cfg-geral .theme-opt').count() === 4, 'Configurações → Geral com 4 opções (Escuro, Claro, Automático, Sol forte)');
   await p.locator('[data-act=themeSet][data-v=claro]').tap(); await W(300);
   check(await theme() === 'light' && await bg() === 'rgb(245, 243, 249)', 'tocar em "Claro" aplica o tema na hora');
   check(await p.locator('.theme-opt.on[data-v=claro]').count() === 1, 'opção escolhida fica marcada');
   await p.reload(); await W(600);
   check(await theme() === 'light', 'tema claro mantido ao reabrir o app');
-  await p.evaluate(() => location.hash = '#config'); await W(300);
+  await p.evaluate(() => { App.ui.cfgOpen = { geral: true }; location.hash = '#config'; App.render(); }); await W(300);
   await p.locator('[data-act=themeSet][data-v=escuro]').tap(); await W(300);
   check(await theme() === 'dark', 'voltar para "Escuro"');
   // Contraste: texto principal sobre fundo dos cartões (WCAG AA ≥ 4.5)
@@ -52,7 +52,7 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   await p.screenshot({ path: `${OUT}/escuro-formulario.png` });
   await p.keyboard.press('Escape'); await W(200);
   // Automático segue o aparelho
-  await p.evaluate(() => location.hash = '#config'); await W(300);
+  await p.evaluate(() => { App.ui.cfgOpen = { geral: true }; location.hash = '#config'; App.render(); }); await W(300);
   await p.locator('[data-act=themeSet][data-v=auto]').tap(); await W(300);
   check(await theme() === 'light', 'Automático com celular no tema claro → claro');
   await p.emulateMedia({ colorScheme: 'dark' }); await W(300);

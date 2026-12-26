@@ -45,14 +45,14 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => Actions.quickAdd({}));  await W(300);
   await p.locator(`${M} #cap-t`).fill('Visita no cliente às 14h, 60 min'); await W(200);
   await p.tap(`${M} [data-save]`); await W(400);
-  check((await p.locator('.toast').last().textContent()).includes('Bate com') && await p.locator('.ag-bate [data-act]').count() >= 1, 'tarefa com horário que bate com a rotina: o aviso diz, e Reorganizar fica nos Horários');
+  check((await p.locator('.toast').last().textContent()).includes('Bate com') && await p.locator('.ag-bate [data-act]').count() >= 1, 'tarefa com horário que bate com a rotina: o aviso diz, e Ajustar horários fica nos Horários');
   check(await p.locator('.ag-bate').count() === 1 && await p.locator('.ag-it:has-text("14:00 – 15:00") > .badge:has-text("Conflito")').count() === 1, 'a linha do tempo mostra o aviso e marca a tarefa como Conflito');
   const plano = await p.evaluate(() => Replan.plan(U.today()).map(x => [x.b.title, x.start, x.end]));
   const bateu = plano.filter(([, s, e]) => s < '15:00' && e > '14:00');
-  check(!bateu.length, 'Reorganizar: nenhuma atividade da rotina fica entre 14:00 e 15:00 (desvia da tarefa)');
+  check(!bateu.length, 'Ajustar horários: nenhuma atividade da rotina fica entre 14:00 e 15:00 (desvia da tarefa)');
   await p.evaluate(() => { const r = Replan.apply(U.today(), Replan.plan(U.today())); commit(); App.render(); });
   await W(300);
-  check(await p.locator('.ag-bate').count() === 0, 'depois de reorganizar, o aviso some');
+  check(await p.locator('.ag-bate').count() === 0, 'depois de ajustar, o aviso some');
   // Imprevistos em destaque (vêm antes de tudo)
   await p.evaluate(() => { S.occurrences = []; S.tasks.forEach(t => { if (t.status === 'andamento') t.status = 'pendente'; });
     S.tasks.push({ id: 'trun', title: 'Tarefa rodando', status: 'andamento', priority: 'media', category: 'administrativo', dueDate: U.today(), dueTime: '08:00', createdAt: '' },

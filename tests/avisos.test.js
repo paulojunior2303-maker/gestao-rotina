@@ -19,7 +19,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     await p.click('#fab'); await W();
     check(await T.count() === 0, 'abrir o + tira o aviso da tarefa anterior: nenhum botão dela fica sobre a janela nova');
     await p.fill(`${M} #cap-t`, 'Outra'); await p.click(`${M} [data-save]`); await W(600);
-    check(await T.count() === 1 && (await T.textContent()).includes('Sem data') && (await tk('Primeira')).dueDate === '2026-11-12', 'duas seguidas: só o aviso da última; a primeira não muda');
+    check(await T.count() === 1 && (await T.textContent()).includes('Caixa de entrada') && (await tk('Primeira')).dueDate === '2026-11-12', 'duas seguidas: só o aviso da última; a primeira não muda');
     check(await T.locator('button').count() === 1, 'criada, com ou sem dia: sempre só o Desfazer');
     const cobre = await T.evaluate(e => { const r = e.getBoundingClientRect(), v = document.querySelector('.topbar').getBoundingClientRect(); return { h: r.height, sobra: r.bottom - v.bottom }; });
     check(cobre.h <= 50 && cobre.sobra <= 0, `aviso fino (${cobre.h} px), dentro da barra do título: não cobre a lista nem a barra de baixo`);

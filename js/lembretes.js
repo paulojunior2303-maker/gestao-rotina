@@ -184,8 +184,8 @@ const Reminders = {
 
 /* Configurações → Lembretes */
 Object.assign(Reminders, {
-  section(sec) {
-    const c = this.cfg(), nat = Native.available();
+  section(dob) {
+    const c = this.cfg(), nat = Native.available(), sec = dob(!nat && !this.webSupported() ? 'Não disponível aqui' : !c.on ? 'Desligados' : `Ligados, ${Number(c.antes) ? (c.antes < 60 ? c.antes + ' min' : c.antes / 60 + ' h') + ' antes' : 'na hora'}`);
     if (!nat && !this.webSupported()) return sec('lembretes', 'Lembretes', '', `<p class="muted small">Os lembretes funcionam no app Android e no site aberto no navegador. Nesta versão eles não estão disponíveis.</p>`);
     const sw = (act, on, title, sub, cls = '') => `<label class="switch-row ${cls}"><span><strong>${title}</strong><small>${sub}</small></span><input type="checkbox" class="switch" data-change="${act}" ${on ? 'checked' : ''}></label>`;
     return sec('lembretes', 'Lembretes', nat ? 'Avisos no celular, mesmo com o app fechado.' : 'Avisos neste navegador enquanto o site estiver aberto (pode ser em outra aba).', `

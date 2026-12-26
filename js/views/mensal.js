@@ -43,7 +43,7 @@ const Events = {
       const f = m.el.querySelector('form'), tema = f.elements.pautaTema.value.trim();
       const usePend = f.elements.pautaPend ? f.elements.pautaPend.checked : false;
       if (!tema && !usePend) { UI.toast('Escreva o tema da reunião.', 'warn'); f.elements.pautaTema.focus(); return; }
-      if (!IA.key()) { UI.toast('Cole a sua chave da IA em Configurações → Outros ajustes → Leitura por IA (Gemini).', 'warn'); return; }
+      if (!IA.key()) { UI.toast('Cole a sua chave da IA em Configurações → Leitura por IA (Gemini).', 'warn'); return; }
       gen.disabled = true; gen.innerHTML = '<span class="spinner"></span>';
       try {
         const itens = await IA.pauta({ title: f.elements.title.value, tema: tema || 'Retomar os assuntos pendentes.', pendencias: usePend ? pend : [] });

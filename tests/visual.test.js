@@ -35,8 +35,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const gv = p.locator('[data-act=gvOpen][data-id=g1]').first();
   check(await gv.count() === 1 && await gv.evaluate(e => ![e, ...e.querySelectorAll('*')].some(x => getComputedStyle(x).textDecorationLine.includes('through'))), 'gravação pronta não aparece riscada');
   // + discreto e que sai da frente ao rolar para baixo
-  const meio = await p.evaluate(() => { const f = document.querySelector('#fab').getBoundingClientRect(), n = document.querySelector('#bottom-nav').getBoundingClientRect(); return { dx: Math.abs((f.left + f.right) / 2 - (n.left + n.right) / 2), dentro: f.bottom <= n.bottom && f.top < n.top + 10, larg: f.width, sobre: [...document.querySelectorAll('#bottom-nav a')].some(a => { const r = a.getBoundingClientRect(); return r.left < f.right && f.left < r.right; }) }; });
-  check(meio.dx < 1 && meio.dentro && meio.larg >= 44 && !meio.sobre, 'o + fica no meio da barra de baixo, sem encostar nos outros botões');
+  const meio = await p.evaluate(() => { const f = document.querySelector('#fab').getBoundingClientRect(), n = document.querySelector('#bottom-nav').getBoundingClientRect(); return { dx: (g => Math.abs((f.left + f.right) / 2 - (g.left + g.right) / 2))(document.querySelector('.bn-vao').getBoundingClientRect()), dentro: f.bottom <= n.bottom && f.top < n.top + 10, larg: f.width, sobre: [...document.querySelectorAll('#bottom-nav a')].some(a => { const r = a.getBoundingClientRect(); return r.left < f.right && f.left < r.right; }) }; });
+  check(meio.dx < 1 && meio.dentro && meio.larg >= 44 && !meio.sobre, 'o + fica no vão dele, entre Tarefas e Gravações, sem encostar nos outros botões');
   await go('tarefas'); await p.evaluate(() => { for (let i = 0; i < 12; i++) S.tasks.push({ id: 'x' + i, title: 'Tarefa ' + i, status: 'pendente', priority: 'media', category: 'administrativo', createdAt: new Date().toISOString() }); commit(); });
   await p.evaluate(() => window.scrollTo(0, 0)); await W(100);
   await p.mouse.wheel(0, 300); await p.evaluate(() => window.scrollBy(0, 300)); await W(400);
@@ -69,13 +69,13 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(w <= 393, `Tarefas cabe em 393 px (${w}px)`);
 
   console.log('\n[4] Tema "Sol forte"');
-  await go('config');
+  await p.evaluate(() => { App.ui.cfgOpen = { geral: true }; location.hash = '#config'; App.render(); }); await W(300);
   await p.locator('[data-act=themeSet][data-v=sol]').tap(); await W(300);
   const at = await p.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.contraste, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.body).color]);
   check(at[0] === 'light' && at[1] === 'alto' && at[2] === 'rgb(255, 255, 255)' && at[3] === 'rgb(0, 0, 0)', 'Sol forte: fundo branco e texto preto');
   const lum = c => { const [r, g, bl] = c.match(/\d+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
   const ratio = (a, c) => { const [x, y] = [lum(a), lum(c)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  for (const r of ['dashboard', 'dashboard:tempo', 'tarefas', 'tarefas:mes', 'gravacoes', 'imprevistos', 'mais']) {
+  for (const r of ['dashboard', 'dashboard:tempo', 'tarefas', 'tarefas:mes', 'gravacoes', 'imprevistos', 'config']) {
     await p.evaluate(r => { App.ui.hjTl = r.endsWith('tempo'); App.ui.tkAba = r.endsWith('mes') ? 'mes' : 'lista'; App.ui.mesRot = true; App.render(); }, r);
     await go(r.split(':')[0]);
     const pares = await p.evaluate(() => {
@@ -88,7 +88,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   }
   await p.reload(); await W(600);
   check(await p.evaluate(() => document.documentElement.dataset.contraste) === 'alto', 'Sol forte continua ao reabrir o app');
-  await go('config'); await p.locator('[data-act=themeSet][data-v=escuro]').tap(); await W(300);
+  await p.evaluate(() => { App.ui.cfgOpen = { geral: true }; location.hash = '#config'; App.render(); }); await W(300); await p.locator('[data-act=themeSet][data-v=escuro]').tap(); await W(300);
   check(await p.evaluate(() => !document.documentElement.dataset.contraste && document.documentElement.dataset.theme === 'dark'), 'voltar para Escuro tira o contraste alto');
 
   console.log('\n[5] Revisão ui-ux-pro-max');

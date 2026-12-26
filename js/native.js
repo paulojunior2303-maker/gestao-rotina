@@ -28,10 +28,9 @@ const Native = {
   init() {
     const { App: CapApp } = this.P();
     if (!CapApp) return;
-    // Botão "voltar": fecha a janela; das telas de "Mais" volta para "Mais"; depois, Hoje com a linha do tempo recolhida; só então sai do app
+    // Botão "voltar": fecha a janela; das outras telas volta para Hoje; depois, Hoje com a linha do tempo recolhida; só então sai do app
     CapApp.addListener('backButton', () => {
       if (document.querySelector('.modal-wrap')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return; }
-      if (MAIS.includes(App.route)) { location.replace('#mais'); return; }
       if (App.route !== 'dashboard') { App.ui.hjTl = false; location.replace('#dashboard'); return; }
       if (App.ui.hjTl) { App.ui.hjTl = false; App.render({ resetScroll: true }); return; }
       CapApp.exitApp();

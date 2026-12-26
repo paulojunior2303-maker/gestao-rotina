@@ -1,4 +1,4 @@
-// Abas sem repetição: Hoje executa, Tarefas organiza o resto (Lista | Mês), Gravações a um toque, Mais só com o raro.
+// Abas sem repetição: Hoje executa, Tarefas organiza o resto (Lista | Mês), Gravações a um toque, Configurações pela engrenagem do topo.
 // O teste principal: com dados de todo tipo, nenhuma tarefa ou compromisso aparece em duas abas.
 const OUT = require('path').join(__dirname, 'output'); require('fs').mkdirSync(OUT, { recursive: true });
 const { chromium } = require('playwright');
@@ -28,10 +28,11 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const limpa = () => p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
 
   console.log('\n[1] A barra');
-  check((await p.$$eval('#bottom-nav > *', l => l.map(e => e.getAttribute('href') || '+'))).join(' ') === '#dashboard #tarefas + #gravacoes #mais', 'Hoje · Tarefas · + · Gravações · Mais');
+  check((await p.$$eval('#bottom-nav > *', l => l.map(e => e.getAttribute('href') || '+'))).join(' ') === '#dashboard #tarefas + #gravacoes', 'Hoje · Tarefas · + · Gravações');
   check(await p.locator('.nav-badge:visible').count() === 0 && await txt('.in-resumo') === '8 hoje · 1 atrasada', `em Hoje o número está só no topo: ${await txt('.in-resumo')}`);
   await aba('gravacoes'); check(/2 ?1 atrasada e 1 imprevisto aberto/.test(await txt('#bottom-nav a[href="#dashboard"] .nav-badge')) && await p.locator('[data-act=gvRec]').count() === 0, 'Gravações: a um toque, só o arquivo (gravar é no +)');
-  await aba('mais'); check((await p.$$eval('.mais-it', l => l.map(e => e.getAttribute('href')))).join() === '#config,#guia', 'Mais: só Configurações e Guia');
+  await p.tap('.cfg-btn'); await W(); check(await p.evaluate(() => App.route) === 'config' && await p.locator('#bottom-nav a.active').count() === 0, 'Configurações: pela engrenagem do topo, em um toque');
+  for (const [r, id] of [['mais', ''], ['guia', 'como']]) { await aba('dashboard'); await p.evaluate(r => { location.hash = '#' + r; }, r); await W(500); check(await p.evaluate(() => App.route) === 'config' && (!id || await p.locator(`#cfg-${id}-c`).isVisible()), `endereço antigo #${r} abre Configurações${id ? ', em Como funciona' : ''}`); await p.evaluate(() => { App.ui.cfgOpen = {}; }); }
 
   console.log('\n[2] Nada em duas abas');
   const NOMES = ['atrasada', 'hoje', 'hora', 'foco', 'rapida', 'rodando', 'caixa', 'caixaalta', 'caixarapida', 'amanha', 'sexta', 'longe', 'remedio', 'feitahoje', 'feitaontem', 'arquivada'].map(x => 'Tarefa ' + x);
@@ -82,8 +83,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   for (const h of ['agenda', 'semanal', 'mensal']) { await p.evaluate(h => { App.ui.hjTl = false; location.hash = '#' + h; }, h); await W(); check(await p.evaluate(() => location.hash) === '#dashboard' && await p.evaluate(() => { const r = document.querySelector('.in-modo .in-tab.active').getBoundingClientRect(); return r.top >= 40 && r.top < 200; }) && await p.locator('.timeline').count() === 1, `endereço antigo #${h}: Hoje, em Horários`); await aba('tarefas'); }
   await aba('dashboard'); check(await p.locator('.timeline').count() === 1, 'Hoje lembra o modo escolhido'); await p.tap('.in-modo .in-tab:first-child'); await W();
   await p.evaluate(() => Agenda.abrir('2026-11-20')); await W(); check(await p.locator('.calx-d.sel[data-k="2026-11-20"]').count() === 1 && await p.locator('.timeline').count() === 1, '"ver" outro dia: Mês naquele dia, com a rotina aberta');
-  for (const [k, id, tela] of [['tarefa', 'hoje', '#dashboard'], ['tarefa', 'amanha', '#tarefas'], ['imprevisto', 'o1', '#dashboard'], ['resumo', 'x', '#dashboard']]) { await aba('mais'); await p.evaluate(([kind, id]) => Reminders.onAction('tap', { kind, id, k: 'z' }), [k, id]); await W(); check(await p.evaluate(() => location.hash) === tela, `toque no aviso de ${k} (${id}): ${tela}`); }
-  await aba('mais'); await p.evaluate(() => Reminders.onAction('tap', { kind: 'evento', id: 'e1', k: 'z' })); await W(600);
+  for (const [k, id, tela] of [['tarefa', 'hoje', '#dashboard'], ['tarefa', 'amanha', '#tarefas'], ['imprevisto', 'o1', '#dashboard'], ['resumo', 'x', '#dashboard']]) { await aba('gravacoes'); await p.evaluate(([kind, id]) => Reminders.onAction('tap', { kind, id, k: 'z' }), [k, id]); await W(); check(await p.evaluate(() => location.hash) === tela, `toque no aviso de ${k} (${id}): ${tela}`); }
+  await aba('gravacoes'); await p.evaluate(() => Reminders.onAction('tap', { kind: 'evento', id: 'e1', k: 'z' })); await W(600);
   check(/Compromisso hoje/.test(await txt('.modal-wrap.open')), 'aviso de compromisso abre o compromisso'); await p.keyboard.press('Escape'); await W(400);
   await aba('dashboard'); await p.tap('.hj-hist'); await W(); check(await p.textContent('#page-title') === 'Imprevistos' && await p.locator('#bottom-nav a.active[href="#dashboard"]').count() === 1, 'histórico de imprevistos: abre a partir de Hoje, com Hoje aceso');
 
@@ -98,11 +99,11 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await aba('dashboard'); await aba('tarefas'); check(await p.locator('.g-semdata').count() === 1, 'voltar em Tarefas mostra a lista normal, sem ficar preso no filtro');
 
   console.log('\n[6] Cabe na tela');
-  for (const w of [393, 360]) { await p.setViewportSize({ width: w, height: 873 }); for (const f of [() => Agenda.abrir(), () => Actions.goTasks({ status: 'abertas' }), () => Agenda.abrir('2026-11-12'), () => Actions.goTasks({ status: 'abertas', period: 'semana' }), () => App.go('gravacoes'), () => App.go('mais')]) { await p.evaluate(f); await W(250); const r = await p.evaluate(() => ({ x: document.documentElement.scrollWidth, b: [...document.querySelectorAll('.tk-emhoje, .in-tab, .ag-tar, .hj-dobra-b, #bottom-nav a')].filter(e => e.offsetHeight && e.getBoundingClientRect().height < 43.5).length })); check(r.x <= w && !r.b, `${w} px, ${await p.evaluate(() => App.route)}: sem rolar para o lado, toques de 44 px`); } }
+  for (const w of [393, 360]) { await p.setViewportSize({ width: w, height: 873 }); for (const f of [() => Agenda.abrir(), () => Actions.goTasks({ status: 'abertas' }), () => Agenda.abrir('2026-11-12'), () => Actions.goTasks({ status: 'abertas', period: 'semana' }), () => App.go('gravacoes'), () => App.go('config')]) { await p.evaluate(f); await W(250); const r = await p.evaluate(() => ({ x: document.documentElement.scrollWidth, b: [...document.querySelectorAll('.tk-emhoje, .in-tab, .ag-tar, .hj-dobra-b, #bottom-nav a')].filter(e => e.offsetHeight && e.getBoundingClientRect().height < 43.5).length })); check(r.x <= w && !r.b, `${w} px, ${await p.evaluate(() => App.route)}: sem rolar para o lado, toques de 44 px`); } }
 
   console.log('\n[7] Computador');
   const pc = await nova(1280, 860);
-  check((await pc.$$eval('#nav a', l => l.map(e => e.getAttribute('href')))).join() === '#dashboard,#tarefas,#gravacoes,#config,#guia', 'menu lateral: as mesmas telas');
+  check((await pc.$$eval('#nav a', l => l.map(e => e.getAttribute('href')))).join() === '#dashboard,#tarefas,#gravacoes,#config', 'menu lateral: as mesmas telas');
   await pc.click('#nav a[href="#tarefas"]'); await pc.waitForTimeout(300);
   check((await pc.locator('.tk-col header b').allTextContents()).join() === 'Caixa de entrada,Próximos dias,Mais adiante' && await pc.locator('.tk-cols .task').count() === 8 && await pc.locator('.tk-cols .prevista').count() === 2, 'Tarefas em três colunas, sem a de hoje e com as previstas');
   check(!(await pc.locator('.tk-filtros').isVisible()) && await pc.locator('.tk-fbtn').isVisible(), 'no computador os filtros também ficam atrás do botão'); await pc.click('.tk-fbtn'); check(await pc.locator('.tk-filtros').isVisible(), '…e abrem com um clique'); await pc.click('[data-ver]'); await pc.waitForTimeout(400);

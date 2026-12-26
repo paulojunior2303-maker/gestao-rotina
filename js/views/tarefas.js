@@ -99,7 +99,7 @@ Views.tarefas = {
     </div>
     ${valendo.length ? `<p class="muted small tk-valendo">Mostrando: ${U.esc(valendo.join(', '))}. <button class="link" data-act="tkClear">Voltar ao normal</button></p>` : ''}
     ${semana ? this.ateDomingo(f, row) : `${filtersOn ? `<p class="muted small">${U.plural(list.length, 'tarefa encontrada', 'tarefas encontradas')}${nPrev ? ` e ${U.plural(nPrev, 'repetida prevista', 'repetidas previstas')}` : ''}</p>` : ''}
-    ${colunas ? `<div class="tk-cols">${col('Caixa de entrada', 'sem data', ['semdata'], '')}${col('Próximos dias', 'até ' + U.fmtShort(d7), ['amanha', 'semana'], tm)}${col('Mais adiante', 'depois de ' + U.fmtShort(d7), ['depois'])}</div>`
+    ${colunas ? `<div class="tk-cols">${col('Caixa de entrada', 'para decidir quando', ['semdata'], '')}${col('Próximos dias', 'até ' + U.fmtShort(d7), ['amanha', 'semana'], tm)}${col('Mais adiante', 'depois de ' + U.fmtShort(d7), ['depois'])}</div>`
       : `<div class="task-list">${list.length || nPrev ? grupos(ORDEM, list) : vazio}</div>`}${conta}`}`;
   },
   /* Caixa de entrada, embaixo do título: escolher várias (ou todas) e dar o dia de uma vez. Uma por vez, é só deslizar */
@@ -145,7 +145,7 @@ const Tasks = {
   linha(x, { porPrio = false, hoje = false, tag = '', cls = '', foco = false, ini = false } = {}) {
     const t = U.today(), tm = U.addDays(t, 1);
     const dl = D.deadline(x.dueDate, x.dueTime, !OPEN(x.status));
-    const quando = !x.dueDate ? (porPrio ? 'sem data' : '') : x.dueDate === t ? (porPrio ? 'hoje' : '') : x.dueDate === tm ? (porPrio ? 'amanhã' : '') : x.dueDate === U.addDays(t, -1) ? 'ontem' : `${U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase()} ${U.fmtShort(x.dueDate)}`;
+    const quando = !x.dueDate ? (porPrio ? 'caixa de entrada' : '') : x.dueDate === t ? (porPrio ? 'hoje' : '') : x.dueDate === tm ? (porPrio ? 'amanhã' : '') : x.dueDate === U.addDays(t, -1) ? 'ontem' : `${U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase()} ${U.fmtShort(x.dueDate)}`;
     const hora = x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '';
     const late = OPEN(x.status) && D.taskLate(x);
     const prio = !porPrio && OPEN(x.status) && (x.priority === 'alta' || x.priority === 'urgente') ? `<span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>` : '';
@@ -211,7 +211,7 @@ const Tasks = {
     document.addEventListener('pointerup', fim); document.addEventListener('pointercancel', fim);
     document.addEventListener('click', e => { if (acabou && Date.now() - acabou < 300) { e.stopPropagation(); e.preventDefault(); } }, true);   // soltar não é tocar
   },
-  PERIODOS: [['semana', 'De hoje até domingo'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Sem data']],
+  PERIODOS: [['semana', 'De hoje até domingo'], ['proximos', 'Próximos 7 dias'], ['semprazo', 'Caixa de entrada']],
   /* Filtros e ordem numa folha só. Vale na hora; fechar a folha não desliga nada */
   filtros() {
     const f = App.ui.taskF, mais = !!(f.period || f.from || f.to);

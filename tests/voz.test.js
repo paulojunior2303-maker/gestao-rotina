@@ -92,7 +92,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { S.settings.ia.key = ''; commit(); });
   await p.evaluate(() => { window.__mic = 0; const o = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = c => { window.__mic++; return o(c); }; });
   await limpa(); await tap('#fab'); await p.locator(`${M} #cap-t`).fill('no bloco C');
-  check(await p.locator(`${M} .ia-falta`).count() === 1 && /fica guardado em Gravações.*Configurações → Outros ajustes → Leitura por IA \(Gemini\)/.test(await p.textContent(`${M} .ia-falta`)) && await p.evaluate(() => window.__mic === 0 && document.querySelector('.ia-falta').getBoundingClientRect().bottom <= document.querySelector('#cap-t').getBoundingClientRect().top), 'avisa antes de pedir o microfone, com o caminho da chave');
+  check(await p.locator(`${M} .ia-falta`).count() === 1 && /fica guardado em Gravações.*Configurações → Leitura por IA \(Gemini\)/.test(await p.textContent(`${M} .ia-falta`)) && await p.evaluate(() => window.__mic === 0 && document.querySelector('.ia-falta').getBoundingClientRect().bottom <= document.querySelector('#cap-t').getBoundingClientRect().top), 'avisa antes de pedir o microfone, com o caminho da chave');
   check(await p.locator(`${M} [data-save]`).textContent() === 'Salvar' && await p.locator(`${M} [data-voz]`).isEnabled(), 'não bloqueia digitar nem falar');
   await p.screenshot({ path: OUT + '/voz-6-sem-chave.png' }); await fits('Aviso');
   await tap(`${M} [data-chave]`); await W(400);

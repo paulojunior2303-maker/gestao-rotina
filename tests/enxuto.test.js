@@ -70,7 +70,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await tap('#bottom-nav a[href="#gravacoes"]');
   check(await p.locator('#view button').count() === 0 && (await p.textContent('#view')).includes('Toque no +'), 'Gravações na barra é só arquivo: nenhum botão de gravar; a tela vazia aponta para o +');
   const menu = await p.$$eval('#nav a', as => as.map(a => a.getAttribute('href')));
-  check(!menu.some(h => /jornada|indicadores|projetos|equipe|checklists|pessoas|semana|reunioes/.test(h)) && menu.length === 5, `menu enxuto (${menu.length} telas): ${menu.join(' ')}`);
+  check(!menu.some(h => /jornada|indicadores|projetos|equipe|checklists|pessoas|semana|reunioes/.test(h)) && menu.length === 4, `menu enxuto (${menu.length} telas): ${menu.join(' ')}`);
   await go('jornada'); check(await p.locator('.in-topo').count() === 1, 'telas retiradas voltam para a tela inicial');
   check(await p.locator('.jg-card').count() === 0, 'sem cartão do jogo');
 

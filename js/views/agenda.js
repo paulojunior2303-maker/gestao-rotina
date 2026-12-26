@@ -78,11 +78,11 @@ const Agenda = {
     const resumo = dia ? '' : !prog.total ? (blocks.some(D.exemplo) ? 'Na rotina, só a atividade de exemplo' : 'Nenhuma atividade na rotina') : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`;
     return `<div class="ag-day">
       <div class="ag-btns">${resumo ? `<p class="muted small">${resumo}</p>` : ''}
-        ${breakOk ? `<button class="btn sm ghost" data-act="agBreak">${U.icon('pause', 16)} ${k === t ? 'Intervalo agora' : 'Intervalo'}</button>` : ''}
-        ${todos.length ? `<button class="btn sm ghost" data-act="agMenu" aria-label="Reorganizar o dia">${U.icon('more', 16)} Reorganizar</button>` : ''}
+        ${breakOk ? `<button class="btn sm ghost" data-act="agBreak">${U.icon('pause', 16)} ${k === t ? 'Fazer intervalo' : 'Intervalo'}</button>` : ''}
+        ${todos.length ? `<button class="btn sm ghost" data-act="agMenu" >${U.icon('more', 16)} Ajustar horários</button>` : ''}
       </div>
-      ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. <button class="link" data-act="replanOpen">Reorganizar</button></span></div>` : ''}
-      ${nBate && k >= t ? `<div class="alert a-yellow ag-bate">${U.icon('clock')} <span>${U.plural(nBate, 'tarefa com horário bate', 'tarefas com horário batem')} com a rotina. <button class="link" data-act="replanOpen">Reorganizar</button> abre espaço: a rotina desvia do horário da tarefa.</span></div>` : ''}
+      ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. <button class="link" data-act="replanOpen">Ajustar horários</button></span></div>` : ''}
+      ${nBate && k >= t ? `<div class="alert a-yellow ag-bate">${U.icon('clock')} <span>${U.plural(nBate, 'tarefa com horário bate', 'tarefas com horário batem')} com a rotina. <button class="link" data-act="replanOpen">Ajustar horários</button> abre espaço: a rotina desvia do horário da tarefa.</span></div>` : ''}
       <div class="timeline">${list.length ? list.join('') : `<p class="muted small">Nada com horário neste dia.${S.routine.length ? '' : ' Para a rotina aparecer sozinha todo dia, cadastre em <a class="link" href="#config" data-act="cfgJump" data-id="rotina">Configurações → Rotina padrão</a>.'}</p>`}</div>
     </div>`;
   },
@@ -129,7 +129,7 @@ const Agenda = {
       { name: 'category', label: 'Categoria', type: 'select', options: H.catOptions(), value: b.category, half: true },
       { name: 'priority', label: 'Prioridade', type: 'select', options: H.prioOptions(), value: b.priority || 'media', half: true },
       { name: 'status', label: 'Status', type: 'select', options: H.statusOptions(), value: b.status || 'pendente', half: true },
-      { name: 'fixed', label: 'Horário fixo (não é deslocado na reorganização)', type: 'checkbox', value: b.fixed, half: true },
+      { name: 'fixed', label: 'Horário fixo (não muda ao ajustar horários)', type: 'checkbox', value: b.fixed, half: true },
       { name: 'notes', label: 'Observações', type: 'textarea', value: b.notes },
       { name: 'reflow', label: 'Se houver sobreposição, deslocar as atividades seguintes (mantém o intervalo e a ordem)', type: 'checkbox', value: true },
     ];
@@ -156,7 +156,7 @@ const Agenda = {
         { name: 'date', label: 'Data', type: 'date', value: date, required: true, half: true },
         { name: 'start', label: 'Início', type: 'time', value: start, required: true, half: true },
         { name: 'duration', label: 'Duração (minutos)', type: 'number', value: 30, min: 5, step: 5, required: true, half: true },
-        { name: 'mode', label: 'Como reorganizar o dia', type: 'radio', value: 'deslocar', options: [['deslocar', 'Deslocar as atividades seguintes (mantém a ordem e o intervalo)'], ['encaixar', 'Apenas encaixar (as demais ficam como estão; pode gerar conflito)']] },
+        { name: 'mode', label: 'Como ajustar o dia', type: 'radio', value: 'deslocar', options: [['deslocar', 'Deslocar as atividades seguintes (mantém a ordem e o intervalo)'], ['encaixar', 'Apenas encaixar (as demais ficam como estão; pode gerar conflito)']] },
       ],
       validate: v => (!v.duration || v.duration < 5) ? 'Informe uma duração de pelo menos 5 minutos.' : null,
       onSubmit(v) {
@@ -280,8 +280,8 @@ Object.assign(Actions, {
   agMenu() {
     const k = Agenda.day();
     const late = D.dayBlocks(k).filter(b => D.blockLate(b, k));
-    UI.sheet('Reorganizar o dia', [
-      { label: 'Reorganizar meu dia', hint: 'Refaz os horários do que falta, em sequência (com prévia)', icon: 'timeline', onClick: () => Replan.open(k) },
+    UI.sheet('Ajustar horários', [
+      { label: 'Ajustar o que falta', hint: 'Refaz os horários em sequência, a partir de agora (mostra antes de mudar)', icon: 'timeline', onClick: () => Replan.open(k) },
       { label: `Mover atrasadas para o próximo dia útil (${late.length})`, hint: 'Mantém o horário original no novo dia', icon: 'arrow', onClick: () => { if (!late.length) return UI.toast('Não há atividades atrasadas.', 'warn'); const to = D.nextWorkday(k); late.forEach(b => D.moveBlock(k, b.id, to)); commit(); UI.toast(`${U.plural(late.length, 'atividade movida', 'atividades movidas')} para ${U.fmtShort(to)}.`); } },
       { label: 'Encaixar um imprevisto', icon: 'alert', onClick: () => Actions.agImprevisto() },
       { sep: true },

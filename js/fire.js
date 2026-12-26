@@ -266,7 +266,7 @@ const Fire = {
           <p class="muted small">Ficam as tarefas e os compromissos dos dois lados. As configurações e a rotina são as da nuvem.</p>
           <p class="small">Ou ficar com um lado só:</p>
           <div class="row-actions wrap"><button class="btn sm" data-nuvem>Só a da nuvem</button><button class="btn sm" data-local>Só a deste aparelho</button></div>
-          <p class="muted small">O resultado vale em todos os aparelhos. O que estava antes fica guardado em Configurações → Dados → Ver cópias.</p>`,
+          <p class="muted small">O resultado vale em todos os aparelhos. O que estava antes fica guardado em Configurações → Cópia de segurança → Ver cópias.</p>`,
         canClose: () => false,
       });
       m.el.querySelector('[data-close]').remove();   // precisa escolher
@@ -386,7 +386,7 @@ const Fire = {
   section(g) {
     if (!this.supported()) return '';
     const on = !!this.user;
-    return g(on ? 'Ligada' : 'Desligada')('conta', 'Conta FlowFire', 'Os mesmos dados no celular e no computador, sozinhos. Entre com a mesma conta Google nos dois. Sem internet o app continua funcionando e sincroniza depois.', `
+    return g(on ? 'Ligada' : 'Desligada')('conta', 'Automática, na sua conta Google', 'Recomendada. O app guarda sozinho e mostra os mesmos dados no celular e no computador (Conta FlowFire). Sem internet ele continua funcionando e guarda depois.', `
       <p class="fire-status" id="fire-status">${this.statusText()}</p>
       <div class="row-actions wrap">
         ${on ? `<button class="btn ghost" data-act="fireSync">${U.icon('undo', 15)} Sincronizar agora</button><button class="btn ghost danger-text" data-act="fireSair">Sair da conta</button>`

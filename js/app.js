@@ -1,18 +1,16 @@
 'use strict';
 /* Inicialização, navegação e delegação de eventos */
 /* Menu lateral (só no computador) e barra de baixo (só no celular), issue #2, Fase 4.
-   Barra: Hoje · Tarefas · + · Gravações · Mais, cada uma com um trabalho só: executar o dia, organizar o resto, gravar e o raro (MAIS).
+   Barra: Hoje · Tarefas · + · Gravações, cada uma com um trabalho só. Configurações abre pela engrenagem do topo (no computador, pelo menu).
    A Agenda é a linha do tempo dentro de Hoje; o histórico de imprevistos (#imprevistos) abre a partir de Hoje. */
-const MAIS = ['config', 'guia'];
 const NAV_GROUPS = [
   ['Dia a dia', ['dashboard', 'tarefas', 'gravacoes']],
-  ['Mais', MAIS],
+  ['', ['config']],
 ];
 /* 'ADD' é o lugar do "+": o botão é o #fab, que no celular fica no meio da barra */
-const BOTTOM = ['dashboard', 'tarefas', 'ADD', 'gravacoes', 'mais'];
-const routeVisible = id => id === 'mais' || id === 'imprevistos' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
+const BOTTOM = ['dashboard', 'tarefas', 'ADD', 'gravacoes'];
+const routeVisible = id => id === 'imprevistos' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
 /* Botão aceso na barra de baixo e no menu */
-const naBarra = r => MAIS.includes(r) ? 'mais' : noMenu(r);
 const noMenu = r => r === 'imprevistos' ? 'dashboard' : r;
 /* Botão "+": o que ele cria depende da tela. No celular fica sempre no meio da barra; no computador é flutuante
    e não aparece nas telas sem nada para adicionar (nelas, no celular, ele anota uma tarefa). */
@@ -42,6 +40,8 @@ const App = {
       return;
     }
     if (path === 'reunioes' || path === 'feedbacks') { this.route = 'gravacoes'; this.params = {}; return; }
+    if (path === 'mais') { this.route = 'config'; this.params = {}; return; }
+    if (path === 'guia') { this.route = 'config'; this.params = {}; this.ui.cfgOpen = { ...this.ui.cfgOpen, como: true }; this.ui.cfgJump = 'como'; return; }
     this.route = Views[path] && routeVisible(path) ? path : 'dashboard';
     if (this.route !== 'gravacoes') this.ui.gvId = null;
     this.params = Object.fromEntries(new URLSearchParams(qs || ''));
@@ -57,8 +57,8 @@ const App = {
     const { n, txt } = this.badge(id);
     return n ? `<span class="nav-badge"><span aria-hidden="true">${n}</span><span class="so-leitor"> ${txt}</span></span>` : '';
   },
-  /* Situação dos dados, sempre à vista no topo (issue #2, Fase 5). curto/sub = etiqueta do topo; texto = frase inteira
-     (rodapé do menu, no computador; fim da tela "Mais", no celular). cor: ok | wait | err */
+  /* Situação dos dados. curto/sub = etiqueta do topo e texto = frase inteira no rodapé do menu: as duas só aparecem quando há algo a saber
+     (não salvou, sem conexão, entrar de novo). Com tudo certo, quem diz é Configurações → Cópia de segurança. cor: ok | wait | err */
   situacao() {
     const x = (cor, curto, sub, texto) => ({ cor, curto, sub, texto });
     const onde = Native.available() ? 'neste aparelho' : 'neste navegador';
@@ -82,6 +82,7 @@ const App = {
     }
     return x('ok', 'Salvo', '', `Salvo ${onde}`);
   },
+  alerta(s) { return s.cor === 'err' || !!s.sub; },
   statusHtml() { const s = this.situacao(); return `<span class="dot-${s.cor}"></span> ${U.esc(s.texto)}`; },
   pintarStatus() {
     if (!S) return;
@@ -89,15 +90,16 @@ const App = {
     if (el) {
       const novo = `<span class="dot-${s.cor}"></span><span>${s.curto}${s.sub ? `<small>${s.sub}</small>` : ''}</span>`;
       if (el.dataset.h !== novo) { el.dataset.h = novo; el.innerHTML = novo; el.className = 'sync-st s-' + s.cor; el.setAttribute('aria-label', s.texto + '. Abrir as configurações de dados'); el.title = s.texto; }
-      el.dataset.id = Fire.supported() ? 'conta' : 'dados';
+      el.dataset.id = Fire.supported() ? 'conta' : 'dados'; el.hidden = !this.alerta(s);
     }
-    for (const id of ['storage-status', 'mais-dados']) { const e = document.getElementById(id); if (e) e.innerHTML = html; }
+    for (const id of ['storage-status', 'cfg-dados-st']) { const e = document.getElementById(id); if (e) { e.innerHTML = html; if (id === 'storage-status') e.hidden = !this.alerta(s); } }
+    const cf = document.querySelector('.cfg-btn'); if (cf) { if (this.route === 'config') cf.setAttribute('aria-current', 'page'); else cf.removeAttribute('aria-current'); }
   },
 
   renderNav() {
     const link = (id, atual, html) => `<a href="#${id}" class="${atual ? 'active' : ''}"${atual ? ' aria-current="page"' : ''}>${html}</a>`;
-    document.getElementById('nav').innerHTML = NAV_GROUPS.map(([g, ids]) => `<div class="nav-group"><span class="nav-g">${g}</span>${ids.map(id => link(id, noMenu(this.route) === id, `${U.icon(Views[id].icon)}<span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('')}</div>`).join('');
-    document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'ADD' ? '<span class="bn-vao" aria-hidden="true"></span>' : link(id, naBarra(this.route) === id, `<span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('');
+    document.getElementById('nav').innerHTML = NAV_GROUPS.map(([g, ids]) => `<div class="nav-group">${g ? `<span class="nav-g">${g}</span>` : ''}${ids.map(id => link(id, noMenu(this.route) === id, `${U.icon(Views[id].icon)}<span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('')}</div>`).join('');
+    document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'ADD' ? '<span class="bn-vao" aria-hidden="true"></span>' : link(id, noMenu(this.route) === id, `<span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('');
     FAB.render(this.route);
     const sub = document.getElementById('brand-sub'); if (sub) sub.textContent = (S.settings.empresa || '').trim() || 'Calma Pae!';
     this.pintarStatus();
@@ -116,11 +118,10 @@ const App = {
     const top = document.querySelector('.topbar'), h1 = document.getElementById('page-title');
     top.classList.toggle('is-hero', !!view.hero);
     if (view.hero) h1.innerHTML = view.hero(); else h1.textContent = view.title;
-    this.tick && this.tick();
     document.title = `${view.title} · FlowFire${CANAL_TESTE ? ' (TESTE)' : ''}`;
     const demo = Store.hasDemo() ? `<div class="alert a-yellow demo-banner">${U.icon('info')} <span>Há <strong>dados de demonstração</strong> carregados (marcados como EXEMPLO). Eles não representam sua operação.</span> <button class="btn sm ghost" data-act="demoRemove">Remover</button></div>` : '';
     const warn = Cloud.state === 'error' ? `<div class="alert a-red">${U.icon('alert')} <span>O app não conseguiu entrar na sua conta para salvar os dados. ${Store.persistent ? 'Por enquanto eles ficam só neste navegador.' : 'Você perde o que mudar até conseguir.'} Recarregue a página para tentar de novo.</span></div>`
-      : Store.isPersistent() ? '' : `<div class="alert a-red">${U.icon('alert')} <span>Não há onde salvar os dados nesta visualização. ${Cloud.available() ? 'Entre na sua conta Claude para guardar os dados.' : 'Abra o app num navegador comum (Chrome, Edge, Firefox, Safari).'} Enquanto isso, faça um backup em Configurações → Exportar backup.</span></div>`;
+      : Store.isPersistent() ? '' : `<div class="alert a-red">${U.icon('alert')} <span>Não há onde salvar os dados nesta visualização. ${Cloud.available() ? 'Entre na sua conta Claude para guardar os dados.' : 'Abra o app num navegador comum (Chrome, Edge, Firefox, Safari).'} Enquanto isso, faça um backup em Configurações → Cópia de segurança.</span></div>`;
     try {
       root.innerHTML = warn + Drive.banner() + demo + Gravador.barHtml() + view.render(this.params);
       if (view.mount) view.mount(root);
@@ -201,14 +202,7 @@ const App = {
       if (Actions[f.dataset.submit]) Actions[f.dataset.submit]({ ...f.dataset }, f, e);
     });
 
-    // Relógio e atualização periódica (status "agora"/"atrasada")
-    // Relógio do topo: na tela inicial mostra a hora, sem segundos (a data já está no título); nas outras, dia e hora
-    const tick = this.tick = () => {
-      const now = new Date(), s = now.toLocaleTimeString('pt-BR');
-      const hero = document.querySelector('.topbar').classList.contains('is-hero');
-      document.getElementById('top-clock').textContent = hero ? s.slice(0, 5) : `${U.WD_SHORT[now.getDay()]}, ${U.fmtShort(U.today())} · ${s.slice(0, 5)}`;
-    };
-    tick(); setInterval(tick, 1000);
+    // Atualização periódica (o que é "agora" e o que atrasou)
     let lastMin = U.nowMin(), lastDay = U.today();
     setInterval(() => {
       const m = U.nowMin();
@@ -245,7 +239,7 @@ const App = {
   go(route) { if (this.route === route) this.render({ resetScroll: true }); else location.hash = '#' + route; },
 };
 
-/* Tema claro/escuro (Configurações → Aparência) */
+/* Tema claro/escuro (Configurações → Geral) */
 const Theme = {
   mq: window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null,
   current() {

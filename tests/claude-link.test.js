@@ -37,7 +37,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   assert(store['data/users/u123/tasks'].items[0].title === 'Tarefa na nuvem', 'tarefa gravada no documento tasks');
   assert(Object.keys(store).some(k => k.includes('/days-2026-11')), 'agenda do dia gravada no documento do mês');
   // backup
-  await p.goto('http://localhost:8765/dist/gestao-rotina.html#config'); await p.waitForTimeout(1200);
+  await p.goto('http://localhost:8765/dist/gestao-rotina.html#config'); await p.waitForTimeout(1200); await p.click('#cfg-dados [data-act=cfgAbre]');
   await p.click('[data-act=dataExport]'); await p.waitForTimeout(400);
   assert(saved.some(s => s[0].endsWith('.json')), 'backup entregue pela confirmação de download: ' + saved.map(s => s[0]).join(', '));
   // outro "aparelho": novo contexto, mesmos dados da conta

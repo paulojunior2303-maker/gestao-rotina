@@ -1,6 +1,6 @@
 'use strict';
-/* Configurações (issue #2, Fase 4): à vista só o essencial (Você, Aparência, Google, Lembretes e Dados).
-   O resto fica em "Outros ajustes": uma linha por recurso, com o estado atual, que abre ao tocar. Nada foi retirado. */
+/* Configurações: tudo o que não é do dia a dia, num lugar só (abre pela engrenagem do topo). Cada linha diz como está hoje e abre no lugar.
+   Geral · Cópia de segurança · Lembretes · Google Calendar, depois os outros ajustes e, no fim, "Como funciona". */
 Views.config = {
   title: 'Configurações', icon: 'settings', nav: 'Configurações',
   mount(root) {
@@ -12,23 +12,20 @@ Views.config = {
     const st = S.settings;
     const freqTxt = r => r.freq === 'mensal' ? `Mensal, dia ${r.monthDay}` : (r.days || []).length === 5 && [1, 2, 3, 4, 5].every(d => r.days.includes(d)) ? 'Seg a Sex' : (r.days || []).map(d => U.WD_SHORT[d]).join(', ') || '—';
     const routine = D.sortBlocks(S.routine);
-    const sec = (id, title, desc, body) => `<section class="card cfg" id="cfg-${id}"><div class="card-h"><div><h3>${title}</h3>${desc ? `<p class="muted small">${desc}</p>` : ''}</div></div>${body}</section>`;
     // Recurso recolhido: título e estado à vista; o conteúdo abre no lugar (App.ui.cfgOpen guarda o que está aberto)
     const dob = estado => (id, title, desc, body) => { const on = !!(App.ui.cfgOpen || {})[id];
       return `<section class="cfg cfg-dob" id="cfg-${id}"><h3><button type="button" data-act="cfgAbre" data-id="${id}" aria-expanded="${on}" aria-controls="cfg-${id}-c"><span>${title}<small>${estado}</small></span>${U.icon('down', 18)}</button></h3>
         <div class="cfg-dob-c" id="cfg-${id}-c" ${on ? '' : 'hidden'}>${desc ? `<p class="muted small">${desc}</p>` : ''}${body}</div></section>`; };
-    // Os três usos do Google, juntos e com o que cada um faz (a pessoa procurava o Calendar em Conta)
-    const g = estado => (id, title, para, body) => `<div class="cfg-g" id="cfg-${id}"><div class="cfg-g-h"><h4>${title}</h4><span class="cfg-g-st ${/^Lig/.test(estado) ? 'on' : ''}">${estado}</span></div><p class="cfg-g-para">${para}</p>${body}</div>`;
-    const google = Fire.section(g) + Drive.section(g) + GCal.section(g);
+    const g = estado => (id, title, para, body) => `<div class="cfg-g" id="cfg-${id}"><div class="cfg-g-h"><h4>${title}</h4>${estado ? `<span class="cfg-g-st ${/^Lig/.test(estado) ? 'on' : ''}">${estado}</span>` : ''}</div><p class="cfg-g-para">${para}</p>${body}</div>`;
     const lsSize = (() => { try { return Math.round((localStorage.getItem(STORAGE_KEY) || '').length / 1024); } catch (e) { return 0; } })();
+    const conta = Fire.section(g), auto = Fire.wanted(), sit = App.situacao(), TEMAS = { escuro: 'escuro', claro: 'claro', auto: 'automático', sol: 'sol forte' };
+    const gcal = GCal.section(estado => (id, title, para, body) => dob(estado)(id, title, para, body));
 
-    return `
-    <nav class="cfg-nav" aria-label="Seções">${[['voce', 'Você'], ['aparencia', 'Aparência'], ...(google ? [['google', 'Google']] : []), ['lembretes', 'Lembretes'], ['dados', 'Dados'], ['outros', 'Outros ajustes']].map(([id, l]) => `<a href="#config" data-act="cfgJump" data-id="${id}">${l}</a>`).join('')}</nav>
-
-    ${sec('voce', 'Você', 'Seu nome aparece na saudação e é usado pela IA: quem fala nas gravações e no relatório do dia é você, e o que você disser que vai fazer entra na sua agenda.', `
-      <label class="field cfg-usuario"><span class="lbl">Seu nome</span><input type="text" value="${U.esc(st.usuario || '')}" placeholder="Ex.: Paulo Júnior" data-change="cfgUsuario" maxlength="40" autocomplete="name"></label>`)}
-
-    ${sec('aparencia', 'Aparência', '', `
+    return `<div class="cfg-lista">
+    ${dob([st.usuario ? U.esc(st.usuario) : 'Sem nome', `tema ${TEMAS[st.theme] || 'escuro'}`].join(', '))('geral', 'Geral', '', `
+      <label class="field cfg-usuario"><span class="lbl">Seu nome</span><input type="text" value="${U.esc(st.usuario || '')}" placeholder="Ex.: Paulo Júnior" data-change="cfgUsuario" maxlength="40" autocomplete="name"></label>
+      <p class="muted small">Aparece na saudação e diz à IA quem fala nas gravações: o que você disser que vai fazer entra na sua agenda.</p>
+      <h4>Aparência</h4>
       <div class="theme-pick" role="radiogroup" aria-label="Tema">${[
         ['escuro', 'Escuro', 'Grafite e roxo'],
         ['claro', 'Claro', 'Fundo claro'],
@@ -38,41 +35,43 @@ Views.config = {
           <span class="theme-prev tp-${v}"><i></i><i></i><i></i></span><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>
       <label class="field cfg-empresa"><span class="lbl">Nome da empresa ou equipe <small class="muted">(opcional, aparece no menu do computador)</small></span><input type="text" value="${U.esc(st.empresa || '')}" placeholder="Ex.: Equipe de manutenção" data-change="cfgEmpresa" maxlength="40"></label>`)}
 
-    ${google ? sec('google', 'Google', 'O app usa o Google para três coisas. Todas são opcionais, e um não depende do outro.', google) : ''}
-
-    ${Reminders.section(sec)}
-
-    ${sec('dados', 'Dados e backup', `Seus dados ficam salvos ${Guide.whereData()} (~${lsSize} KB).${Fire.wanted() ? '' : Fire.supported() ? ' Para ter os mesmos dados em outro aparelho, entre na Conta FlowFire, em Google, logo acima.' : Cloud.available() ? ' <strong>Este link é uma cópia à parte</strong>: não conversa com o app nem com o site. Para levar os dados daqui, use o backup abaixo.' : ''}`, `
+    ${dob(App.alerta(sit) ? `${sit.curto}${sit.sub ? ', ' + sit.sub : ''}` : auto ? 'Automática, na sua conta Google' : conta ? 'Manual' : 'Salvo ' + Guide.whereData())('dados', 'Cópia de segurança', '', `
+      <p class="cfg-st" id="cfg-dados-st" role="status">${App.statusHtml()}</p>
+      ${conta || !Cloud.available() ? '' : '<p class="small"><strong>Este link é uma cópia à parte</strong>: não conversa com o app nem com o site. Para levar os dados daqui, use a cópia manual.</p>'}
       ${Outras.html()}
-      <h4>Cópias de segurança automáticas</h4>
-      <p class="muted small">O app guarda uma cópia por dia e outra antes de receber, juntar, restaurar ou apagar dados.</p>
-      <div class="row-actions wrap">
-        <button class="btn" data-act="cpVer">${U.icon('undo', 15)} Ver cópias</button>
-        <button class="btn" data-act="cpGuardar">${U.icon('check', 15)} Guardar cópia agora</button>
-      </div>
-      <h4>Backup fora do aparelho</h4>
-      <p class="muted small">Guarde um de vez em quando: serve se você perder o celular ou limpar o app.</p>
-      <div class="row-actions wrap">
-        <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar arquivo</button>
-        <label class="btn">${U.icon('upload', 15)} Importar arquivo<input type="file" data-change="dataImport" hidden></label>
-      </div>
-      ${Drive.supported() ? `<p class="small">Prefere o Google? <button class="link" data-act="cfgJump" data-id="drive">Backup no Google Drive</button></p>` : ''}
-      <details class="ia-help" ${Fire.supported() ? '' : 'open'}><summary>Enviar os dados como texto</summary>
+      ${conta}
+      ${g(auto ? '' : conta ? 'Em uso' : '')('manual', 'Manual', auto ? 'Além da automática, você pode guardar um arquivo quando quiser.' : 'Só existe quando você faz. Guarde uma de vez em quando: serve se você perder o celular ou limpar o app.', `
+        <div class="row-actions wrap">
+          <button class="btn" data-act="dataExport">${U.icon('download', 15)} Exportar arquivo</button>
+          <label class="btn">${U.icon('upload', 15)} Importar arquivo<input type="file" data-change="dataImport" hidden></label>
+        </div>
+        ${Drive.section(() => (id, title, para, body) => `<div class="cfg-sub" id="cfg-${id}"><p class="small"><strong>${title}.</strong> ${para}</p>${body}</div>`)}`)}
+      ${g('')('copias', 'Voltar atrás', `O app guarda sozinho uma cópia por dia, neste aparelho, e outra antes de receber, juntar, restaurar ou apagar dados (~${lsSize} KB em uso).`, `
+        <div class="row-actions wrap">
+          <button class="btn" data-act="cpVer">${U.icon('undo', 15)} Ver cópias</button>
+          <button class="btn" data-act="cpGuardar">${U.icon('check', 15)} Guardar cópia agora</button>
+        </div>`)}
+      <details class="ia-help" ${conta ? '' : 'open'}><summary>Enviar os dados como texto</summary>
         <p class="muted small">Gera um <strong>código</strong> com todos os seus dados, para mandar pelo WhatsApp ou e-mail e colar em outro aparelho.</p>
         <div class="row-actions wrap">
           <button class="btn" data-act="xferOut">${U.icon('arrow', 15)} Enviar meus dados</button>
           <button class="btn" data-act="xferIn">${U.icon('download', 15)} Receber dados</button>
         </div>
       </details>
-      <h4>Dados de demonstração</h4>
-      <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
-      <div class="row-actions wrap">
-        ${Store.hasDemo() ? `<button class="btn warn" data-act="demoRemove">${U.icon('trash', 15)} Remover dados de demonstração</button>` : `<button class="btn" data-act="demoLoad">${U.icon('plus', 15)} Carregar dados de demonstração</button>`}
-      </div>
-      <h4>Zona de risco</h4>
-      <div class="row-actions"><button class="btn danger" data-act="dataReset">${U.icon('trash', 15)} Apagar todos os dados</button></div>`)}
+      <details class="ia-help" id="cfg-risco" ${Store.hasDemo() ? 'open' : ''}><summary>Exemplos e apagar tudo</summary>
+        <p class="muted small">Exemplos marcados com “[Exemplo]” e o selo EXEMPLO, para conhecer o aplicativo. Não representam sua operação.</p>
+        <div class="row-actions wrap">
+          ${Store.hasDemo() ? `<button class="btn warn" data-act="demoRemove">${U.icon('trash', 15)} Remover dados de demonstração</button>` : `<button class="btn" data-act="demoLoad">${U.icon('plus', 15)} Carregar dados de demonstração</button>`}
+          <button class="btn danger" data-act="dataReset">${U.icon('trash', 15)} Apagar todos os dados</button>
+        </div>
+      </details>`)}
 
-    <section class="cfg-outros cfg" id="cfg-outros"><h2>Outros ajustes</h2><p class="muted small">Cada linha mostra como está hoje. Abra só se quiser mudar.</p>
+    ${Reminders.section(dob)}
+
+    ${gcal}
+    </div>
+
+    <section class="cfg-outros cfg" id="cfg-outros"><h2>Outros ajustes</h2>
     ${dob(!IA.supported() ? 'Não disponível aqui' : IA.key() ? 'Chave cadastrada' : 'Sem chave')('ia', 'Leitura por IA (Gemini)', IA.supported() ? 'Preenche o registro das reuniões a partir da gravação ou das suas anotações. Usa a sua própria chave do Google.' : '', !IA.supported() ? '<p class="muted small">A IA funciona no app Android e no site. No link do Claude ela não está disponível.</p>' : `
       ${IA.key() ? `<div class="lem-row ok">${U.icon('check', 16)}<span>Chave cadastrada (termina em <strong>${U.esc(IA.key().slice(-4))}</strong>)</span><button class="btn sm" data-act="iaTest">Testar</button><button class="btn sm ghost danger-text" data-act="iaRemove">Remover</button></div>` : ''}
       <form class="ia-key" data-submit="iaSave">
@@ -97,7 +96,7 @@ Views.config = {
         <div class="field"><label>Entrada</label><input type="time" name="workStart" value="${st.workStart}" required></div>
         <div class="field"><label>Saída</label><input type="time" name="workEnd" value="${st.workEnd}" required></div>
         <div class="field full"><label for="cfg-break">Intervalo de almoço</label><select id="cfg-break" name="breakMode" data-change="cfgBreakMode">${UI.opts([['flexivel', 'Flexível: marco na hora, em Hoje'], ['fixo', 'Horário fixo todos os dias'], ['nenhum', 'Sem intervalo']], st.breakMode || 'fixo')}</select>
-          <small class="hint">${(st.breakMode || 'fixo') === 'flexivel' ? 'Em <strong>Hoje</strong>, toque em <strong>Horários</strong> e em <strong>Intervalo agora</strong> quando for almoçar: as atividades seguintes são empurradas.' : (st.breakMode || 'fixo') === 'fixo' ? 'O intervalo entra na agenda de todos os dias úteis, no horário abaixo.' : 'Nenhum intervalo é colocado na agenda.'}</small></div>
+          <small class="hint">${(st.breakMode || 'fixo') === 'flexivel' ? 'Em <strong>Hoje</strong>, toque em <strong>Horários</strong> e em <strong>Fazer intervalo</strong> quando for almoçar: as atividades seguintes são empurradas.' : (st.breakMode || 'fixo') === 'fixo' ? 'O intervalo entra na agenda de todos os dias úteis, no horário abaixo.' : 'Nenhum intervalo é colocado na agenda.'}</small></div>
         ${(st.breakMode || 'fixo') === 'fixo' ? `<div class="field"><label>Início do intervalo</label><input type="time" name="breakStart" value="${st.breakStart}"></div>
         <div class="field"><label>Fim do intervalo</label><input type="time" name="breakEnd" value="${st.breakEnd}"></div>` : (st.breakMode || 'fixo') === 'flexivel' ? `<div class="field"><label>Duração do intervalo</label><select name="breakDur">${UI.opts([[30, '30 min'], [45, '45 min'], [60, '1 hora'], [90, '1h30'], [120, '2 horas']], st.breakDur || 60)}</select></div>` : ''}
         <div class="field full"><span class="lbl">Dias de trabalho</span><div class="wd-pick">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" name="workDays" value="${d}" ${st.workDays.includes(d) ? 'checked' : ''}><span>${U.WD_SHORT[d]}</span></label>`).join('')}</div></div>
@@ -128,6 +127,7 @@ Views.config = {
       <div class="cfg-list">${st.technicians.length ? st.technicians.map(t => `<div class="cfg-item"><input type="text" value="${U.esc(t.name)}" data-change="tecName" data-id="${t.id}">${H.demo(t)}<button class="icon-btn xs" data-act="tecDel" data-id="${t.id}">${U.icon('trash', 14)}</button></div>`).join('') : '<p class="muted small">Ninguém cadastrado ainda.</p>'}</div>
       <form class="inline-add" data-submit="tecAdd"><input name="name" placeholder="Nome da pessoa…" required><button class="btn sm">${U.icon('plus', 15)} Adicionar</button></form>`)}
 
+    ${dob('Uma página, com o essencial')('como', 'Como funciona', '', Guide.html())}
     </section>`;
   },
 };
@@ -147,7 +147,7 @@ const Routine = {
         { name: 'freq', label: 'Frequência', type: 'select', options: [['semanal', 'Dias da semana selecionados'], ['mensal', 'Mensal (um dia do mês)']], value: r.freq, half: true },
         { name: 'monthDay', label: 'Dia do mês', type: 'number', min: 1, max: 31, value: r.monthDay, half: true, showIf: 'freq=mensal', hint: 'Só aparece se o dia for útil.' },
         { name: 'days', label: 'Repetir em', type: 'weekdays', value: r.days, showIf: 'freq=semanal', hint: 'Somente os dias marcados como dias de trabalho exibem a rotina.' },
-        { name: 'fixed', label: 'Horário fixo (não é deslocado na reorganização)', type: 'checkbox', value: r.fixed },
+        { name: 'fixed', label: 'Horário fixo (não muda ao ajustar horários)', type: 'checkbox', value: r.fixed },
         { name: 'notes', label: 'Observações', type: 'textarea', rows: 2, value: r.notes },
       ],
       validate: v => U.toMin(v.end) <= U.toMin(v.start) ? 'O horário de fim deve ser depois do início.' : (v.freq === 'semanal' && !v.days.length ? 'Selecione ao menos um dia.' : (v.freq === 'mensal' && !(v.monthDay >= 1 && v.monthDay <= 31) ? 'Informe um dia do mês entre 1 e 31.' : null)),
@@ -161,15 +161,17 @@ const Routine = {
 
 
 Object.assign(Actions, {
-  /* Abre e fecha um dos "Outros ajustes" sem redesenhar a tela (não perde o que estiver digitado nos outros) */
+  /* Abre e fecha uma linha sem redesenhar a tela (não perde o que estiver digitado nos outros) */
   cfgAbre({ id }) {
     const c = document.getElementById(`cfg-${id}-c`); if (!c) return;
     c.hidden = !c.hidden; App.ui.cfgOpen = { ...App.ui.cfgOpen, [id]: !c.hidden };
     document.querySelector(`#cfg-${id} [data-act=cfgAbre]`).setAttribute('aria-expanded', String(!c.hidden));
   },
   cfgJump({ id }) {
-    if (App.route !== 'config') { App.ui.cfgOpen = { ...App.ui.cfgOpen, [id]: true }; App.ui.cfgJump = id; App.go('config'); return; }
-    if (document.querySelector(`#cfg-${id}-c[hidden]`)) Actions.cfgAbre({ id });
+    // Partes que moram dentro de uma linha: abre a linha e vai até a parte
+    const pai = { conta: 'dados', drive: 'dados', copias: 'dados', manual: 'dados', google: 'dados', voce: 'geral', aparencia: 'geral' }[id] || id; if (id === 'google' || id === 'voce' || id === 'aparencia') id = pai;
+    if (App.route !== 'config') { App.ui.cfgOpen = { ...App.ui.cfgOpen, [pai]: true }; App.ui.cfgJump = id; App.go('config'); return; }
+    if (document.querySelector(`#cfg-${pai}-c[hidden]`)) Actions.cfgAbre({ id: pai });
     document.getElementById('cfg-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
   async iaSave(_, form) {

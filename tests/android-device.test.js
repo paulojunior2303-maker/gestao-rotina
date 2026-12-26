@@ -92,28 +92,26 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[1] Dashboard e navegação');
   check((await p.textContent('#storage-status')).includes('aparelho'), 'status "Dados salvos neste aparelho"');
   await overflow('01-dashboard');
-  check((await p.$$eval('#bottom-nav a', as => as.map(a => a.getAttribute('href')))).join(' ') === '#dashboard #tarefas #gravacoes #mais' && await p.locator('#bottom-nav .bn-rec').count() === 0, 'barra de baixo: Hoje, Tarefas, Gravações e Mais');
+  check((await p.$$eval('#bottom-nav a', as => as.map(a => a.getAttribute('href')))).join(' ') === '#dashboard #tarefas #gravacoes' && await p.locator('#bottom-nav .bn-rec').count() === 0, 'barra de baixo: Hoje, Tarefas e Gravações, com o + entre elas');
   await tap('#bottom-nav a[href="#tarefas"]');
   check(await p.textContent('#page-title') === 'Tarefas' && await p.locator('.ag-modos').count() === 0 && await p.locator('.tk-oc').count() === 0, 'barra de baixo → Tarefas (só a lista)');
   await tap('#bottom-nav a[href="#gravacoes"]'); check(await p.textContent('#page-title') === 'Gravações' && await p.locator('#bottom-nav a.active[href="#gravacoes"]').count() === 1, 'barra de baixo → Gravações, com o botão aceso');
   await tap('#bottom-nav a[href="#dashboard"]');
   check(await p.locator('.in-topo').count() === 1 && await p.locator('.cal-home').count() === 0, 'a tela inicial é Hoje, sem o calendário');
   check(await p.locator('#menu-btn').count() === 0 && !(await p.locator('#sidebar').isVisible()), 'no celular não há mais ☰ nem menu lateral');
-  await tap('#bottom-nav a[href="#mais"]'); await W(300);
-  check((await p.$$eval('.mais-it', as => as.map(a => a.getAttribute('href')))).join(' ') === '#config #guia', '"Mais": só Configurações e Guia de uso');
-  check((await p.textContent('#mais-dados')).includes('neste aparelho'), '"Mais" diz onde os dados estão salvos');
-  await overflow('01b-mais');
-  await tap('.mais-it[href="#guia"]'); await W(300);
-  check((await p.evaluate(() => location.hash)) === '#guia' && await p.locator('#bottom-nav a.active[href="#mais"]').count() === 1, 'item de "Mais" abre a tela e o botão Mais continua aceso');
-  await p.evaluate(() => __fire('backButton')); await W(300); check(await p.evaluate(() => location.hash) === '#mais', 'voltar do Android: da tela para "Mais"');
-  await p.evaluate(() => __fire('backButton')); await W(300); check(await p.evaluate(() => location.hash) === '#dashboard', 'voltar de novo: de "Mais" para a tela inicial');
+  check(!(await p.locator('#sync-st').isVisible()) && await p.locator('#top-clock').count() === 0, 'com tudo salvo, o topo não repete isso nem mostra relógio');
+  await tap('.cfg-btn'); await W(300);
+  check(await p.evaluate(() => App.route) === 'config' && await p.textContent('#page-title') === 'Configurações', 'a engrenagem do topo abre Configurações com um toque');
+  await tap('#cfg-dados [data-act=cfgAbre]'); check((await p.textContent('#cfg-dados-st')).includes('neste aparelho'), 'Cópia de segurança diz onde os dados estão salvos');
+  await overflow('01b-copia'); await tap('#cfg-dados [data-act=cfgAbre]');
+  await p.evaluate(() => __fire('backButton')); await W(300); check(await p.evaluate(() => location.hash) === '#dashboard', 'voltar do Android: de Configurações para a tela inicial');
   check(await p.locator('#nav a[href="#semanal"], #nav a[href="#mensal"]').count() === 0, 'planejamento semanal e mensal não são mais telas separadas');
 
   console.log('\n[2] Agenda (Dia) — concluir atividades (problema relatado)');
   // Instalação nova: só uma atividade de exemplo na rotina; "Limpar rotina" deixa em branco
   await go('config');
   check((await st()).routine.length === 1, 'instalação nova: rotina com uma atividade de exemplo só');
-  check(await p.locator('.cfg-nav a').count() === 6 && await p.locator('.cfg-dob-c:visible').count() === 0 && await p.locator('.cfg-dob').count() === 6, 'Configurações: 5 seções à vista e 6 recolhidas em "Outros ajustes"');
+  check(await p.locator('.cfg-lista > .cfg-dob').count() === 4 && await p.locator('#cfg-outros .cfg-dob').count() === 7 && await p.locator('.cfg-dob-c:visible').count() === 0, 'Configurações: 4 linhas principais e 7 em "Outros ajustes", todas recolhidas');
   await tap('#cfg-rotina [data-act=cfgAbre]');
   check(await p.locator('#cfg-rotina table').isVisible() && await p.locator('.cfg-dob-c:visible').count() === 1, 'tocar na linha abre só aquele ajuste');
   await tap('[data-act=rtClear]'); await tap(`${M} [data-yes]`);
@@ -168,10 +166,10 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await tap('.sheet-item.danger:has-text("Excluir")'); await tap(`${M} [data-yes]`);
   check(await p.locator('.hj-ev', { hasText: 'Visita técnica' }).count() === 0, 'excluir atividade');
   await tap('.toast .link'); check(await p.locator('.hj-ev', { hasText: 'Visita técnica' }).count() === 1, 'desfazer exclusão pelo aviso');
-  // reorganizar: mover atrasadas
+  // ajustar horários: mover atrasadas
   const passou = () => p.locator('.hj-ev:has-text("passou do horário")').count(), lateBefore = await passou();
   await tap('[data-act=agMenu]'); await tap('.sheet-item:has-text("Mover atrasadas")');
-  check(lateBefore === 0 || await passou() === 0, `Reorganizar → mover atrasadas (${lateBefore} movidas)`);
+  check(lateBefore === 0 || await passou() === 0, `Ajustar horários → mover atrasadas (${lateBefore} movidas)`);
   await overflow('03-agenda-editada');
 
   console.log('\n[3] Imprevistos');
@@ -265,7 +263,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await tap('#cfg-tecnicos [data-act=cfgAbre]');
   await p.fill('form[data-submit=tecAdd] input', 'Carlos'); await p.locator('form[data-submit=tecAdd] button').tap(); await W();
   check((await st()).settings.technicians.length === 1, 'cadastrar técnico');
-  await tap('[data-act=demoLoad]'); check(await p.locator('.demo-banner').count() === 1, 'carregar demonstração');
+  await tap('#cfg-dados [data-act=cfgAbre]'); await tap('#cfg-risco summary'); await tap('[data-act=demoLoad]'); check(await p.locator('.demo-banner').count() === 1, 'carregar demonstração');
   await tap('.demo-banner [data-act=demoRemove]'); await tap(`${M} [data-yes]`);
   check(!(await st()).tasks.some(t => t.demo) && (await st()).tasks.length === 1 && (await st()).events.length === 1, 'remover demonstração mantém seus dados');
   await tap('[data-act=dataExport]'); await W(400);
@@ -277,6 +275,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   await overflow('12-aviso-atualizacao');
   await tap('.update-banner [data-act=updLater]'); check(await p.locator('.update-banner').count() === 0, '"Depois" esconde o aviso desta versão');
   await go('config');
+  await tap('#cfg-lembretes [data-act=cfgAbre]');
   check(await p.locator('#cfg-lembretes [data-change=lemOn]').count() === 1, 'Configurações → Lembretes');
   check((await p.textContent('#cfg-lembretes')).includes('toque em Concluir') && !(await p.textContent('#cfg-lembretes')).includes('Feito'), 'o texto cita o botão que existe no aviso: Concluir');
   check(calls.some(c => c[0] === 'reqPerm') && (await st()).settings.lembretes.on && await p.locator('#cfg-lembretes .switch').first().isChecked(), 'lembretes já vêm ligados e o app pede a permissão de notificações sozinho');

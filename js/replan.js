@@ -1,5 +1,5 @@
 'use strict';
-/* "Reorganizar meu dia": refaz os horários do que ainda falta, a partir de agora, na mesma ordem.
+/* "Ajustar horários": refaz os horários do que ainda falta, a partir de agora, na mesma ordem.
    Não mexe no que tem horário fixo (nem no intervalo), no que já foi concluído/cancelado nem no que está em andamento.
    O que não couber até o fim do expediente pode ir para o próximo dia útil. Sempre com "Desfazer". */
 const Replan = {
@@ -71,15 +71,15 @@ const Replan = {
       return `<div class="rp">
         <p class="muted small">${k === t ? 'A partir de agora' : 'A partir do início do expediente'}, o que falta fazer entra em sequência, na mesma ordem. O que tem horário fixo e o intervalo não mudam.</p>
         ${late ? `<label class="check"><input type="checkbox" id="rp-late" ${includeLate ? 'checked' : ''}> <span>Incluir ${U.plural(late, 'atividade que ficou', 'atividades que ficaram')} para trás</span></label>` : ''}
-        ${plan.length ? `<ul class="rp-list">${rows}</ul>` : H.empty('Não há nada para reorganizar.')}
+        ${plan.length ? `<ul class="rp-list">${rows}</ul>` : H.empty('Não há nada para ajustar.')}
         ${over ? `<div class="field"><span class="lbl">${U.plural(over, 'atividade passa', 'atividades passam')} do fim do expediente (${S.settings.workEnd}):</span>
           <label class="check radio"><input type="radio" name="rp-over" value="amanha" ${overflow === 'amanha' ? 'checked' : ''}> <span>Mandar para ${U.fmtLong(D.nextWorkday(k)).split(',')[0].toLowerCase()} (${U.fmtShort(D.nextWorkday(k))})</span></label>
           <label class="check radio"><input type="radio" name="rp-over" value="fica" ${overflow === 'fica' ? 'checked' : ''}> <span>Deixar hoje, depois do horário</span></label></div>` : ''}
       </div>`;
     };
     const m = UI.modal({
-      title: 'Reorganizar meu dia', body: render(),
-      footer: '<span class="grow"></span><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-yes>Reorganizar</button>',
+      title: 'Ajustar horários', body: render(),
+      footer: '<span class="grow"></span><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-yes>Aplicar</button>',
     });
     m.el.addEventListener('change', e => {
       if (e.target.id === 'rp-late') includeLate = e.target.checked;
@@ -91,8 +91,8 @@ const Replan = {
       const plan = Replan.plan(k, { includeLate });
       const r = Replan.apply(k, plan, overflow);
       commit(); m.close();
-      const msg = r.moved || r.sent ? [r.moved ? `${U.plural(r.moved, 'atividade reorganizada', 'atividades reorganizadas')}` : '', r.sent ? `${r.sent} para ${U.fmtShort(r.to)}` : ''].filter(Boolean).join(' · ') + '.' : 'O dia já estava em ordem.';
-      UI.toast(msg, 'ok', (r.moved || r.sent) ? { label: 'Desfazer reorganização', onClick: () => { r.undo(); commit(); }, feito: 'Desfeito: os horários voltaram.' } : undefined);
+      const msg = r.moved || r.sent ? [r.moved ? `${U.plural(r.moved, 'atividade com novo horário', 'atividades com novo horário')}` : '', r.sent ? `${r.sent} para ${U.fmtShort(r.to)}` : ''].filter(Boolean).join(' · ') + '.' : 'O dia já estava em ordem.';
+      UI.toast(msg, 'ok', (r.moved || r.sent) ? { label: 'Desfazer ajuste de horários', onClick: () => { r.undo(); commit(); }, feito: 'Desfeito: os horários voltaram.' } : undefined);
     };
   },
 };

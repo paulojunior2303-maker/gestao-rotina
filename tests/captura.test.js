@@ -66,7 +66,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.tap('#fab'); await W();
   check(await p.locator(`${M} #cap-t`).isVisible(), '+ abre a anotação rápida com campo de texto');
   check(await p.locator(`${M} input:visible, ${M} select:visible, ${M} textarea:visible`).count() === 1 && (await p.textContent(`${M} [data-save]`)) === 'Salvar', 'um campo só e o botão Salvar (nada de dia, horário, prioridade…)');
-  check((await p.textContent(`${M} .cap-lido`)).trim() === 'Vai para: Sem data', 'hoje escolhido e nada escrito: vai para "Sem data"');
+  check((await p.textContent(`${M} .cap-lido`)).trim() === 'Vai para: Caixa de entrada', 'hoje escolhido e nada escrito: vai para "Caixa de entrada"');
   check(await p.locator(`${M} [data-type], ${M} [data-outro]`).count() === 0, 'sem escolher tipo: o app separa sozinho');
   await p.keyboard.press('Escape'); await W(300); await p.tap('.in-imp'); await W();
   await p.tap(`${M} [data-save]`); await W(150);
@@ -140,7 +140,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await aviso().textContent()).includes('Tarefa salva: amanhã, 12/11, às 15:00') && await aviso().locator('button').count() === 1, 'o aviso diz onde a tarefa foi parar e tem só Desfazer');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
 
-  // ---- Duas tarefas seguidas, sem esperar o aviso sumir. Antes o aviso ficava por cima do "+": o toque caía em "Sem data" e tirava
+  // ---- Duas tarefas seguidas, sem esperar o aviso sumir. Antes o aviso ficava por cima do "+": o toque caía em "Caixa de entrada" e tirava
   //      a data da tarefa recém-salva. Os toques aqui são na posição da tela, como o dedo faz.
   const cx = l => l.evaluate(e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; });
   const bate = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
@@ -166,7 +166,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     await salvar(`Outra ${larg}`); await W(500);
     const ts = (await st()).tasks, um = ts.find(x => x.title.startsWith(`Primeira ${larg}`)), dois = ts.find(x => x.title === `Outra ${larg}`);
     check(um && um.dueDate === '2026-11-12' && um.dueTime === hora.replace('h', ':00') && dois && dois.dueDate === '', `${larg} px: as duas foram salvas e a data da primeira não mudou`);
-    check(await p.locator('.toast').count() === 1 && (await aviso().textContent()).includes('Sem data'), `${larg} px: fica só o aviso da última (não empilha por cima da lista)`);
+    check(await p.locator('.toast').count() === 1 && (await aviso().textContent()).includes('Caixa de entrada'), `${larg} px: fica só o aviso da última (não empilha por cima da lista)`);
     await dedo(aviso().locator('.link')); await W();
     check((await st()).tasks.every(x => x.title !== `Outra ${larg}`) && (await st()).tasks.some(x => x.title.startsWith(`Primeira ${larg}`)), `${larg} px: Desfazer tira só a segunda`);
     await p.evaluate(w => { document.querySelectorAll('.toast').forEach(t => t.remove()); S.tasks = S.tasks.filter(x => !x.title.startsWith(`Primeira ${w}`)); commit(); }, larg);
@@ -199,12 +199,12 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.locator(`${M} #cap-t`).fill('Revisar contrato');
   await p.tap(`${M} [data-save]`); await W();
   const rev = async () => (await st()).tasks.find(x => x.title === 'Revisar contrato');
-  check(await p.locator(M).count() === 0 && (await rev()).dueDate === '' && (await rev()).dueTime === '' && !(await rev()).dur, 'abriu, digitou, salvou: vai para "Sem data", sem cobrar nada');
-  check((await aviso().textContent()).includes('Tarefa salva: Sem data'), 'o aviso diz "Sem data"');
+  check(await p.locator(M).count() === 0 && (await rev()).dueDate === '' && (await rev()).dueTime === '' && !(await rev()).dur, 'abriu, digitou, salvou: vai para "Caixa de entrada", sem cobrar nada');
+  check((await aviso().textContent()).includes('Tarefa salva: Caixa de entrada'), 'o aviso diz "Caixa de entrada"');
   await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Revisar contrato'); Capture.aviso(x.id); });
   await W(500); await aviso().locator('.link').tap(); await W();
   check(!(await rev()), '"Desfazer" logo depois de salvar tira a tarefa');
-  // Aparece na lista de Tarefas, em "Sem data"; editar não obriga dia nem horário e não inventa um
+  // Aparece na lista de Tarefas, em "Caixa de entrada"; editar não obriga dia nem horário e não inventa um
   await go('tarefas'); await p.tap('#fab'); await W();
   await p.locator(`${M} #cap-t`).fill('Revisar contrato'); await p.tap(`${M} [data-save]`); await W();
   check(await p.locator('.tk-grp.g-semdata ~ .task', { hasText: 'Revisar contrato' }).count() === 1, 'a tarefa aparece em Tarefas, na Caixa de entrada');
@@ -259,7 +259,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => { const x = S.tasks.find(t => t.title.includes('Ligar para fornecedor')); x.dueDate = U.today(); App.ui.tkAba = 'lista'; commit(); Agenda.abrir(); }); await W();
   check(await p.locator('[data-act=agBreak]').count() === 0, 'intervalo fixo: sem botão de intervalo');
   await p.evaluate(() => { S.settings.breakMode = 'flexivel'; S.days = {}; commit(); App.render(); });
-  check(await p.locator('.ag-btns [data-act=agBreak]').count() === 1, 'intervalo flexível: "Intervalo agora" na linha do tempo');
+  check(await p.locator('.ag-btns [data-act=agBreak]').count() === 1, 'intervalo flexível: "Fazer intervalo" na linha do tempo');
   await p.evaluate(() => { S.settings.breakMode = 'fixo'; S.days = {}; commit(); App.render(); });
 
   // ---- Outro dia escolhido: salva naquele dia e mostra a data no título (o texto, se tiver data, vale mais)

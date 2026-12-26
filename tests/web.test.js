@@ -74,7 +74,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await p.click('.ag-btns [data-act=agBreak]'); await p.waitForTimeout(250);
   await fill('start', '11:30'); await p.selectOption('.modal-wrap.open [name=dur]', '60'); await submit();
   s = await state(); const dfx = s.days[nextDay]; const g = t => dfx.find(b => b.title === t);
-  assert(g('Intervalo').start === '11:30' && g('Intervalo').end === '12:30' && g('Intervalo').category === 'intervalo', '"Intervalo agora" marca o almoço no horário escolhido');
+  assert(g('Intervalo').start === '11:30' && g('Intervalo').end === '12:30' && g('Intervalo').category === 'intervalo', '"Fazer intervalo" marca o almoço no horário escolhido');
   assert(g('Resolução de pendências').start === '12:30', 'atividade que caía no almoço vai para depois dele');
   assert(await p.locator('[data-act=agBreak]').count() === 0, '"Intervalo" some do topo da Agenda depois de marcar o intervalo do dia');
   await go('config');
@@ -167,7 +167,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   const v4 = await p.evaluate(() => { const old = JSON.parse(JSON.stringify(S)); delete old.meta.v4; delete old.meta.v5; old.settings.empresa = 'Wi-bicam, CFTV IP'; old.settings.metricNames = {}; const m = Store.migrate(old); return [m.settings.empresa, m.settings.metricNames.pontosCamera]; });
   assert(v4[0] === '' && v4[1] === 'Pontos de câmera instalados', 'migração: tira "Wi-bicam, CFTV IP" de quem já usava e mantém os nomes dos indicadores');
   await go('config');
-  await p.fill('[data-change=cfgEmpresa]', 'Equipe Alfa'); await p.press('[data-change=cfgEmpresa]', 'Tab'); await p.waitForTimeout(200);
+  await p.click('#cfg-geral [data-act=cfgAbre]'); await p.fill('[data-change=cfgEmpresa]', 'Equipe Alfa'); await p.press('[data-change=cfgEmpresa]', 'Tab'); await p.waitForTimeout(200);
   assert((await p.textContent('#brand-sub')).trim() === 'Equipe Alfa', 'nome da empresa aparece no menu');
 
   // ---- Configurações
@@ -188,7 +188,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   s = await state(); assert(s.routine.some(r => r.freq === 'mensal' && r.monthDay === 10), 'atividade recorrente mensal cadastrada');
 
   // ---- Demo carregar/remover
-  await p.click('[data-act=demoLoad]'); await p.waitForTimeout(150);
+  await p.click('#cfg-dados [data-act=cfgAbre]'); await p.click('#cfg-risco summary'); await p.click('[data-act=demoLoad]'); await p.waitForTimeout(150);
   s = await state(); const nTasks = s.tasks.length;
   await p.click('.view [data-act=demoRemove] >> nth=0'); await p.waitForTimeout(150); await p.click('.modal-wrap.open [data-yes]'); await p.waitForTimeout(150);
   s = await state(); assert(s.tasks.length === nTasks - 4 && !s.tasks.some(t => t.demo) && !s.settings.technicians.some(t => t.demo) && s.settings.technicians.some(t => t.name === 'Carlos'), `remover demonstração preserva dados reais (${s.tasks.length}/${nTasks} tarefas, equipe: ${s.settings.technicians.map(t => t.name).join(', ')})`);
@@ -199,6 +199,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
 
   // ---- Backup JSON
   await go('config');
+  await p.click('#cfg-dados [data-act=cfgAbre]');
   const [bk] = await Promise.all([p.waitForEvent('download'), p.click('[data-act=dataExport]')]);
   await bk.saveAs(OUT + '/backup.json'); console.log('ok - backup:', bk.suggestedFilename());
 
