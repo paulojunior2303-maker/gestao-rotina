@@ -201,7 +201,14 @@ const Capture = {
      Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > "Sem data".
      Horário que já passou nunca é salvo calado: vai para amanhã (ou para a próxima vez) e a prévia diz; quem quer atrasada de propósito toca em "Hoje mesmo". */
   /* rep: o que foi tocado em "Repetir" ({ repeat, dias }); vale mais que o texto */
-  ler(text, k, esc, rep) {
+  /* "…, observação: levar o contrato": o que vem depois é a observação, não o nome. Precisa de pontuação antes ou de dois-pontos depois:
+     "fazer observação técnica" continua sendo o nome */
+  obs(text) {
+    const m = /^(.*?\S.*?)(?:\s*[,;.\n]\s*(?:com a |com |e a |na )?(?:observaç(?:ão|ões)|observac(?:ao|oes)|obs)\b\s*[:,.-]?|\s+(?:com a |com )?(?:observaç(?:ão|ões)|observac(?:ao|oes)|obs)\s*:)\s*(\S[\s\S]*)$/i.exec(text || '');
+    return m ? { txt: m[1], obs: m[2].trim() } : { txt: text, obs: '' };
+  },
+  ler(tudo, k, esc, rep) {
+    const { txt: text, obs } = Capture.obs(tudo);
     const t = U.today(), am = U.addDays(t, 1), p = Capture.parse(text, t), avisos = [];
     if (rep) {
       if (p.inicioLivre) delete p.date;   // o dia vinha da repetição escrita, que foi trocada
@@ -231,7 +238,7 @@ const Capture = {
       if (p.anoQueVem) avisos.push({ msg: `${U.fmtShort(p.anoQueVem)} já passou neste ano: vai para ${x.dueDate.slice(0, 4)}.`, ops: [{ rot: `${U.fmtDate(p.anoQueVem)} (atrasada)`, date: p.anoQueVem }] });
       if (p.madrugada && x.dueTime) avisos.push({ msg: `${x.dueTime} é de madrugada.`, ops: [{ rot: U.fromMin(U.toMin(x.dueTime) + 720), time: U.fromMin(U.toMin(x.dueTime) + 720) }] });
     }
-    return { x, titulo: p.titulo, nao: p.nao, avisos, durPadrao: !!x.dueTime && !p.dur };
+    return { x, obs, titulo: p.titulo, nao: p.nao, avisos, durPadrao: !!x.dueTime && !p.dur };
   },
   destino(text, k, esc, rep) { return Capture.ler(text, k, esc, rep).x; },
   /* "hoje", "amanhã", "ontem" ou "sexta, 13/11" */
@@ -260,7 +267,7 @@ const Capture = {
     const lidoHtml = () => {
       const r = Capture.ler(ta.value, k, st.esc, st.rep), x = r.x;
       const extra = [x.dur ? U.fmtDur(x.dur) + (r.durPadrao ? ', duração padrão' : '') : '', x.repeat ? `repete ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : '', x.responsible ? `quem faz: ${U.esc(x.responsible)}` : ''].filter(Boolean);
-      return `<div class="cap-vai">${U.icon('calendar', 14)} <span>Vai para: <strong>${Capture.extenso(x)}</strong>${extra.length ? ' · ' + extra.join(' · ') : ''}${r.titulo !== ta.value.replace(/\s+/g, ' ').trim() ? `<small>Nome: ${U.esc(r.titulo)}</small>` : ''}</span></div>
+      return `<div class="cap-vai">${U.icon('calendar', 14)} <span>Vai para: <strong>${Capture.extenso(x)}</strong>${extra.length ? ' · ' + extra.join(' · ') : ''}${r.titulo !== ta.value.replace(/\s+/g, ' ').trim() ? `<small>Nome: ${U.esc(r.titulo)}</small>` : ''}${r.obs ? `<small>Observação: ${U.esc(r.obs)}</small>` : ''}</span></div>
         ${r.avisos.map(a => `<div class="cap-av ${a.alerta ? 'alerta' : ''}"><span>${a.msg}</span>${a.ops.map(o => `<button type="button" class="cap-chip" data-esc="${o.volta ? '' : `${o.date || ''}|${o.time || ''}`}">${o.rot}</button>`).join('')}</div>`).join('')}
         ${r.nao.length ? `<div class="cap-nao">${U.icon('info', 14)} <span>Não entendi ${r.nao.map(n => `<mark>${U.esc(n)}</mark>`).join(', ')} como dia ou hora. Fica no nome da tarefa.</span></div>` : ''}`;
     };
@@ -381,7 +388,7 @@ const Capture = {
       return;
     }
     const r = Capture.ler(title, k, st.esc, st.rep);
-    const x = { id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title: r.titulo, category: 'administrativo', priority: 'media', status: 'pendente', startDate: t, notes: '', description: '', ...r.x };
+    const x = { id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title: r.titulo, category: 'administrativo', priority: 'media', status: 'pendente', startDate: t, notes: '', description: r.obs, ...r.x };
     S.tasks.push(x);
     commit();
     Capture.aviso(x.id, { dueDate: x.dueDate, dueTime: x.dueTime });

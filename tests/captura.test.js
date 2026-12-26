@@ -33,6 +33,15 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     Capture.parse('ligar pro joão 14:30'),
     Capture.parse('câmera offline no bloco B'),
   ]);
+  // Observação escrita no "+": separada do nome, na prévia e na tarefa salva
+  const O = await p.evaluate(() => ['Visita às dez, observação levar a escada', 'fazer observação técnica no local', 'ligar obs: ramal 12'].map(t => Capture.obs(t)));
+  check(O[0].obs === 'levar a escada' && O[1].obs === '' && O[2].txt === 'ligar' && O[2].obs === 'ramal 12', 'observação: precisa de pontuação; "observação técnica" continua no nome');
+  await p.evaluate(() => Capture.open({})); await W(); await p.locator(`${M} #cap-t`).fill('ligar pro cliente amanhã às 10h, observação: levar o contrato sexta'); await W(100);
+  const lido = await p.locator(`${M} .cap-lido small`).allTextContents();
+  check(lido.join('|') === 'Nome: ligar pro cliente|Observação: levar o contrato sexta', `prévia com a observação em linha própria: ${lido.join('|')}`);
+  await p.screenshot({ path: OUT + '/captura-observacao.png' });
+  await p.tap(`${M} [data-save]`); await W(400);
+  check(await p.evaluate(() => { const x = S.tasks.pop(); commit(); return x.title === 'ligar pro cliente' && x.description === 'levar o contrato sexta' && x.dueDate === '2026-11-12' && x.dueTime === '10:00'; }), 'salva no campo Observação, sem mexer no dia');
   check(P[0].date === '2026-11-12' && P[0].time === '15:00' && P[0].who === 'Carlos Souza', '"amanhã às 15h com o Carlos" → data, horário e pessoa');
   check(P[1].date === '2026-11-13', '"até sexta" → sexta desta semana');
   check(P[2].date === '2026-11-20' && P[2].time === '09:30', '"dia 20 às 9h30"');
