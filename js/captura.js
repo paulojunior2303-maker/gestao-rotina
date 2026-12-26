@@ -1,21 +1,31 @@
 'use strict';
-/* Anotação rápida (botão "+" de todas as telas: Calendário, Agenda, Tarefas e Imprevistos).
-   Um campo só (issue #2, Fase 1: capturar nunca exige decisão): abriu, escreveu, salvou. É sempre uma tarefa.
-   O texto é lido aqui mesmo, sem internet: datas ("amanhã", "sexta", "20/11"), horário ("às 15h"),
-   duração ("30 min", "1h"), repetição ("toda segunda") e nomes da equipe. O que não foi escrito não é cobrado:
-   sem data, a tarefa vai para "Sem data". Os outros tipos ficam atrás do link "Outro tipo".
-   Imprevisto com tempo começa AGORA e empurra de verdade as tarefas com horário e a rotina (Capture.plano), com "Desfazer". */
+/* Capturar (botão "+" de todas as telas). Uma folha só, uma porta só: escrever, falar e anexar.
+   - Um texto curto: abriu, escreveu, salvou (Enter). O texto é lido aqui mesmo, sem internet: datas ("amanhã", "sexta", "20/11"),
+     horário ("às 15h"), duração ("30 min"), repetição ("toda segunda"), nomes da equipe e o tipo (Capture.tipo). O que não foi escrito não é cobrado.
+   - Áudio, arquivo ou mais de um item: formam uma pilha (Pacote.pilha), lida pela IA como uma conversa só, e tudo passa pela revisão.
+   type: 'imprevisto' (botão Imprevisto de Hoje) abre a mesma folha no imprevisto: começa AGORA e empurra de verdade as tarefas com horário
+   e a rotina (Capture.plano), com "Desfazer". */
 const Capture = {
-  /* "Outro tipo": Imprevisto é preenchido aqui; Reunião, Compromisso e Feedback abrem o formulário próprio, já no dia escolhido
-     e com o texto digitado. */
-  TYPES: [['imprevisto', 'Imprevisto', 'alert'], ['reuniao', 'Reunião', 'users'], ['compromisso', 'Compromisso', 'calendar'], ['feedback', 'Feedback', 'chat']],
-  OUTROS: {
-    reuniao: (k, txt, p) => Events.form(null, p.date || k, { reuniao: true, title: Capture.nomeEvento(txt, p), time: p.time }),
-    compromisso: (k, txt, p) => Events.form(null, p.date || k, { title: Capture.nomeEvento(txt, p), time: p.time }),
-    feedback: (k, txt, p) => FB.form(null, p.who || '', { date: k, notas: txt }),
+  /* Texto comprido (colado) é conversa, não o nome de uma tarefa: vale a pena a IA ler */
+  LONGO: 200,
+  longo(t) { t = String(t || '').trim(); return t.length > this.LONGO || t.split('\n').filter(l => l.trim()).length > 3; },
+  /* O que um texto digitado é. Só muda de tarefa quando o texto diz com clareza; a prévia mostra e deixa voltar para tarefa.
+     p: o que Capture.parse leu; x: dia, horário e repetição que valem */
+  tipo(txt, p, x) {
+    const n = Capture.norm(txt).trim(), corta = re => txt.trim().replace(re, '').trim();
+    const fb = /^feedback (?:com|para|pra|d[eoa])\s+([^:]{2,40}):\s*(\S[\s\S]*)$/i.exec(txt.trim());
+    if (fb) return { kind: 'feedback', nome: 'Feedback', pessoa: p.who || fb[1].trim(), titulo: fb[2].trim() };
+    const gasto = /\b(?:perd(?:i|emos)|gast(?:ei|amos)|tomou|levou|atrasou|custou|fi(?:quei|camos) parad[oa]s?|par(?:ei|amos))\b[^,.;]*(?:\d ?(?:min|h\b|hora)|\b(?:meia|uma|duas|tres) horas?)/.test(n);
+    const imp = /^imprevisto\b\s*[:,.-]?\s*(?=\S)/i;
+    if (!x.repeat && !(x.dueDate > U.today()) && (imp.test(txt.trim()) || (gasto && p.dur && !p.time))) return { kind: 'imprevisto', nome: 'Imprevisto', feito: gasto && !!p.dur, titulo: corta(imp) };
+    if (x.dueDate && !x.repeat && /^(?:(?:reuniao|call|videochamada|compromisso|consulta|entrevista|audiencia|dentista|medic[oa]|aniversario|palestra|treinamento)\b|(?:almoco|cafe|jantar) com\b)/.test(n)) {
+      const reuniao = /^(?:reuniao|call|videochamada)/.test(n);
+      return { kind: 'compromisso', nome: reuniao ? 'Reunião' : 'Compromisso', reuniao, titulo: Capture.nomeEvento(txt, p).replace(/^compromisso\s*[:,-]?\s*(?=\S)/i, '') };
+    }
+    return { kind: 'tarefa', nome: 'Tarefa' };
   },
   /* Reunião e compromisso têm só dia e hora: repetição ou duração escritas continuam no nome, para não sumirem */
-  nomeEvento: (txt, p) => p.repeat || p.dur ? txt : p.titulo,
+  nomeEvento: (txt, p) => p.repeat || p.dur ? Capture.obs(txt).txt.trim() : p.titulo,
   DURS: [[15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']],
   WD: ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'],
 
@@ -173,7 +183,7 @@ const Capture = {
     // O que parece data ou hora e não foi usado
     const nao = [];
     const DUV = new RegExp(['(?:de )?\\b(?:anteontem|ontem|hoje|amanha)\\b', '\\b(?:toda |a |de |da |na |pela )(?:manha|tarde|noite|madrugada)\\b', '\\b(?:mais tarde|logo mais|cedinho|cedo)\\b',
-      // "quando" vago: não é dia nenhum, e a pessoa precisa saber que vai para Sem data ("quando der erro" é outra coisa)
+      // "quando" vago: não é dia nenhum, e a pessoa precisa saber que vai para a Caixa de entrada ("quando der erro" é outra coisa)
       '\\bquando (?:(?:eu |voce |a gente )?(?:puder|conseguir)|(?:eu )?(?:tiver|sobrar) (?:um )?(?:tempo|tempinho)|for possivel|possivel|der(?: tempo)?)\\b(?! (?:erro|problema|defeito|falha|pau|ruim|certo|errado|alarme|queda|sinal))',
       '\\b(?:assim|logo) que (?:der|puder|possivel|for possivel)\\b', '\\b(?:(?:qualquer|algum|outro) dia(?: desses)?|um dia desses)(?=$| ?[,.;!?])', '\\b(?:qualquer|outra|uma) hora(?: dess?as)?(?=$| ?[,.;!?])',
       '\\b(?:em breve|sem pressa|mais (?:pra|para a?) ?frente)\\b', '\\b(?:depois|antes) d[oa] (?:almoco|cafe|jantar|expediente|servico|trabalho|feriado|natal|ano novo|carnaval)\\b', '\\b(?:depois|logo)(?=$| ?[,.;!?])',
@@ -198,10 +208,17 @@ const Capture = {
   },
 
   /* O que a tarefa vai ser, com avisos para a prévia. k: dia escolhido no Calendário/Agenda; esc: o que a pessoa tocou na prévia ({ date, time }).
-     Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > "Sem data".
+     Data do texto > dia escolhido (se não for hoje) > hoje, quando há horário ou repetição > Caixa de entrada.
      Horário que já passou nunca é salvo calado: vai para amanhã (ou para a próxima vez) e a prévia diz; quem quer atrasada de propósito toca em "Hoje mesmo". */
   /* rep: o que foi tocado em "Repetir" ({ repeat, dias }); vale mais que o texto */
-  ler(text, k, esc, rep) {
+  /* "…, observação: levar o contrato": o que vem depois é a observação, não o nome. Precisa de pontuação antes ou de dois-pontos depois:
+     "fazer observação técnica" continua sendo o nome */
+  obs(text) {
+    const m = /^(.*?\S.*?)(?:\s*[,;.\n]\s*(?:com a |com |e a |na )?(?:observaç(?:ão|ões)|observac(?:ao|oes)|obs)\b\s*[:,.-]?|\s+(?:com a |com )?(?:observaç(?:ão|ões)|observac(?:ao|oes)|obs)\s*:)\s*(\S[\s\S]*)$/i.exec(text || '');
+    return m ? { txt: m[1], obs: m[2].trim() } : { txt: text, obs: '' };
+  },
+  ler(tudo, k, esc, rep) {
+    const { txt: text, obs } = Capture.obs(tudo);
     const t = U.today(), am = U.addDays(t, 1), p = Capture.parse(text, t), avisos = [];
     if (rep) {
       if (p.inicioLivre) delete p.date;   // o dia vinha da repetição escrita, que foi trocada
@@ -231,38 +248,52 @@ const Capture = {
       if (p.anoQueVem) avisos.push({ msg: `${U.fmtShort(p.anoQueVem)} já passou neste ano: vai para ${x.dueDate.slice(0, 4)}.`, ops: [{ rot: `${U.fmtDate(p.anoQueVem)} (atrasada)`, date: p.anoQueVem }] });
       if (p.madrugada && x.dueTime) avisos.push({ msg: `${x.dueTime} é de madrugada.`, ops: [{ rot: U.fromMin(U.toMin(x.dueTime) + 720), time: U.fromMin(U.toMin(x.dueTime) + 720) }] });
     }
-    return { x, titulo: p.titulo, nao: p.nao, avisos, durPadrao: !!x.dueTime && !p.dur };
+    return { x, obs, tipo: Capture.tipo(tudo, p, x), titulo: p.titulo, nao: p.nao, avisos, durPadrao: !!x.dueTime && !p.dur };
   },
   destino(text, k, esc, rep) { return Capture.ler(text, k, esc, rep).x; },
   /* "hoje", "amanhã", "ontem" ou "sexta, 13/11" */
   dia(k) { const n = U.diffDays(U.today(), k); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : `${U.WD[U.weekday(k)].replace('-feira', '').toLowerCase()}, ${U.fmtShort(k)}`; },
   /* Data por extenso, com começo e fim: "amanhã, quinta-feira, 12 de novembro, das 10:00 às 10:30" */
   extenso(x) {
-    if (!x.dueDate) return 'Sem data';
+    if (!x.dueDate) return 'Caixa de entrada';
     const d = U.parse(x.dueDate), n = U.diffDays(U.today(), x.dueDate), fim = Cal.fimTarefa(x);
     return `${n === 0 ? 'hoje, ' : n === 1 ? 'amanhã, ' : n === -1 ? 'ontem, ' : ''}${U.WD[d.getDay()].toLowerCase()}, ${d.getDate()} de ${U.MONTHS[d.getMonth()].toLowerCase()}${x.dueDate.slice(0, 4) !== U.today().slice(0, 4) ? ` de ${d.getFullYear()}` : ''}${x.dueTime ? (fim ? `, das ${x.dueTime} às ${fim}` : `, às ${x.dueTime}`) : ''}`;
   },
-  /* O dia (e a hora) da tarefa em poucas letras (avisos e título da janela): "Sem data" ou "amanhã, 12/11, às 10:00" */
+  /* O dia (e a hora) da tarefa em poucas letras (avisos e título da janela): "Caixa de entrada" ou "amanhã, 12/11, às 10:00" */
   onde(x) {
-    if (!x.dueDate) return 'Sem data';
+    if (!x.dueDate) return 'Caixa de entrada';
     const n = U.diffDays(U.today(), x.dueDate);
     const dia = n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : U.WD[U.weekday(x.dueDate)].replace('-feira', '').toLowerCase();
     return `${dia}, ${U.fmtShort(x.dueDate)}${x.dueTime ? `, às ${x.dueTime}` : ''}`;
   },
 
+  /* Texto do "+" guardado no aparelho enquanto a pessoa vai cadastrar a chave da IA: volta na próxima vez que o "+" abrir. Ler apaga */
+  RASC: 'ff-cap-rascunho' + CANAL_SUF,
+  guardarRascunho(t) { try { if (t) localStorage.setItem(this.RASC, t); return !!t; } catch (e) { return false; } },
+  rascunho() { try { const t = localStorage.getItem(this.RASC) || ''; localStorage.removeItem(this.RASC); return t; } catch (e) { return ''; } },
   /* Abre a anotação rápida. type: 'imprevisto' abre direto no imprevisto; sem type é tarefa. k: dia escolhido no Calendário/Agenda */
-  open({ type, k } = {}) {
+  aberta: null,   // folha aberta: { m, relogio, receber }
+  relogio() { if (this.aberta) this.aberta.relogio(); },
+  /* Compartilhado do Android: entra na folha aberta; sem folha, abre uma */
+  receber({ arquivos = [], texto = '' }) { if (!this.aberta) this.open({ pilha: true }); this.aberta.receber(arquivos, texto); },
+  open({ type, k, texto = '', gravar = false, pilha = false } = {}) {
+    if (this.aberta) this.aberta.m.close();
     const t = U.today(); k = k || t;
-    const st = { type: type === 'imprevisto' ? 'imprevisto' : 'tarefa', dur: 30, det: false, who: '', oprio: 'urgente', obs: '', outro: false, rep: null, reps: false, touched: {} };
+    if (!texto && type !== 'imprevisto' && !pilha) texto = Capture.rascunho();
+    const st = { type: type === 'imprevisto' ? 'imprevisto' : 'tarefa', dur: 30, det: false, who: '', oprio: 'urgente', obs: '', soTarefa: false, rep: null, reps: false, touched: {} };
     const btn = (attr, v, label, on) => `<button type="button" class="cap-chip ${on ? 'on' : ''}" data-${attr}="${v}" aria-pressed="${on}">${label}</button>`;
 
     // Tarefa: o que o app entendeu, antes de salvar: dia por extenso, começo e fim, repetição, nome que vai ficar, avisos e o que não foi entendido
     const lidoHtml = () => {
-      const r = Capture.ler(ta.value, k, st.esc, st.rep), x = r.x;
+      const r = Capture.ler(ta.value, k, st.esc, st.rep), x = r.x, tp = st.soTarefa ? { kind: 'tarefa' } : r.tipo;
+      const volta = `<div><button type="button" class="link cap-volta" data-sotarefa="1">Salvar como tarefa</button></div>`;
+      if (tp.kind === 'imprevisto') return `<div class="cap-vai">${U.icon('alert', 14)} <span><strong>Imprevisto de hoje</strong>, ${tp.feito ? 'já resolvido' : 'em aberto'}<small>Nome: ${U.esc(tp.titulo)}</small></span></div>${volta}`;
+      if (tp.kind === 'feedback') return `<div class="cap-vai">${U.icon('chat', 14)} <span><strong>Feedback com ${U.esc(tp.pessoa)}</strong>, de hoje<small>Registro: ${U.esc(tp.titulo)}</small></span></div>${volta}`;
+      const ev = tp.kind === 'compromisso'; if (ev) Object.assign(r, { titulo: tp.titulo, durPadrao: false }), Object.assign(x, { dur: 0 });
       const extra = [x.dur ? U.fmtDur(x.dur) + (r.durPadrao ? ', duração padrão' : '') : '', x.repeat ? `repete ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : '', x.responsible ? `quem faz: ${U.esc(x.responsible)}` : ''].filter(Boolean);
-      return `<div class="cap-vai">${U.icon('calendar', 14)} <span>Vai para: <strong>${Capture.extenso(x)}</strong>${extra.length ? ' · ' + extra.join(' · ') : ''}${r.titulo !== ta.value.replace(/\s+/g, ' ').trim() ? `<small>Nome: ${U.esc(r.titulo)}</small>` : ''}</span></div>
+      return `<div class="cap-vai">${U.icon('calendar', 14)} <span>Vai para: <strong>${Capture.extenso(x)}</strong>${ev ? ` · <b class="cap-tp">${tp.nome}</b>` : ''}${extra.length ? ' · ' + extra.join(' · ') : ''}${r.titulo !== ta.value.replace(/\s+/g, ' ').trim() ? `<small>Nome: ${U.esc(r.titulo)}</small>` : ''}${r.obs ? `<small>Observação: ${U.esc(r.obs)}</small>` : ''}</span></div>
         ${r.avisos.map(a => `<div class="cap-av ${a.alerta ? 'alerta' : ''}"><span>${a.msg}</span>${a.ops.map(o => `<button type="button" class="cap-chip" data-esc="${o.volta ? '' : `${o.date || ''}|${o.time || ''}`}">${o.rot}</button>`).join('')}</div>`).join('')}
-        ${r.nao.length ? `<div class="cap-nao">${U.icon('info', 14)} <span>Não entendi ${r.nao.map(n => `<mark>${U.esc(n)}</mark>`).join(', ')} como dia ou hora. Fica no nome da tarefa.</span></div>` : ''}`;
+        ${r.nao.length ? `<div class="cap-nao">${U.icon('info', 14)} <span>Não entendi ${r.nao.map(n => `<mark>${U.esc(n)}</mark>`).join(', ')} como dia ou hora. Fica no nome da tarefa.</span></div>` : ''}${ev ? volta : ''}`;
     };
     // Imprevisto: só o que aconteceu e quanto tempo toma. O resto é opcional ("Acrescentar detalhes")
     const prevHtml = () => {
@@ -274,7 +305,7 @@ const Capture = {
         <label><span class="cap-l">Prioridade</span><select id="cap-oprio" name="priority" class="cap-sel">${UI.opts(H.prioOptions(), st.oprio)}</select></label>
         <label class="cap-l" for="cap-obs">Observação</label><textarea id="cap-obs" class="cap-obs" rows="1" placeholder="Opcional">${U.esc(st.obs)}</textarea>`
         : `<button type="button" class="link cap-det" data-det>Acrescentar detalhes</button>${st.who ? `<span class="muted small">Quem resolve: ${U.esc(st.who)}</span>` : ''}`;
-      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> na tela de Imprevistos.</p>${det}`;
+      if (k !== t) return `<p class="muted small">O imprevisto fica registrado com a data de hoje. Para reservar um horário em ${U.fmtShort(k)}, use <strong>Encaixar na agenda</strong> no histórico de imprevistos (fim da tela Hoje), em Abertos.</p>${det}`;
       return `<span class="cap-l">Vai tomar quanto tempo?</span>
         <div class="cap-chips">${Capture.DURS.map(([v, l]) => btn('dur', v, l, st.dur === v)).join('')}${Capture.DURS.some(([v]) => v === st.dur) || !st.dur ? '' : btn('dur', st.dur, U.fmtDur(st.dur), true)}${btn('dur', 0, 'Só anotar', !st.dur)}</div>
         ${st.dur ? `<div class="cap-prev">${prevHtml()}</div>` : ''}
@@ -286,45 +317,76 @@ const Capture = {
       return `<button type="button" class="cap-chip cap-rep ${x.repeat ? 'on' : ''}" data-reps aria-expanded="${st.reps}">${U.icon('repeat', 15)}${nome}</button>
         ${st.reps ? `<div class="cap-chips">${Tasks.REPS.map(([v, l]) => btn('rep', v, l, x.repeat === v)).join('')}</div>${x.repeat === 'dias' ? Tasks.diasHtml(x.repeatDias) : ''}` : ''}`;
     };
-    const outroHtml = () => st.type === 'imprevisto' ? '<button type="button" class="link" data-type="tarefa">É uma tarefa</button>'
-      : `<button type="button" class="link" data-outro aria-expanded="${st.outro}">Outro tipo</button>${st.outro ? `<div class="cap-chips">${Capture.TYPES.map(([v, l, ic]) => `<button type="button" class="cap-chip ct-${v}" data-type="${v}">${U.icon(ic, 15)}${l}</button>`).join('')}</div>` : ''}`;
-    const titulo = () => st.type === 'imprevisto' ? 'Registrar imprevisto' : k === t ? 'Adicionar' : `Adicionar em ${Capture.onde({ dueDate: k })}`;
-    const saveLabel = () => st.type === 'imprevisto' ? ('Registrar') : 'Salvar';
+    const outroHtml = () => st.type === 'imprevisto' ? '<button type="button" class="link" data-type="tarefa">É uma tarefa</button>' : '';
+    const podeIA = IA.supported(), q = Pacote.pilha(() => { if (m.el.isConnected) paint(); });
+    /* Vai para a IA: há pilha ou o texto é uma conversa inteira. Texto comprido sem chave continua sendo salvo como tarefa */
+    const usaIA = () => st.type === 'tarefa' && podeIA && (!q.vazia() || (IA.ready() && Capture.longo(ta.value)));
+    const ladoHtml = () => st.type !== 'tarefa' || !podeIA ? '' : `${Voz.pode() ? `<button type="button" class="cap-bt mic" data-voz ${Gravador.recording() ? 'disabled' : ''} aria-label="${Gravador.recording() ? 'Microfone em uso' : 'Falar'}">${U.icon('mic', 22)}<span>Falar</span></button>` : ''}
+      <button type="button" class="cap-bt" data-add aria-label="Anexar áudio ou arquivo">${U.icon('upload', 20)}<span>Anexar</span></button>`;
+    const titulo = () => st.type === 'imprevisto' ? 'Registrar imprevisto' : k === t ? 'Capturar' : `Capturar em ${Capture.onde({ dueDate: k })}`;
+    const saveLabel = () => st.type === 'imprevisto' ? 'Registrar' : usaIA() ? 'Entender e organizar' : 'Salvar';
     const ph = () => st.type === 'imprevisto' ? 'O que aconteceu? Ex.: câmeras offline no cliente X' : 'O que precisa fazer? Ex.: ligar para o cliente amanhã às 10h';
 
     // Com a janela aberta o tempo passa: a prévia acompanha (vale sempre a hora de registrar)
     const rel = setInterval(() => { const c = m.el.querySelector('.cap-prev'); if (c) c.innerHTML = prevHtml(); lido(); }, 5000);
     const m = UI.modal({
-      title: titulo(), onClose: () => clearInterval(rel),
+      title: k === t ? 'Capturar' : 'Capturar em', onClose: () => { clearInterval(rel); this.aberta = null; if (!st.foi) sair(); },
       body: `<div class="cap">
-        <textarea id="cap-t" class="cap-text" rows="2" enterkeyhint="done" placeholder="${ph()}" aria-label="O que precisa fazer?" aria-describedby="cap-lido"></textarea>
+        <div class="cap-aviso"></div>
+        <div class="cap-linha"><textarea id="cap-t" class="cap-text" rows="2" enterkeyhint="done" placeholder="${ph()}" aria-label="O que precisa fazer?" aria-describedby="cap-lido"></textarea><div class="cap-lado"></div></div>
+        <div class="cap-pilha"></div>
+        <div class="cap-junta"></div>
         <div class="cap-lido" id="cap-lido" aria-live="polite"></div>
         <div class="cap-reps"></div>
         <div class="cap-opts"></div>
         <div class="form-error" hidden></div>
         <div class="cap-outro"></div>
       </div>`,
-      footer: `<button type="button" class="btn primary cap-salvar" data-save>${saveLabel()}</button>`,
+      footer: `<button type="button" class="btn primary cap-salvar" data-save>Salvar</button>`,
     });
     const $ = s => m.el.querySelector(s);
     const ta = $('#cap-t');
-    const rep = () => { const c = $('.cap-reps'); c.hidden = st.type !== 'tarefa'; const h = c.hidden ? '' : repHtml(); if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; } };
-    const lido = () => { rep(); const l = $('.cap-lido'); l.hidden = st.type !== 'tarefa'; if (!l.hidden) { const h = lidoHtml(); if (l.dataset.h !== h) { l.dataset.h = h; l.innerHTML = h; } } };
+    const rep = () => { const c = $('.cap-reps'); c.hidden = st.type !== 'tarefa' || usaIA() || (!st.soTarefa && Capture.ler(ta.value, k, st.esc, st.rep).tipo.kind !== 'tarefa'); const h = c.hidden ? '' : repHtml(); if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; } };
+    const lido = () => { rep(); rodape(); const l = $('.cap-lido'); l.hidden = st.type !== 'tarefa' || usaIA(); if (!l.hidden) { const h = lidoHtml(); if (l.dataset.h !== h) { l.dataset.h = h; l.innerHTML = h; } } };
+    // Botão final e, quando há texto escrito junto de uma pilha ou texto comprido, a outra saída
+    const rodape = () => {
+      const b = $('[data-save]'), l = saveLabel(); if (b.textContent !== l) b.textContent = l;
+      const tx = ta.value.trim(), h = st.type !== 'tarefa' || !podeIA || !tx ? '' : usaIA() && q.vazia() ? '<button type="button" class="link" data-simples>Salvar como uma tarefa só</button>' : `<button type="button" class="link" data-junta>${U.icon('plus', 15)} Pôr na pilha e juntar mais</button>`;
+      const c = $('.cap-junta'); if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; }
+    };
+    /* Fechou com coisas na pilha (ou falando): guarda e lê, sem perguntar. Nada entra no app sem a revisão */
+    const sair = async () => {
+      if (q.vazia()) return q.limparFora();
+      const tx = ta.value.trim(); await q.parar(); if (tx) q.addTexto(tx);
+      const g = await q.guardar(k);
+      UI.toast('Guardado em Gravações para você revisar.', 'ok', { label: 'Descartar', feito: 'Descartado.', onClick: () => { const h = Gravador.find(g.id); if (h) { h.descartada = true; Gravador.excluir(h); } } });
+    };
+    const mandar = async (b, depois) => {
+      b.disabled = true; st.foi = true;
+      try { const tx = ta.value.trim(); await q.parar(); if (tx) q.addTexto(tx); const g = await q.guardar(k); m.close(true); depois(g); }
+      catch (e) { st.foi = false; b.disabled = false; UI.toast('Não foi possível guardar: ' + e.message, 'error'); }
+    };
+    const subir = () => { const tx = ta.value.trim(); if (tx) { ta.value = ''; st.esc = null; q.addTexto(tx); } };
+    const gravarJa = async () => { err(''); subir(); const ok = await q.gravar(); if (!ok) paint(); };
     const paint = () => {
       const imp = st.type === 'imprevisto';
       $('.cap-opts').innerHTML = imp ? impHtml() : ''; $('.cap-opts').hidden = !imp;
+      $('.cap-aviso').innerHTML = imp ? '' : IA.aviso();
+      $('.cap-lado').innerHTML = ladoHtml(); $('.cap-lado').hidden = !$('.cap-lado').innerHTML;
+      $('.cap-pilha').innerHTML = imp ? '' : q.html(); $('.cap-pilha').hidden = !$('.cap-pilha').innerHTML.trim();
       $('.cap-outro').innerHTML = outroHtml();
-      $('[data-save]').textContent = saveLabel();
       $('.modal-head h2').textContent = titulo(); $('.modal').setAttribute('aria-label', titulo());
       ta.placeholder = ph(); ta.setAttribute('aria-label', imp ? 'O que aconteceu?' : 'O que precisa fazer?');
       lido();
     };
     const err = msg => { const e = $('.form-error'); e.textContent = msg || ''; e.hidden = !msg; };
+    ta.value = texto;
+    this.aberta = { m, relogio: () => { const c = $('.gv-clock'); if (c) c.textContent = Gravador.fmt(Gravador.elapsed()); }, receber: (arqs, tx) => { if (st.type !== 'tarefa') { st.type = 'tarefa'; } subir(); q.addArquivos(arqs); if (tx) q.addTexto(tx); paint(); } };
     paint();
 
     // O texto preenche sozinho; no imprevisto, não troca o que foi mexido à mão
     ta.addEventListener('input', () => {
-      err(''); st.esc = null;   // mudou o texto: vale o que está escrito
+      err(''); st.esc = null; if (!ta.value.trim()) st.soTarefa = false;   // mudou o texto: vale o que está escrito
       const p = Capture.parse(ta.value, t), T = st.touched; let ch = false;
       if (st.type === 'imprevisto' && !T.type && (p.repeat || (p.date && p.date > t))) { st.type = 'tarefa'; ch = true; }
       if (!T.dur && p.dur && st.dur !== p.dur) { st.dur = p.dur; ch = true; }
@@ -333,10 +395,32 @@ const Capture = {
     });
     m.el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.hasAttribute('data-outro')) { st.outro = !st.outro; paint(); $('[data-outro]').focus({ preventScroll: true }); return; }
-      if (b.dataset.type && Capture.OUTROS[b.dataset.type]) { const txt = ta.value.trim(), p = Capture.parse(txt, t); m.close(); Capture.OUTROS[b.dataset.type](k, txt, p); return; }
+      if (b.hasAttribute('data-voz')) { b.disabled = true; gravarJa(); return; }
+      if (b.hasAttribute('data-parar')) { b.disabled = true; q.parar(); return; }
+      if (b.hasAttribute('data-solta')) { st.foi = true; q.soltar(k, ta.value.trim()); m.close(true); App.render(); UI.toast('Gravando. A barra vermelha leva de volta à gravação.'); return; }
+      if (b.hasAttribute('data-larga')) { UI.confirm('Descartar este áudio? Ele não vai ser transcrito nem guardado.', () => q.descartarGravacao(), { danger: true, okLabel: 'Descartar' }); return; }
+      if (b.hasAttribute('data-add')) {
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.multiple = true; inp.style.display = 'none';   // sem "accept": o Android abre o gerenciador de arquivos (não só câmera/gravador)
+        document.body.appendChild(inp);
+        inp.addEventListener('change', () => { const l = [...inp.files || []]; inp.remove(); if (l.length) { subir(); q.addArquivos(l); } });
+        inp.click(); return;
+      }
+      if (b.hasAttribute('data-junta')) { subir(); ta.focus(); return; }
+      if (b.dataset.rm !== undefined) { q.tirar(+b.dataset.rm); return; }
+      if (b.dataset.mv !== undefined) {
+        const i = +b.dataset.mv, d = +b.dataset.d; q.mover(i, d);
+        const f = $(`[data-mv="${i + d}"][data-d="${d}"]:not(:disabled)`) || $(`[data-mv="${i + d}"]:not(:disabled)`); if (f) f.focus({ preventScroll: true });
+        return;
+      }
+      if (b.hasAttribute('data-chave')) {   // o que já foi escrito ou falado não se perde
+        const ir = () => Actions.cfgJump({ id: 'ia' });
+        if (!q.vazia()) { mandar(b, () => { ir(); UI.toast('Está guardado em Gravações. É lido quando a chave estiver salva.'); }); return; }
+        const g = Capture.guardarRascunho(ta.value.trim()); st.foi = true; m.close(true); ir(); if (g) UI.toast('O que você escreveu está guardado: volta quando você tocar no +.'); return;
+      }
+      if (b.dataset.sotarefa) { st.soTarefa = true; lido(); ta.focus({ preventScroll: true }); return; }
       if (b.dataset.esc !== undefined) { const [date, time] = b.dataset.esc.split('|'); st.esc = date || time ? { date, time } : null; lido(); ta.focus({ preventScroll: true }); return; }
-      if (b.dataset.type) { st.type = b.dataset.type; st.outro = false; st.touched.type = true; err(''); paint(); ta.focus(); return; }
+      if (b.dataset.type) { st.type = b.dataset.type; st.touched.type = true; err(''); paint(); ta.focus(); return; }
       if (b.hasAttribute('data-reps')) { st.reps = !st.reps; lido(); return; }
       if (b.dataset.rep !== undefined || b.dataset.dia) {
         const x = Capture.destino(ta.value, k, null, st.rep), dias = x.repeatDias || [U.weekday(x.dueDate || t)];
@@ -345,15 +429,16 @@ const Capture = {
       }
       if (b.hasAttribute('data-det')) { st.det = true; paint(); $('#cap-who').focus({ preventScroll: true }); return; }
       if (b.dataset.dur !== undefined) { st.dur = +b.dataset.dur; st.touched.dur = true; paint(); return; }
-      if (b.hasAttribute('data-save')) { const msg = Capture.save(st, ta, k); if (msg) { err(msg); ta.focus(); } else m.close(); return; }
+      if (b.hasAttribute('data-save') && usaIA()) { mandar(b, g => Voz.janela(g.id)); return; }
+      if (b.hasAttribute('data-save') || b.hasAttribute('data-simples')) { const msg = Capture.save(st, ta, k); if (msg) { err(msg); ta.focus(); } else m.close(); return; }
     });
     m.el.addEventListener('input', e => {
       if (e.target.id === 'cap-who') { st.who = e.target.value.trim(); st.touched.who = true; }
       if (e.target.id === 'cap-obs') st.obs = e.target.value;
       if (e.target.id === 'cap-oprio') st.oprio = e.target.value;
     });
-    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('[data-save]').click(); } });
-    setTimeout(() => ta.focus(), 80);
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (usaIA() && !q.vazia() && ta.value.trim()) subir(); else $('[data-save]').click(); } });   // com pilha, Enter junta o texto
+    if (gravar) gravarJa(); else if (!pilha) setTimeout(() => { if (q.vazia()) ta.focus(); }, 80);
     return m;
   },
 
@@ -374,31 +459,48 @@ const Capture = {
       return;
     }
     const r = Capture.ler(title, k, st.esc, st.rep);
-    const x = { id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title: r.titulo, category: 'administrativo', priority: 'media', status: 'pendente', startDate: t, notes: '', description: '', ...r.x };
+    if (!st.soTarefa && r.tipo.kind !== 'tarefa') return Capture.outroTipo(r);
+    const x = { id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title: r.titulo, category: 'administrativo', priority: 'media', status: 'pendente', startDate: t, notes: '', description: r.obs, ...r.x };
     S.tasks.push(x);
     commit();
-    Capture.aviso(x.id, { dueDate: x.dueDate, dueTime: x.dueTime });
+    Capture.aviso(x.id);
   },
 
-  /* Aviso depois de salvar: diz onde a tarefa foi parar, "Desfazer" e Hoje · Amanhã · Sem data (um toque, sem janela).
-     Os botões nunca perdem o que foi escrito: Hoje e Amanhã trocam só o dia e mantêm o horário; "Sem data" tira os dois,
-     mas "Desfazer mudança de dia" (e os outros dois botões) trazem de volta. orig = dia e horário com que a tarefa foi salva.
-     Tarefa que se repete não ganha os botões: trocar o dia mudaria todas as próximas. */
-  aviso(id, orig, mudou) {
-    const achar = () => S.tasks.find(y => y.id === id);
-    const x = achar(); if (!x) return;
-    const t = U.today();
-    const mover = (dueDate, dueTime, m) => { const y = achar(); if (!y) return; y.dueDate = dueDate; y.dueTime = dueTime; commit(); Capture.aviso(id, orig, m); };
-    const nb = x.dueDate >= t && x.dueTime && x.dur ? Cal.batem(x.dueDate, { start: x.dueTime, end: Cal.fimTarefa(x) }).length : 0;
-    const chips = x.repeat ? [] : [['Hoje', t], ['Amanhã', U.addDays(t, 1)], ['Sem data', '']].map(([label, d]) => ({ label, on: x.dueDate === d, onClick: () => mover(d, d ? orig.dueTime : '', true) }));
-    // Tarefa com horário que bate com a rotina: continua avisando e oferecendo reorganizar
-    if (nb) chips.push({ label: 'Reorganizar', onClick: () => { App.ui.agendaDate = x.dueDate; if (App.route !== 'agenda') App.go('agenda'); setTimeout(() => Replan.open(x.dueDate), 200); } });
-    const msg = `${mudou ? 'Mudou para' : 'Tarefa salva:'} ${Capture.onde(x)}${mudou && !x.dueDate && orig.dueTime ? ` (saiu o horário ${orig.dueTime})` : ''}${x.repeat ? ` · ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : ''}.${OPEN(x.status) && x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin() ? ' Esse horário já passou.' : ''}${nb ? ` Bate com ${U.plural(nb, 'atividade', 'atividades')} da rotina.` : ''}`;
-    UI.toast(msg, nb ? 'warn' : 'ok', mudou ? { label: 'Desfazer mudança de dia', feito: `Desfeito: “${x.title}” voltou para ${Capture.onde(orig)}.`, onClick: () => { const y = achar(); if (y) { Object.assign(y, { dueDate: orig.dueDate, dueTime: orig.dueTime }); commit(); } } }
-      : { label: 'Desfazer criação', feito: `Desfeito: “${x.title}” não foi salva.`, onClick: () => {
-      const i = S.tasks.findIndex(y => y.id === id); if (i < 0) return;
-      S.tasks.splice(i, 1); commit();
-    } }, chips);
+  /* Texto que o app reconheceu como reunião, compromisso, imprevisto ou feedback */
+  outroTipo({ tipo: tp, x, obs }) {
+    const now = new Date().toISOString(), t = U.today(), id = U.uid();
+    let msg, tira;
+    if (tp.kind === 'compromisso') {
+      S.events.push({ id, title: tp.titulo, date: x.dueDate, time: x.dueTime, pautas: [], notes: obs, ...(tp.reuniao ? { reuniao: true } : {}), ...(x.responsible ? { participantes: x.responsible } : {}) });
+      msg = `${tp.nome} ${tp.reuniao ? 'salva' : 'salvo'}: ${Capture.onde(x)}.`; tira = () => { S.events = S.events.filter(e => e.id !== id); };
+    } else if (tp.kind === 'imprevisto') {
+      S.occurrences.push({ id, createdAt: now, scheduled: null, title: tp.titulo, description: '', priority: 'urgente', status: tp.feito ? 'concluida' : 'pendente', ...(tp.feito ? { resolvedAt: now } : {}), date: t, time: U.nowTime(), dueDate: '', dueTime: '', responsible: x.responsible, notes: '' });
+      msg = tp.feito ? 'Imprevisto registrado como resolvido.' : 'Imprevisto registrado.'; tira = () => { S.occurrences = S.occurrences.filter(o => o.id !== id); };
+    } else {
+      FB.list().push({ id, createdAt: now, pessoa: tp.pessoa, date: t, tipo: 'feedback', tom: 'neutro', notas: tp.titulo, resumo: tp.titulo, acordos: '' });
+      msg = `Feedback com ${tp.pessoa} registrado.`; tira = () => { S.feedbacks = FB.list().filter(f => f.id !== id); };
+    }
+    commit(); UI.toast(msg, 'ok', { label: 'Desfazer criação', feito: 'Desfeito.', onClick: () => { tira(); commit(); } });
+  },
+  /* Trocar o tipo de algo já salvo (campo "Tipo" na edição). O que saiu de um áudio continua ligado a ele */
+  TIPOS: [['tarefa', 'Tarefa'], ['compromisso', 'Compromisso'], ['imprevisto', 'Imprevisto']],
+  trocarTipo(de, id, para) {
+    const lista = { tarefa: 'tasks', compromisso: 'events', imprevisto: 'occurrences' }, o = S[lista[de]].find(y => y.id === id); if (!o || de === para) return;
+    const now = new Date().toISOString(), t = U.today(), dia = o.dueDate || (de === 'tarefa' ? '' : o.date) || '', hora = o.dueTime || (de === 'tarefa' ? '' : o.time) || '';
+    const base = { id: U.uid(), title: o.title, ...(o.audioId ? { audioId: o.audioId, audioItem: o.audioItem } : {}) }, obs = [o.description, o.notes].filter(Boolean).join('\n'), quem = o.responsible || o.participantes || '';
+    if (de === 'imprevisto' && o.scheduled && S.days[o.scheduled.date]) S.days[o.scheduled.date] = S.days[o.scheduled.date].filter(b => b.id !== o.scheduled.blockId);
+    S[lista[de]] = S[lista[de]].filter(y => y !== o);
+    if (para === 'tarefa') S.tasks.push({ ...base, createdAt: now, completedAt: null, description: obs, notes: '', category: 'administrativo', priority: o.priority || 'media', status: 'pendente', startDate: t, dueDate: dia, dueTime: hora, dur: hora ? 30 : 0, repeat: '', responsible: quem });
+    else if (para === 'compromisso') S.events.push({ ...base, date: dia || t, time: hora, pautas: [], notes: obs, ...(quem ? { participantes: quem } : {}) });
+    else S.occurrences.push({ ...base, createdAt: now, scheduled: null, description: obs, priority: o.priority || 'alta', status: 'pendente', date: t, time: U.nowTime(), dueDate: dia > t ? dia : '', dueTime: '', responsible: quem, notes: '' });
+  },
+
+  /* Aviso depois de salvar: igual para toda tarefa criada. Diz onde ela foi parar e tem só "Desfazer" (mudar o dia: na própria linha) */
+  aviso(id) {
+    const achar = () => S.tasks.find(y => y.id === id), x = achar(); if (!x) return;
+    const t = U.today(), nb = x.dueDate >= t && x.dueTime && x.dur ? Cal.batem(x.dueDate, { start: x.dueTime, end: Cal.fimTarefa(x) }).length : 0;
+    UI.toast(`Tarefa salva: ${Capture.onde(x)}${x.repeat ? ` · ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : ''}.${x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin() ? ' Esse horário já passou.' : ''}${nb ? ' Bate com a rotina.' : ''}`, nb ? 'warn' : 'ok',
+      { label: 'Desfazer criação', feito: `Desfeito: “${x.title}” não foi salva.`, onClick: () => { const i = S.tasks.findIndex(y => y.id === id); if (i >= 0) { S.tasks.splice(i, 1); commit(); } } });
   },
 
   /* Como o dia fica se algo ocupar das "s" às "e" (minutos): só calcula. Entram as atividades da rotina e as tarefas com horário que ainda

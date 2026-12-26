@@ -1,29 +1,37 @@
 'use strict';
-/* Agenda — uma tela só: calendário compacto em cima (semana; "Ver mês" abre o mês inteiro) e, embaixo,
-   o dia escolhido numa lista única por horário: atividades da rotina + reuniões, compromissos e prazos. */
-Views.agenda = {
-  title: 'Agenda', icon: 'clock', nav: 'Agenda',
-  fab: () => ({ act: 'quickAdd', label: 'Adicionar neste dia', data: { k: Agenda.day(), from: 'agenda' } }),
-  render() {
-    const k = Agenda.day(), t = U.today();
-    Cal.sync('agenda', k);
-    const blocks = D.dayBlocks(k);
-    const conflicts = D.conflicts(blocks);
+/* Linha do tempo do dia (rotina, compromissos e Google por horário) e as ações da rotina.
+   A Agenda deixou de ser tela: em Hoje ela é o modo "Horários" (a mesma lista, com o tamanho de cada coisa no dia); nos outros dias, a "Rotina do dia" em Tarefas → Mês. */
+const Agenda = {
+  /* Dia em que as ações da rotina mexem: o escolhido em Tarefas → Mês; nas outras telas, hoje */
+  day() { return App.route === 'tarefas' && Views.tarefas.aba() === 'mes' ? Cal.st().sel : U.today(); },
+  /* Abre o dia por horário: hoje, na tela Hoje; outro dia, em Tarefas → Mês (atalhos, widgets, avisos e links antigos) */
+  abrir(k = U.today()) {
+    if (k === U.today()) { App.ui.hjTl = true; App.go('dashboard'); return; }
+    const s = Cal.st(); s.sel = s.anchor = k;
+    Object.assign(App.ui, { tkAba: 'mes', mesRot: true, rolar: 'mes-dia' }); App.go('tarefas');
+  },
+  /* dia: o que a tela Hoje já separou (Views.dashboard.dia): só o que falta, com nome e botões, igual à lista.
+     Sem ele (Rotina do dia, em Mês): a rotina inteira, e o que já está na lista logo acima entra só como horário ocupado */
+  linhaTempo(k, { dia = null } = {}) {
+    const t = U.today();
+    const todos = D.dayBlocks(k), blocks = dia ? dia.hora.filter(i => ['imprevisto', 'exemplo'].includes(i.tipo)).map(i => i.x) : todos;
+    const conflicts = D.conflicts(todos);
     // Tarefa com horário e duração ocupa o horário: marca o que bate com a rotina
     const ocup = Cal.ocupados(k), bate = new Map(ocup.map(o => [o.id, Cal.batem(k, o)]));
     const blocosBatendo = new Set([...bate.values()].flat().map(b => b.id));
     const nBate = [...bate.values()].filter(l => l.length).length;
     const prog = D.progress(k);
-    const late = blocks.filter(b => D.blockLate(b, k));
-    const items = Cal.itemsOn(k);
-    const d = U.parse(k), wd = U.WD[d.getDay()];
-    const when = k === t ? 'Hoje' : k === U.addDays(t, 1) ? 'Amanhã' : k === U.addDays(t, -1) ? 'Ontem' : '';
+    const late = blocks.filter(b => D.blockLate(b, k) && !Occ.aberto(b));
+    // Imprevisto aberto tem o quadro dele no topo de Hoje; aqui só aparece o que tem hora na agenda (a atividade "Imprevisto: …")
+    const items = dia ? [] : Cal.itemsOn(k).filter(i => i.type !== 'imprevisto' && !i.semData);
 
     // Sugestão de design 4: cada atividade ocupa o espaço do tempo que dura (1 px por minuto, entre 54 e 220 px)
     const PX = 1, alto = (s0, e0) => `min-height:${Math.round(Math.max(54, Math.min(220, (e0 - s0) * PX)))}px`;
     const nowM = U.nowMin();
     const linhaAgora = (s0, e0) => `<span class="ag-agora" style="top:${Math.round(Math.max(4, Math.min(96, (nowM - s0) / Math.max(1, e0 - s0) * 100)))}%" aria-hidden="true"></span>`;
     const row = b => {
+      // Imprevisto aberto está em Agora ou no quadro vermelho, com nome e botões: aqui só o horário que ele ocupa
+      if (k === t && Occ.aberto(b)) return `<div class="ag-tar ag-occ" role="button" tabindex="0" data-act="agEdit" data-id="${b.id}" aria-label="${U.esc(`Abrir: ${b.title}`)}"><b>${b.start} – ${b.end}</b><span>imprevisto aberto</span></div>`;
       const c = D.cat(b.category);
       const isLate = D.blockLate(b, k), isNow = D.blockNow(b, k);
       if (D.isBreak(b)) {
@@ -35,7 +43,7 @@ Views.agenda = {
         conflicts.has(b.id) || blocosBatendo.has(b.id) ? '<span class="badge b-yellow">Conflito</span>' : '',
         b.status === 'andamento' && !isNow ? H.status('andamento') : '',
       ].join('');
-      return `<div class="blk st-${b.status} ${isLate ? 'late' : ''} ${isNow ? 'now' : ''} ${b.occurrenceId && OPEN(b.status) ? 'blk-occ' : ''}" style="--c:${c.color};${alto(U.toMin(b.start), U.toMin(b.end))}">${isNow ? linhaAgora(U.toMin(b.start), U.toMin(b.end)) : ''}
+      return `<div class="blk st-${b.status} ${isLate ? 'late' : ''} ${isNow ? 'now' : ''}" style="--c:${c.color};${alto(U.toMin(b.start), U.toMin(b.end))}">${isNow ? linhaAgora(U.toMin(b.start), U.toMin(b.end)) : ''}
         <div class="blk-time"><strong>${b.start}</strong><span>${b.end}</span></div>
         <div class="blk-body" data-act="agEdit" data-id="${b.id}">
           <div class="blk-head"><span class="blk-title">${U.esc(b.title)}${H.demo({ demo: D.exemplo(b) })}</span>${badges}</div>
@@ -49,65 +57,35 @@ Views.agenda = {
         </div>
       </div>`;
     };
-    // Reuniões, compromissos e prazos entram na mesma lista, pela hora
-    const semHora = i => i.semData === 'atrasada' ? ['Era', i.era] : i.semData === 'sem' ? ['Sem', 'data'] : ['reuniao', 'evento', 'google'].includes(i.type) ? ['Dia', 'todo'] : ['Sem', 'hora'];
-    const item = i => `<div class="blk blk-it t-${i.type} ${Cal.feito(i) === 'done' ? 'st-concluida' : Cal.feito(i) === 'ok' ? 'blk-ok' : ''} ${i.late ? 'late' : ''} ${i.run ? 'run' : ''}" style="--c:var(--t-${i.type});${i.time && i.end ? alto(U.toMin(i.time), U.toMin(i.end)) : ''}" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}" data-k="${k}">
-        <div class="blk-time"><strong>${i.time || semHora(i)[0]}</strong>${i.time ? (i.end ? `<span>${i.end}</span>` : '') : `<span>${semHora(i)[1]}</span>`}</div>
-        <div class="blk-body"><div class="blk-head"><span class="blk-title">${U.esc(i.label)}${H.demo(i)}</span>${(i.task || i.prevista) && (bate.get(i.id) || []).length ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>
-          <small class="blk-kind">${Cal.sub(i, true)}</small></div>
-        <div class="blk-actions">${i.task ? Cal.check(i) : U.icon('right', 16)}</div></div>`;
-    // Com horário: em ordem, com o tempo livre entre um e outro proporcional; sem horário: num grupo compacto em cima
-    const semHoraL = [...items.filter(i => !i.time && !i.done), ...items.filter(i => !i.time && i.done)];
+    // O que já está na lista da tela entra só como horário ocupado, sem o nome: senão a mesma tarefa apareceria duas vezes
+    const ocupado = i => `<div class="ag-tar" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}" data-k="${k}" aria-label="${U.esc(`Abrir: ${i.label}`)}"><b>${i.time}${i.end ? ' – ' + i.end : ''}</b><span>${i.prevista ? 'tarefa prevista' : Cal.TYPES[i.type].toLowerCase()} da lista</span>${(bate.get(i.id) || []).length ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>`;
+    // Com horário: em ordem, com o tempo livre entre um e outro proporcional
     const comHora = [
       ...blocks.map(b => ({ s: U.toMin(b.start), e: U.toMin(b.end), h: row(b) })),
-      ...items.filter(i => i.time).map(i => ({ s: U.toMin(i.time), e: i.end ? U.toMin(i.end) : U.toMin(i.time) + 30, h: item(i) })),
+      ...items.filter(i => i.time).map(i => ({ s: U.toMin(i.time), e: i.end ? U.toMin(i.end) : U.toMin(i.time) + 30, h: ocupado(i) })),
+      ...(dia ? dia.hora.filter(i => !['imprevisto', 'exemplo'].includes(i.tipo)) : []).map(i => ({ s: i.s, e: i.e, h: `<div class="ag-it" style="${alto(i.s, i.e)}">${Views.dashboard.linha(i)}${(bate.get(i.x.id) || []).length || i.tipo === 'rotina' && (conflicts.has(i.x.id) || blocosBatendo.has(i.x.id)) ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>` })),
     ].map((x, n) => ({ ...x, n })).sort((a, b) => a.s - b.s || a.n - b.n);
     let fim = null; const partes = [];
     for (const x of comHora) {
-      if (fim !== null && x.s - fim >= 15) {
+      if (fim !== null && x.s - fim >= 15 && !(dia && x.s <= nowM)) {   // em Hoje, o que já passou não vira "livre"
         const temAgora = k === t && nowM >= fim && nowM < x.s;
         partes.push(`<div class="ag-livre" style="height:${Math.round(Math.max(26, Math.min(90, (x.s - fim) * .6)))}px">${temAgora ? linhaAgora(fim, x.s) : ''}<span>livre · ${U.fmtDur(x.s - fim)}</span></div>`);
       }
       partes.push(x.h); fim = Math.max(fim ?? 0, x.e);
     }
-    const nAtr = semHoraL.filter(i => i.semData === 'atrasada').length;
-    const listaSem = semHoraL.length ? `<div class="ag-semhora"><div class="ag-semhora-h">${U.plural(semHoraL.length, 'item sem horário', 'itens sem horário')}${nAtr ? ` · <span class="c-red">${U.plural(nAtr, 'atrasado', 'atrasados')}</span>` : ''}</div>${semHoraL.map(item).join('')}</div>` : '';
-    const list = [listaSem, ...partes, Cal.semDataLinha(k)].filter(Boolean);
-    const breakOk = (S.settings.breakMode || 'fixo') === 'flexivel' && k >= t && !blocks.some(b => D.isBreak(b) && b.status !== 'cancelada');
-    const summary = !prog.total ? (blocks.some(D.exemplo) ? 'Na rotina, só a atividade de exemplo' : D.isWorkday(k) ? 'Nenhuma atividade na rotina deste dia' : items.length ? '' : 'Dia de folga')
-      : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`
-    const abertas = items.filter(i => (i.task || i.prevista) && !i.done).length;
-    const resumo = [summary, abertas && U.plural(abertas, 'tarefa a fazer', 'tarefas a fazer')].filter(Boolean).join(' · ');
-
-    return `
-    ${Occ.painel()}
-    ${GCal.aviso()}
-    <section class="card cal-card ag-cal">${Cal.render('agenda')}</section>
-
-    <section class="ag-day">
-      <div class="ag-head">
-        <div class="ag-head-t">
-          <small class="muted">${when ? `${when} · ` : ''}${wd}</small>
-          <h2>${d.getDate()} de ${U.MONTHS[d.getMonth()].toLowerCase()}</h2>
-          <p class="muted small">${resumo}</p>
-        </div>
-        <span class="grow"></span>
-        <div class="ag-btns">
-          ${breakOk ? `<button class="btn sm ghost" data-act="agBreak">${U.icon('pause', 16)} ${k === t ? 'Intervalo agora' : 'Intervalo'}</button>` : ''}
-          ${blocks.length ? `<button class="btn sm ghost" data-act="agMenu" aria-label="Reorganizar o dia">${U.icon('more', 16)} Reorganizar</button>` : ''}
-        </div>
+    const list = partes;
+    const breakOk = (S.settings.breakMode || 'fixo') === 'flexivel' && k >= t && !todos.some(b => D.isBreak(b) && b.status !== 'cancelada');
+    const resumo = dia ? '' : !prog.total ? (blocks.some(D.exemplo) ? 'Na rotina, só a atividade de exemplo' : 'Nenhuma atividade na rotina') : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`;
+    return `<div class="ag-day">
+      <div class="ag-btns">${resumo ? `<p class="muted small">${resumo}</p>` : ''}
+        ${breakOk ? `<button class="btn sm ghost" data-act="agBreak">${U.icon('pause', 16)} ${k === t ? 'Fazer intervalo' : 'Intervalo'}</button>` : ''}
+        ${todos.length ? `<button class="btn sm ghost" data-act="agMenu" >${U.icon('more', 16)} Ajustar horários</button>` : ''}
       </div>
-      ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. <button class="link" data-act="replanOpen">Reorganizar</button></span></div>` : ''}
-      ${nBate && k >= t ? `<div class="alert a-yellow ag-bate">${U.icon('clock')} <span>${U.plural(nBate, 'tarefa com horário bate', 'tarefas com horário batem')} com a rotina. <button class="link" data-act="replanOpen">Reorganizar</button> abre espaço: a rotina desvia do horário da tarefa.</span></div>` : ''}
-      <div class="timeline">
-        ${list.length ? list.join('') : H.vazio(D.isWorkday(k) ? 'Dia livre.' : 'Dia de folga.', D.isWorkday(k) ? 'Nada marcado.' : 'Descanse.', `Toque em <strong>+</strong> para adicionar uma tarefa neste dia.${S.routine.length ? '' : ' Para a agenda se montar sozinha todo dia, cadastre sua rotina em <a class="link" href="#config" data-act="cfgJump" data-id="rotina">Configurações → Rotina padrão</a>.'}`)}
-      </div>
-    </section>`;
+      ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. <button class="link" data-act="replanOpen">Ajustar horários</button></span></div>` : ''}
+      ${nBate && k >= t ? `<div class="alert a-yellow ag-bate">${U.icon('clock')} <span>${U.plural(nBate, 'tarefa com horário bate', 'tarefas com horário batem')} com a rotina. <button class="link" data-act="replanOpen">Ajustar horários</button> abre espaço: a rotina desvia do horário da tarefa.</span></div>` : ''}
+      <div class="timeline">${list.length ? list.join('') : `<p class="muted small">Nada com horário neste dia.${S.routine.length ? '' : ' Para a rotina aparecer sozinha todo dia, cadastre em <a class="link" href="#config" data-act="cfgJump" data-id="rotina">Configurações → Rotina padrão</a>.'}</p>`}</div>
+    </div>`;
   },
-};
-
-const Agenda = {
-  day() { return App.ui.agendaDate || U.today(); },
   /* Horários livres de um dia para encaixar uma tarefa de "dur" minutos (pedido do usuário: toda tarefa entra na agenda).
      Ocupado de verdade: outras tarefas com horário, compromissos/reuniões, intervalo e atividades com horário fixo.
      Primeiro vêm os horários sem nada (nem rotina); depois os que caem sobre uma atividade da rotina (que pode ser reorganizada).
@@ -151,7 +129,7 @@ const Agenda = {
       { name: 'category', label: 'Categoria', type: 'select', options: H.catOptions(), value: b.category, half: true },
       { name: 'priority', label: 'Prioridade', type: 'select', options: H.prioOptions(), value: b.priority || 'media', half: true },
       { name: 'status', label: 'Status', type: 'select', options: H.statusOptions(), value: b.status || 'pendente', half: true },
-      { name: 'fixed', label: 'Horário fixo (não é deslocado na reorganização)', type: 'checkbox', value: b.fixed, half: true },
+      { name: 'fixed', label: 'Horário fixo (não muda ao ajustar horários)', type: 'checkbox', value: b.fixed, half: true },
       { name: 'notes', label: 'Observações', type: 'textarea', value: b.notes },
       { name: 'reflow', label: 'Se houver sobreposição, deslocar as atividades seguintes (mantém o intervalo e a ordem)', type: 'checkbox', value: true },
     ];
@@ -178,7 +156,7 @@ const Agenda = {
         { name: 'date', label: 'Data', type: 'date', value: date, required: true, half: true },
         { name: 'start', label: 'Início', type: 'time', value: start, required: true, half: true },
         { name: 'duration', label: 'Duração (minutos)', type: 'number', value: 30, min: 5, step: 5, required: true, half: true },
-        { name: 'mode', label: 'Como reorganizar o dia', type: 'radio', value: 'deslocar', options: [['deslocar', 'Deslocar as atividades seguintes (mantém a ordem e o intervalo)'], ['encaixar', 'Apenas encaixar (as demais ficam como estão; pode gerar conflito)']] },
+        { name: 'mode', label: 'Como ajustar o dia', type: 'radio', value: 'deslocar', options: [['deslocar', 'Deslocar as atividades seguintes (mantém a ordem e o intervalo)'], ['encaixar', 'Apenas encaixar (as demais ficam como estão; pode gerar conflito)']] },
       ],
       validate: v => (!v.duration || v.duration < 5) ? 'Informe uma duração de pelo menos 5 minutos.' : null,
       onSubmit(v) {
@@ -189,7 +167,7 @@ const Agenda = {
         occ.scheduled = { date: v.date, blockId: b.id };
         const r = v.mode === 'deslocar' ? Capture.empurrar(v.date, U.toMin(b.start), U.toMin(b.end), b.id) : null;
         commit();
-        UI.toast(`Encaixado em ${U.fmtShort(v.date)} às ${v.start}.${r ? ' ' + r.texto : ''}`, 'ok', { label: 'Ver agenda', onClick: () => { App.ui.agendaDate = v.date; location.hash = '#agenda'; App.render(); } });
+        UI.toast(`Encaixado em ${U.fmtShort(v.date)} às ${v.start}.${r ? ' ' + r.texto : ''}`, 'ok', { label: 'Ver agenda', onClick: () => Agenda.abrir(v.date) });
       },
     });
   },
@@ -217,12 +195,12 @@ const Agenda = {
 };
 
 Object.assign(Actions, {
-  agShift({ n }) { n = Number(n); App.ui.agendaDate = n === 0 ? U.today() : U.addDays(Agenda.day(), n); App.render(); },
   agStatus({ id, s }) {
     const k = Agenda.day(); const b = D.findBlock(k, id); if (!b) return;
-    b.status = s;
+    const antes = b.status; b.status = s;
     if (s === 'andamento') D.ensureDay(k).forEach(x => { if (x !== b && x.status === 'andamento' && !D.isBreak(x)) x.status = 'pendente'; });
     commit();
+    if (s === 'concluida' && antes !== s) UI.toast(`“${b.title}” concluída.`, 'ok', { label: 'Desfazer conclusão', onClick: () => { const y = D.findBlock(k, id); if (y) { y.status = antes; commit(); } } });
   },
   agNew(d = {}) {
     const k = Agenda.day();
@@ -302,8 +280,8 @@ Object.assign(Actions, {
   agMenu() {
     const k = Agenda.day();
     const late = D.dayBlocks(k).filter(b => D.blockLate(b, k));
-    UI.sheet('Reorganizar o dia', [
-      { label: 'Reorganizar meu dia', hint: 'Refaz os horários do que falta, em sequência (com prévia)', icon: 'timeline', onClick: () => Replan.open(k) },
+    UI.sheet('Ajustar horários', [
+      { label: 'Ajustar o que falta', hint: 'Refaz os horários em sequência, a partir de agora (mostra antes de mudar)', icon: 'timeline', onClick: () => Replan.open(k) },
       { label: `Mover atrasadas para o próximo dia útil (${late.length})`, hint: 'Mantém o horário original no novo dia', icon: 'arrow', onClick: () => { if (!late.length) return UI.toast('Não há atividades atrasadas.', 'warn'); const to = D.nextWorkday(k); late.forEach(b => D.moveBlock(k, b.id, to)); commit(); UI.toast(`${U.plural(late.length, 'atividade movida', 'atividades movidas')} para ${U.fmtShort(to)}.`); } },
       { label: 'Encaixar um imprevisto', icon: 'alert', onClick: () => Actions.agImprevisto() },
       { sep: true },

@@ -75,7 +75,7 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   check(await p.evaluate(async () => { Native.P().Widget.salvar = async () => { throw new Error('x'); }; Widget.enviar(); delete Native.P().Widget; Store.save(); return true; }), 'APK antigo sem o widget, ou erro nele, não atrapalha o app');
 
   console.log('[3] Toque no widget');
-  await p.evaluate(() => { location.hash = '#tarefas'; App.ui.agendaDate = '2026-11-20'; }); await p.waitForTimeout(200);
+  await p.evaluate(() => { location.hash = '#tarefas'; App.ui.tkAba = 'mes'; }); await p.waitForTimeout(200);
   await p.evaluate(() => window.__fire('appUrlOpen', { url: 'https://exemplo.com/agenda' })); await p.waitForTimeout(150);
   check(await p.evaluate(() => App.route) === 'tarefas', 'outro endereço é ignorado');
   await p.evaluate(() => Capture.open()); await p.waitForTimeout(300);
@@ -83,14 +83,14 @@ let pass = 0, fail = 0; const check = (c, m) => { if (c) { pass++; console.log('
   check(await p.evaluate(() => App.route) === 'tarefas' && await p.locator('.modal-wrap').count() === 1, 'com uma anotação aberta, não perde o que está escrito');
   await p.keyboard.press('Escape'); await p.clock.runFor(800); await p.waitForTimeout(200);
   await p.evaluate(() => window.__fire('appUrlOpen', { url: 'flowfire://agenda' })); await p.waitForTimeout(200);
-  check(await p.evaluate(() => App.route === 'agenda' && App.ui.agendaDate === U.today()), 'app aberto: vai para a Agenda de hoje');
+  check(await p.evaluate(() => App.route === 'dashboard' && App.ui.hjTl), 'app aberto: abre a linha do tempo de Hoje');
   await p.evaluate(() => window.__fire('appUrlOpen', { url: 'flowfire://dia/2026-12-01' })); await p.waitForTimeout(200);
   check(await p.locator('.in-tab.active').textContent() === 'Mês' && await p.locator('.calx-d.sel[data-k="2026-12-01"]').count() === 1, 'toque num dia do mês: abre a aba Mês nele');
   await p.evaluate(() => window.__fire('appUrlOpen', { url: 'flowfire://dia/2026-13-45' })); await p.waitForTimeout(150);
   check(await p.evaluate(() => Cal.st('home').sel) === '2026-12-01', 'dia que não existe é ignorado');
   check(p.errs.length === 0, 'sem erros na página' + (p.errs[0] ? ': ' + p.errs[0] : ''));
   const f = await nova('gestao-rotina-teste.html', 'flowfire://agenda');
-  check(await f.p.evaluate(() => App.route) === 'agenda', 'app fechado: abre direto na Agenda');
+  check(await f.p.evaluate(() => App.route) === 'dashboard' && await f.p.locator('.timeline').count() === 1, 'app fechado: abre direto na linha do tempo de Hoje');
   check(ctx.github === 1 && !f.ctx.github && await f.p.evaluate(() => !Updater.info), 'o APK de teste não oferece o oficial como atualização; o oficial continua conferindo');
 
   console.log('[4] Cores iguais às do app');

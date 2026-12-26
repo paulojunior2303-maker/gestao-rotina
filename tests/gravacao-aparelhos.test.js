@@ -22,8 +22,8 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   const g = (p, i = 0) => p.evaluate(i => { const x = S.gravacoes[i]; return x && { status: x.status, vazia: !!x.vazia, resumo: x.resumo, st: x.partes.map(y => y.st).join() }; }, i);
   const processar = p => p.evaluate(() => Gravador.processar());
   const abrir = async p => { await p.reload(); await W(p, 1500); await processar(p); await W(p, 1800); };   // 1,8 s: o que mudou aqui já subiu
-  const gravar = async p => { await p.evaluate(() => { Gravador.SEG_MS = 3000; Gravador.SLICE_MS = 500; Gravador.start({ tipo: 'reuniao' }); }); await W(p, 1500); };
-  const encerrar = async p => { await p.click(`${M} [data-stop]`); await p.click(`${M} button:has-text("Descrever depois")`); await W(p, 300); };
+  const gravar = async p => { await p.evaluate(() => { Gravador.SEG_MS = 3000; Gravador.SLICE_MS = 500; Gravador.start().then(g => { delete g.pilha; g.tipo = 'reuniao'; App.render(); }); }); await W(p, 1500); };
+  const encerrar = async p => { await p.click('.gv-bar'); await p.click(`${M} [data-stop]`); await W(p, 600); await p.evaluate(() => Voz.j && Voz.j.m.close()); await W(p, 300); };
 
   const iaCel = { fora: true }, iaPc = {};
   const cel = await aparelho(iaCel), pc = await aparelho(iaPc);

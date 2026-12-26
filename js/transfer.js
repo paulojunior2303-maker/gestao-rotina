@@ -104,7 +104,7 @@ const Transfer = {
         <ol class="steps">
           <li>Toque em <strong>Copiar código</strong>${canShare ? ' ou <strong>Enviar código</strong>' : ''}.</li>
           <li>Mande o código para você mesmo, por exemplo pelo WhatsApp (conversa “Você”), e-mail ou Google Keep.</li>
-          <li>Na outra versão (site ou outro celular), abra <strong>Configurações → Dados → Receber dados</strong>, cole o código e confirme.</li>
+          <li>Na outra versão (site ou outro celular), abra <strong>Configurações → Cópia de segurança → Receber dados</strong>, cole o código e confirme.</li>
         </ol>
         <p class="muted small">Contém ${U.esc(this.summary(S))} · ${kb} KB.${big ? ' <strong>O código é grande:</strong> se o WhatsApp cortar a mensagem, use e-mail ou o arquivo de backup.' : ''}</p>
         <textarea class="code-box" readonly rows="4">${U.esc(code)}</textarea>`,
@@ -113,7 +113,7 @@ const Transfer = {
     const box = m.el.querySelector('.code-box');
     box.addEventListener('focus', () => box.select());
     m.el.querySelector('[data-copy]').onclick = async () => {
-      if (await this.copyText(code)) UI.toast('Código copiado. Cole na outra versão em Configurações → Dados → Receber dados.');
+      if (await this.copyText(code)) UI.toast('Código copiado. Cole na outra versão em Configurações → Cópia de segurança → Receber dados.');
       else { box.focus(); box.select(); UI.toast('Não foi possível copiar sozinho: o texto está selecionado. Use “Copiar” do teclado.', 'warn'); }
     };
     const sh = m.el.querySelector('[data-share]');

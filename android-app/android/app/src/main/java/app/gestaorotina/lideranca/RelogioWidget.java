@@ -19,7 +19,7 @@ import java.util.Locale;
 
 /**
  * Widget "Relógio da agenda" (issue #2, Fase 7): o relógio do expediente e o que falta hoje, na tela inicial do celular.
- * Só leitura: o toque abre a Agenda. Funciona com o app fechado e sem internet, com o resumo guardado por WidgetDados.
+ * Só leitura: o toque abre a linha do tempo de Hoje. Funciona com o app fechado e sem internet, com o resumo guardado por WidgetDados.
  */
 public class RelogioWidget extends AppWidgetProvider {
     private static final String TIQUE = "app.gestaorotina.lideranca.WIDGET_TIQUE";

@@ -34,9 +34,9 @@ const PASSOS = {
     await dorme(3000);
     return js('!!Widget.plugin() && Widget.timer === null');
   },
-  async agenda(js) { await dorme(2500); const ok = await js("App.route === 'agenda' && App.ui.agendaDate === U.today()"); await js("location.hash = '#tarefas'"); await dorme(800); return ok; },
-  async 'agenda-aberta'(js) { await dorme(1500); return js("App.route === 'agenda'"); },
-  async dia(js) { await dorme(1500); return js("App.route === 'dashboard' && Views.dashboard.aba() === 'mes' && Cal.st('home').sel === '2026-11-20'"); },
+  async agenda(js) { await dorme(2500); const ok = await js("App.route === 'dashboard' && App.ui.hjTl === true && !!document.querySelector('.timeline')"); await js("location.hash = '#tarefas'"); await dorme(800); return ok; },
+  async 'agenda-aberta'(js) { await dorme(1500); return js("App.route === 'dashboard' && App.ui.hjTl === true"); },
+  async dia(js) { await dorme(1500); return js("App.route === 'tarefas' && App.ui.tkAba === 'mes' && Cal.st().sel === '2026-11-20'"); },
 };
 (async () => {
   const p = process.argv[2], { js, fim } = await conectar();

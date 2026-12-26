@@ -51,7 +51,7 @@ const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleW
   const mi = await p.evaluate(() => [IA.mimeIA('audio/mp4;codecs=mp4a.40.2'), IA.mimeIA('audio/mp4'), IA.mimeIA('audio/webm;codecs=opus'), IA.mimeIA('audio/ogg')]);
   check(mi[0] === 'audio/mp4' && mi[1] === 'audio/mp4' && mi[2] === 'audio/webm;codecs=opus' && mi[3] === 'audio/ogg', 'áudio do iPhone (MP4) vai para a IA com o tipo certo; os outros não mudam');
   await p.evaluate(() => { location.hash = '#guia'; }); await p.waitForTimeout(300);
-  check((await p.textContent('.view')).includes('No iPhone'), 'Guia de uso explica como usar no iPhone');
+  check((await p.textContent('.view')).includes('No iPhone'), 'Como funciona explica como usar no iPhone');
   const w = await p.evaluate(() => document.documentElement.scrollWidth);
   check(w <= 393, `cabe na largura do iPhone (${w}px)`);
   check(!errs.length, 'sem erros' + (errs.length ? ': ' + errs.join(' | ') : ''));

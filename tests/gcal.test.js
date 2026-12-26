@@ -16,7 +16,7 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   const tk = (id, title, o = {}) => ({ id, title, status: 'pendente', priority: 'media', category: 'equipe', createdAt: AGORA, dueDate: '', dueTime: '', ...o });
   const add = (p, ...l) => p.evaluate(l => { S.tasks.push(...l); commit(); }, l);
   const sinc = async p => { await p.evaluate(() => GCal.sync()); await W(p, 100); };
-  const cfg = async p => { await p.evaluate(() => { App.go('mais'); }); await W(p, 150); await p.evaluate(() => Actions.cfgJump({ id: 'gcal' })); await W(p); };
+  const cfg = async p => { await p.evaluate(() => { App.go('gravacoes'); }); await W(p, 150); await p.evaluate(() => Actions.cfgJump({ id: 'gcal' })); await W(p); };
   const titulos = () => G.doApp().map(e => e.summary).join('|');
 
   console.log('\n[1] Ligar');
@@ -28,7 +28,7 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   await W(p, 6000 / 10);
   check(G.g.calls.length === 0, 'desligado: nada vai para o Google');
   await cfg(p);
-  check(/Desligado/.test(await p.textContent('#cfg-gcal .cfg-g-h')) && await p.locator('#cfg-gcal [data-act=gcLigar]').isVisible(), 'Configurações → Google tem "Google Calendar", desligado');
+  check(/Desligado/.test(await p.textContent('#cfg-gcal h3')) && await p.locator('#cfg-gcal [data-act=gcLigar]').isVisible(), 'Configurações tem "Google Calendar", desligado');
   await p.evaluate(() => { window.__gisNega = true; }); await p.tap('[data-act=gcLigar]'); await W(p);
   check(!(await p.evaluate(() => GCal.ligado())) && G.g.calls.length === 0, 'fechar a janela do Google deixa desligado');
   await p.evaluate(() => { window.__gisNega = false; window.__gisFalta = true; }); await p.tap('[data-act=gcLigar]'); await W(p);
@@ -45,7 +45,7 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   check(e[2].end.dateTime.startsWith('2026-11-13T08:30') && e[0].end.dateTime.startsWith('2026-11-12T00:15'), 'sem duração vale 30 min, mesmo passando da meia-noite');
   check(!/reservad/.test(JSON.stringify(e)), 'observações e anotações não saem do app');
   check(e.every(x => x.reminders && x.reminders.useDefault === false), 'sem aviso repetido: quem lembra é o app');
-  check(/Ligado/.test(await p.textContent('#cfg-gcal .cfg-g-h')), 'a linha mostra que está ligado');
+  check(/Ligado/.test(await p.textContent('#cfg-gcal h3')), 'a linha mostra que está ligado');
   await p.screenshot({ path: OUT + '/gcal-1-config.png' });
 
   console.log('\n[3] Mudanças');
@@ -149,10 +149,10 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   check(await p.evaluate(() => Cal.itemsOn('2026-11-11').filter(i => i.label === 'Tarefa minha').length) === 1, 'o que o app enviou não volta repetido');
   check(await p.evaluate(() => !JSON.stringify(S).includes('Dentista') && !JSON.stringify(Fire.split(S)).includes('Dentista')), 'os eventos do Google não entram nos dados, na conta nem no backup');
   await p.evaluate(() => App.go('dashboard')); await W(p);
-  check(/Próxima[\s\S]*Dentista/.test(await p.textContent('.hj-agora')) && (await p.textContent('.hj-lista')).includes('<img'), 'Hoje: o próximo compromisso pode ser do Google');
+  check(/Próxima[\s\S]*Dentista/.test(await p.textContent('.task.prox')) && (await p.textContent('.hj-lista')).includes('<img'), 'Hoje: o próximo compromisso pode ser do Google');
   check(!(await p.evaluate(() => window.__xss)), 'texto vindo do Google nunca vira código');
   await p.screenshot({ path: OUT + '/gcal-2-hoje.png' });
-  await p.tap('.hj-agora [data-act=gcView]'); await W(p);
+  await p.tap('.task.prox [data-act=gcView]'); await W(p);
   check(/Dentista[\s\S]*10:00[\s\S]*11:30[\s\S]*Rua <b>A<\/b>/.test(await p.textContent(M)) && /google\.com\/calendar/.test(await p.getAttribute(`${M} a[target=_blank]`, 'href')), 'tocar abre os detalhes, com "Abrir no Google"');
   check(await p.locator(`${M} input, ${M} [data-ed]`).count() === 0, 'só leitura: não dá para editar daqui');
   await p.keyboard.press('Escape'); await W(p);
@@ -164,7 +164,7 @@ const AGORA = '2026-11-11T09:00:00-03:00';   // quarta-feira
   const lv = await p.evaluate(() => Agenda.livres('2026-11-11', 30, { max: 99 }).map(x => x.h));
   check(!lv.includes('10:00') && !lv.includes('11:15') && lv.includes('11:30') && lv.includes('16:00'), 'horário ocupado no Google não é sugerido como livre; evento marcado como "livre" não atrapalha');
   check(await p.evaluate(() => { S.days[U.today()] = [{ id: 'b1', title: 'Rotina', start: '10:00', end: '10:30', category: 'equipe', priority: 'media', status: 'pendente' }]; return Replan.plan(U.today(), { from: 600 })[0].start; }) === '11:30', 'Reorganizar desvia dos eventos do Google');
-  await p.evaluate(() => { App.go('dashboard'); Actions.inTab({ v: 'mes' }); }); await W(p);
+  await p.evaluate(() => { const s = Cal.st(); s.sel = s.anchor = '2026-11-12'; App.ui.tkAba = 'mes'; App.go('tarefas'); }); await W(p);
   check(await p.locator('.calx-d.today .calx-dots').evaluate(e => e.children.length) > 0 && /Google ·/.test(await p.textContent('.calx-day')), 'Mês: conta na carga do dia e diz que é do Google');
   await p.screenshot({ path: OUT + '/gcal-4-mes.png', fullPage: true });
   await cfg(p);

@@ -14,7 +14,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[1] Primeiro aparelho: entra e envia os dados');
   const A = await device('A');
   await useRoutine12(A);
-  await A.evaluate(() => { S.tasks.push({ id: 'a1', title: 'Tarefa do celular', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() }); commit(); location.hash = '#config'; });
+  await A.evaluate(() => { S.tasks.push({ id: 'a1', title: 'Tarefa do celular', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() }); commit(); App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); });
   await W(A);
   check(await A.locator('#cfg-conta [data-act=fireEntrar]').count() === 1, 'Configurações → Conta FlowFire com "Entrar com Google"');
   await A.click('[data-act=fireEntrar]'); await W(A, 800);
@@ -25,7 +25,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
 
   console.log('\n[2] Segundo aparelho (vazio): entra e recebe tudo');
   const B = await device('B');
-  await B.evaluate(() => { location.hash = '#config'; }); await W(B);
+  await B.evaluate(() => { App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }); await W(B);
   await B.click('[data-act=fireEntrar]'); await W(B, 800);
   check(await titles(B) === 'Tarefa do celular' && await B.evaluate(() => S.routine.length) === 12, 'aparelho novo recebe as tarefas e a rotina da nuvem');
 
@@ -41,7 +41,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
 
   console.log('\n[4] Aparelho com dados diferentes: pergunta, e o padrão é juntar');
   const C = await device('C');
-  await C.evaluate(() => { S.tasks.push({ id: 'c1', title: 'Tarefa só do computador', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() }); commit(); location.hash = '#config'; });
+  await C.evaluate(() => { S.tasks.push({ id: 'c1', title: 'Tarefa só do computador', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() }); commit(); App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); });
   await W(C);
   await C.click('[data-act=fireEntrar]'); await W(C, 800);
   check(await C.locator('.modal-wrap.open .btn.primary[data-juntar]').count() === 1, 'mostra "Juntar os dados", com juntar em destaque');
@@ -51,7 +51,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
 
   check((await C.evaluate(async () => (await Copias.ler((await Copias.listar()).find(x => x.motivo === 'juntar').id)).tasks[0].title)) === 'Tarefa só do computador', 'a versão que saiu fica nas cópias de segurança');
   const E = await device('E');
-  await E.evaluate(t => { S.tasks.push(t); S.settings.technicians.push({ id: 'p9', name: 'Pessoa do E' }); S.settings.workStart = '05:00'; commit(); location.hash = '#config'; }, { id: 'e1', title: 'Tarefa do E', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() });
+  await E.evaluate(t => { S.tasks.push(t); S.settings.technicians.push({ id: 'p9', name: 'Pessoa do E' }); S.settings.workStart = '05:00'; commit(); App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }, { id: 'e1', title: 'Tarefa do E', status: 'pendente', priority: 'media', category: 'equipe', createdAt: new Date().toISOString() });
   await W(E); await E.click('[data-act=fireEntrar]'); await W(E, 800);
   await E.click('.modal-wrap.open [data-juntar]'); await W(E, 1000);
   check(await titles(E) === 'Cobrar relatório|Tarefa do E|Tarefa do celular' && nuvem.u1.tasks.v.includes('Tarefa do E'), '"Juntar os dois" fica com as tarefas dos dois lados e sobe o resultado');
@@ -62,7 +62,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   console.log('\n[5] Sair e reabrir');
   await C.reload(); await W(C, 1200);
   check(await C.evaluate(() => Fire.connected()) && (await C.evaluate(() => S.tasks.length)) === 2, 'ao reabrir, continua conectado e sincronizado');
-  await C.evaluate(() => { location.hash = '#config'; }); await W(C);
+  await C.evaluate(() => { App.ui.cfgOpen = { dados: true }; location.hash = '#config'; App.render(); }); await W(C);
   await C.click('[data-act=fireSair]'); await C.click('.modal-wrap.open [data-yes]'); await W(C, 500);
   check(!(await C.evaluate(() => Fire.connected())) && (await C.evaluate(() => S.tasks.length)) === 2, 'sair mantém os dados no aparelho');
   check(await C.locator('#cfg-conta [data-act=fireEntrar]').count() === 1, 'volta a mostrar "Entrar com Google"');
@@ -102,7 +102,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   check(await A.evaluate(() => S.tasks.length) === n8 && await A.evaluate(() => S.routine.length) === 12, 'lista vazia vinda da nuvem não apaga os dados do aparelho');
   await A.evaluate(t => { window.__ffRecusa = true; S.tasks.push(t); commit(); }, mk('r1', 'Recusada pela nuvem')); await W(A, 1800);
   check(await A.evaluate(() => Fire.state === 'error' && Fire.pendente && Fire.last.tasks !== Fire.split(S).tasks), 'envio recusado: o app sabe que a tarefa ainda não subiu');
-  check((await A.textContent('#sync-st')).trim() !== 'Salvo', 'e o topo não diz "Salvo"');
+  check((await A.textContent('#sync-st')).trim() !== 'Salvo' && await A.locator('#sync-st').isVisible(), 'e o topo avisa, sem dizer "Salvo"');
   await A.reload(); await W(A, 2000);
   check((await titles(A)).includes('Recusada pela nuvem') && nuvem.u1.tasks.v.includes('Recusada pela nuvem'), 'fechou e abriu depois da falha: a tarefa continua no aparelho e sobe');
   await A.evaluate(t => { window.__ffCai = true; S.tasks.push(t); commit(); }, mk('r2', 'Feita sem internet')); await W(A, 1600);

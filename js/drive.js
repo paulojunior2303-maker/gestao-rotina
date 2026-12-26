@@ -209,9 +209,9 @@ const Drive = {
   },
 
   /* Configurações → Conta: só para quem ainda está na sincronização antiga */
-  /* Bloco "Backup no Google Drive" de Configurações → Google */
+  /* Parte "No Google Drive" da cópia manual, em Configurações → Cópia de segurança */
   section(g) {
-    return !this.supported() ? '' : g('Manual')('drive', 'Backup no Google Drive', 'Uma cópia guardada, para o caso de perder o celular. Só acontece quando você toca em Guardar: não sincroniza os aparelhos.', `
+    return !this.supported() ? '' : g('Manual')('drive', 'No Google Drive', 'Uma cópia guardada no seu Drive, só quando você toca em Guardar. Não sincroniza os aparelhos.', `
       <div class="row-actions wrap">
         <button class="btn" data-act="driveGuardar">${U.icon('download', 15)} Guardar cópia no Drive</button>
         <button class="btn" data-act="driveBuscar">${U.icon('upload', 15)} Buscar uma cópia</button>

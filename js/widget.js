@@ -1,6 +1,6 @@
 'use strict';
 /* Widgets do Android (issue #2, Fase 7): "Relógio da agenda" (RelogioWidget.java) e "Mês" (MesWidget.java). Quem desenha é o
-   Android, com o app fechado; aqui o app só entrega um resumo, a partir das mesmas contas do relógio da Agenda (Relogio.itens) e do calendário (Cal.itemsOn).
+   Android, com o app fechado; aqui o app só entrega um resumo, a partir das mesmas contas de Agora e Próxima (Relogio.itens) e do calendário (Cal.itemsOn).
    O resumo fica só no aparelho, fora dos dados do app (S), da conta e do backup. Sem efeito no navegador. */
 const Widget = {
   DIAS: 14,      // sem abrir o app por mais tempo que isso, o widget pede para abrir
@@ -48,17 +48,17 @@ const Widget = {
   /* O app foi para o fundo: manda já o que estava esperando, porque a pessoa vai olhar o widget agora */
   descarregar() { if (this.timer) this.enviar(); },
 
-  /* Toque no widget: o relógio abre a Agenda de hoje; o mês abre a aba Mês no dia tocado (não tira a pessoa de uma janela aberta) */
+  /* Toque no widget: o relógio abre a linha do tempo de Hoje; o mês abre o dia tocado (hoje na tela Hoje, os outros em Tarefas → Mês; não tira a pessoa de uma janela aberta) */
   abrir(url) {
     const dia = /^flowfire:\/\/dia\/(\d{4}-\d{2}-\d{2})$/.exec(String(url || ''));
     if ((!dia && !/^flowfire:\/\/agenda\/?$/.test(String(url || ''))) || document.querySelector('.modal-wrap')) return;
     if (dia) {
       if (U.key(U.parse(dia[1])) !== dia[1]) return;
-      const s = Cal.st('home'); s.sel = s.anchor = dia[1];
-      App.ui.inicio = 'mes'; App.go('dashboard');
+      if (dia[1] === U.today()) { App.ui.hjTl = false; App.go('dashboard'); return; }
+      const s = Cal.st(); s.sel = s.anchor = dia[1];
+      App.ui.tkAba = 'mes'; App.go('tarefas');
       return;
     }
-    App.ui.agendaDate = U.today();
-    App.go('agenda');
+    Agenda.abrir();
   },
 };

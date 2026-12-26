@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_nome">Relógio da agenda</string>
-    <string name="widget_descricao">O seu expediente num relógio e o que falta hoje. Toque para abrir a Agenda.</string>
+    <string name="widget_descricao">O seu expediente num relógio e o que falta hoje. Toque para abrir a linha do tempo de Hoje.</string>
     <string name="widget_descricao_relogio">Relógio do expediente, das %1$s às %2$s. %3$s</string>
     <string name="widget_sem_dados">Abra o FlowFire para ver o seu dia aqui.</string>
     <string name="widget_nada">Nada com horário hoje.</string>

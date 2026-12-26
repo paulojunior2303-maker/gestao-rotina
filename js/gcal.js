@@ -124,7 +124,7 @@ const GCal = {
     this._lidos = l; this.dias = null;
     try { localStorage.setItem(this.LIDOS, novo); } catch (e) { try { localStorage.removeItem(this.LIDOS); } catch (x) { /* ok */ } }   // memória cheia: o espaço é dos dados do app
     Widget.agendar();
-    if (['dashboard', 'agenda'].includes(App.route) && this.livre()) App.render();
+    if (['dashboard', 'tarefas'].includes(App.route) && this.livre()) App.render();
   },
   lidos() { if (!this._lidos) { try { this._lidos = JSON.parse(localStorage.getItem(this.LIDOS)) || []; } catch (e) { this._lidos = []; } } return this._lidos; },
   /* Eventos de um dia: { id, titulo, time, end, … }. Dia inteiro: time vazio. Passou da meia-noite: aparece em cada dia, com o trecho dele */
@@ -154,7 +154,7 @@ const GCal = {
       footer: /^https:\/\/(www|calendar)\.google\.com\//.test(e.link) ? `<span class="grow"></span><a class="btn primary" target="_blank" rel="noopener" href="${U.esc(e.link)}">${U.icon('calendar', 15)} Abrir no Google</a>` : '',
     });
   },
-  /* Agenda e Mês: só aparece quando falta um toque da pessoa */
+  /* Linha do tempo de Hoje e Mês: só aparece quando falta um toque da pessoa */
   aviso() {
     if (!this.ligado()) return '';
     const sumiu = this.info().sumiu;
@@ -243,7 +243,7 @@ const GCal = {
     const antes = this.fixo; if (s !== 'syncing') this.fixo = s;   // último estado que não é "atualizando"
     this.state = s;
     const el = document.getElementById('gc-st'); if (el) el.innerHTML = this.statusHtml();
-    if (s !== 'syncing' && this.livre() && (App.route === 'config' || (s !== antes && [s, antes].includes('needs-auth') && ['agenda', 'dashboard'].includes(App.route)))) App.render();
+    if (s !== 'syncing' && this.livre() && (App.route === 'config' || (s !== antes && [s, antes].includes('needs-auth') && ['dashboard', 'tarefas'].includes(App.route)))) App.render();
   },
   /* Pode redesenhar a tela sem atrapalhar quem está digitando ou com uma janela aberta? */
   livre() { const a = document.activeElement; return !document.querySelector('.modal-wrap') && !(a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName)); },

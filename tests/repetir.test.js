@@ -50,31 +50,30 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // Selo em todas as listas
   const selo = s => p.locator(`${s} .tk-rep`).first().textContent().then(t => t.trim());
   await p.evaluate(() => { const x = S.tasks.find(y => y.title === 'Regar as plantas'); x.dueTime = '16:00'; x.dur = 15; S.tasks.push({ id: 'imp', title: 'Backup', priority: 'alta', status: 'pendente', dueDate: U.today(), repeat: 'dias', repeatDias: [1, 5], createdAt: '' }, { id: 'sx', title: 'Reunir notas', priority: 'media', status: 'pendente', dueDate: U.today(), repeat: 'semanal', createdAt: '' }); App.ui.taskF = null; commit(); }); await W();
-  check(await selo('.hj-ag.prox') === 'todo dia' && await selo('.tk-foco') === 'seg e sex' && await selo('.hj-lista') === 'toda sexta', 'Hoje: Próxima, Foco e lista com selo curto');
-  await p.evaluate(() => { location.hash = '#tarefas'; }); await W(); check(await p.locator('.task .tk-rep').count() >= 2, 'Tarefas');
-  await p.evaluate(() => { location.hash = '#agenda'; }); await W(); check(await p.locator('.timeline .tk-rep').count() === 3, 'Agenda');
-  await p.evaluate(() => { location.hash = '#dashboard'; Actions.inTab({ v: 'mes' }); }); await W(); check(await p.locator('.calx-day .tk-rep').count() === 3, 'Mês');
+  check(await selo('.task.prox') === 'todo dia' && await selo('.task:has(.tk-em-foco)') === 'seg e sex' && (await p.textContent('.hj-lista')).includes('toda sexta'), 'Hoje: selo curto em todas');
+  await p.evaluate(() => Actions.goTasks({ status: 'abertas', period: 'semana' })); await W(); check(await p.locator('.task.prevista .tk-rep').count() >= 2, 'Tarefas, até domingo');
+  await p.evaluate(() => { Agenda.abrir(); }); await W(); check(await p.locator('.timeline .tk-rep').count() === 1, 'Horários também');
+  await p.evaluate(() => { S.tasks.forEach(x => { if (x.repeat) x.dueDate = '2026-11-20'; }); commit(); Agenda.abrir('2026-11-20'); }); await W(); check(await p.locator('.calx-day .calx-list .tk-rep').count() === 4, 'Mês');
+  await p.evaluate(() => { S.tasks.forEach(x => { if (x.repeat) x.dueDate = U.today(); }); App.ui.mesRot = false; commit(); }); await W();
 
   // Formulário de editar: dias da semana
   await p.evaluate(() => Tasks.form(S.tasks.find(x => x.id === 'sx'))); await W();
   check(!(await p.locator(`${M} .rep-dias`).isVisible()), 'editar: os dias só aparecem quando a escolha é essa');
-  await p.selectOption(`${M} [name=repeat]`, 'dias'); await W(100); await dia(2); await dia(5); await p.tap(`${M} [data-submit]`); await W();
+  await p.tap(`${M} [data-more-tg]`); await p.selectOption(`${M} [name=repeat]`, 'dias'); await W(100); await dia(2); await dia(5); await p.tap(`${M} [data-submit]`); await W();
   check(await p.evaluate(() => { const x = S.tasks.find(y => y.id === 'sx'); return [x.repeat, x.repeatDias.join(), x.dueDate].join('|'); }) === 'dias|2|2026-11-17' && (await txt('#toast-root')).includes('terça, 17/11'), `editar grava os dias e leva para o primeiro deles, avisando: ${await txt('#toast-root')}`);
   check(await p.evaluate(() => Tasks.setStatus(S.tasks.find(y => y.id === 'sx'), 'concluida').dueDate) === '2026-11-24', 'ao concluir, a próxima cai na terça seguinte');
 
   // As próximas repetições aparecem no dia delas, na Agenda e no Mês (reteste: a diária sumia no domingo e na segunda)
-  await p.evaluate(() => { S.tasks.length = 0; App.ui.taskF = null; commit(); location.hash = '#dashboard'; Actions.inTab({ v: 'hoje' }); }); await W();
+  await p.evaluate(() => { S.tasks.length = 0; App.ui.taskF = null; App.ui.mesRot = false; commit(); App.go('dashboard'); }); await W();
   await abrir('Regar plantas todo dia às 8h'); check(await salvar() === 'Regar plantas|todo||2026-11-14|08:00', 'sexta à tarde: a primeira é sábado');
-  const agenda = async k => { await p.evaluate(k => { App.ui.agendaDate = k; if (App.route === 'agenda' || location.hash === '#agenda') App.render(); else location.hash = '#agenda'; }, k); await W(); return txt('.ag-day'); };
+  const mes = async k => { await p.evaluate(k => { const s = Cal.st(); s.sel = s.anchor = k; App.ui.tkAba = 'mes'; if (App.route === 'tarefas') App.render(); else App.go('tarefas'); }, k); await W(); return txt('.calx-day'); };
   for (const [k, n] of [['2026-11-15', 'domingo'], ['2026-11-16', 'segunda'], ['2026-12-25', 'mês seguinte']]) {
-    const a = await agenda(k); check(a.includes('Regar plantas') && a.includes('08:00') && a.includes('prevista') && a.includes('1 tarefa a fazer') && !a.includes('Dia de folga'), `Agenda, ${n}: ${a.slice(0, 150)}`);
+    const a = await mes(k); check(a.includes('Regar plantas') && a.includes('08:00') && a.includes('prevista') && !a.includes('Dia de folga'), `Mês, ${n}: ${a.slice(0, 150)}`);
   }
-  check(await p.locator('.timeline .blk-it .tk-ck').count() === 0, 'a prevista não tem círculo: só dá para concluir a da vez');
-  check(await p.locator('.calx-grid .t-tarefa').count() === 7, 'a semana inteira ganha pontinho');
-  await agenda('2026-11-13'); check(await p.locator('.blk-it').count() === 0, 'hoje, antes do começo, nada');
-  await agenda('2026-11-14'); check(await p.locator('.blk-it').count() === 1 && !(await txt('.ag-day')).includes('prevista'), 'no dia da vez aparece uma só, a de verdade');
-  await p.evaluate(() => { location.hash = '#dashboard'; Actions.inTab({ v: 'mes' }); Actions.calSel({ cal: 'home', k: '2026-11-22' }); }); await W();
-  check((await txt('.calx-day')).includes('Regar plantas') && !(await txt('.calx-day')).includes('Dia de folga'), `Mês, domingo 22: ${await txt('.calx-day')}`);
+  check(await p.locator('.calx-it .tk-ck').count() === 0, 'a prevista não tem círculo: só dá para concluir a da vez');
+  await mes('2026-11-14'); check(await p.locator('.calx-it').count() === 1 && !(await txt('.calx-day')).includes('prevista'), 'no dia da vez aparece uma só, a de verdade');
+  check(await p.evaluate(() => { const g = k => document.querySelector(`.calx-d[data-k="${k}"] .t-tarefa`); return !g('2026-11-13') && ['14', '15', '16', '22', '30'].every(d => g('2026-11-' + d)); }), 'cada dia ganha um pontinho, a partir da primeira');
+  check((await mes('2026-11-22')).includes('Regar plantas') && !(await txt('.calx-day')).includes('Dia de folga'), `Mês, domingo 22: ${await txt('.calx-day')}`);
   await p.tap('.calx-day .calx-it'); await W();
   check(/ainda vai chegar/.test(await txt(`${M}`)) && (await txt(M)).includes('14/11'), `tocar na prevista explica qual é a da vez: ${await txt(M)}`);
   await p.keyboard.press('Escape'); await W();

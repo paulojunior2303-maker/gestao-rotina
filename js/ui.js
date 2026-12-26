@@ -17,14 +17,22 @@ const UI = (() => {
       setFooter(html) { const f = el.querySelector('.modal-foot'); f.innerHTML = html; f.style.display = html ? '' : 'none'; },
       /* Fechamento pedido pelo usuário (fora, X, Esc, voltar, Cancelar): pode ser barrado */
       tryClose() { if (canClose && !canClose()) return; api.close(); },
-      close() {
+      /* agora: some sem a transição, para quem já vai abrir outra tela */
+      close(agora) {
         const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1);
-        el.classList.remove('open'); setTimeout(() => el.remove(), 150);
+        el.classList.remove('open'); if (agora === true) el.remove(); else setTimeout(() => el.remove(), 150);
         if (onClose) onClose();
       },
     };
     api.setBody(body); api.setFooter(footer);
-    el.addEventListener('mousedown', e => { if (e.target === el) api.tryClose(); });
+    el.addEventListener('mousedown', e => {
+      if (e.target !== el) return;
+      api.tryClose(); if (stack.includes(api)) return;
+      // Computador: clicou no menu, por trás da janela. Fecha e já vai para lá, sem precisar de um segundo clique
+      el.style.pointerEvents = 'none';
+      const b = document.elementFromPoint(e.clientX, e.clientY), a = b && b.closest('#nav a');
+      if (a) a.click();
+    });
     el.querySelector('[data-close]').addEventListener('click', () => api.tryClose());
     limparAvisos();
     root().appendChild(el);
@@ -79,10 +87,10 @@ const UI = (() => {
   }
 
   /* Formulário genérico. onSubmit(values) pode retornar uma string de erro para manter o modal aberto. */
-  function form({ title, fields, submitLabel = 'Salvar', onSubmit, validate, wide, extra = [], onChange, onClose, canClose, moreOpen = false }) {
+  function form({ title, fields, submitLabel = 'Salvar', onSubmit, validate, wide, extra = [], onChange, onClose, canClose, moreOpen = false, moreLabel = 'Mais opções', moreInfo = '' }) {
     // Campos com "more: true" ficam recolhidos em "Mais opções" (formulário curto por padrão)
     const main = fields.filter(f => !f.more), more = fields.filter(f => f.more);
-    const moreHtml = more.length ? `<div class="field full more-tg-wrap"><button type="button" class="link more-tg" data-more-tg aria-expanded="${moreOpen}">${U.icon(moreOpen ? 'up' : 'down', 14)} ${moreOpen ? 'Menos opções' : 'Mais opções'}</button></div>
+    const moreHtml = more.length ? `<div class="field full more-tg-wrap"><button type="button" class="link more-tg" data-more-tg aria-expanded="${moreOpen}">${U.icon(moreOpen ? 'up' : 'down', 14)} ${moreOpen ? moreLabel.replace('Mais', 'Menos') : moreLabel}</button>${moreInfo}</div>
       <div class="form-grid more-box full" ${moreOpen ? '' : 'hidden'}>${more.map(fieldHtml).join('')}</div>` : '';
     const m = modal({
       title, wide, onClose, canClose,
@@ -113,7 +121,7 @@ const UI = (() => {
     if (tg) tg.addEventListener('click', () => {
       const box = f.querySelector('.more-box'), open = box.hidden;
       box.hidden = !open; tg.setAttribute('aria-expanded', open);
-      tg.innerHTML = `${U.icon(open ? 'up' : 'down', 14)} ${open ? 'Menos opções' : 'Mais opções'}`;
+      tg.innerHTML = `${U.icon(open ? 'up' : 'down', 14)} ${open ? moreLabel.replace('Mais', 'Menos') : moreLabel}`;
     });
     m.el.querySelector('[data-submit]').addEventListener('click', submit);
     m.el.querySelector('[data-cancel]').addEventListener('click', () => m.tryClose());
@@ -144,30 +152,24 @@ const UI = (() => {
      assim nenhum botão age sobre a tarefa errada nem desfaz algo que já mudou. */
   function limparAvisos(todos = false) { document.querySelectorAll('#toast-root .toast').forEach(t => { if (todos || t.querySelector('button')) t.remove(); }); }
 
-  /* action: um botão de texto; em "Desfazer", o label diz o quê ("Desfazer conclusão") e "feito" é o que aparece depois. chips: botões rápidos opcionais embaixo, [{ label, on, onClick }] (on = o que já vale agora) */
-  function toast(msg, type = 'ok', action, chips = []) {
+  /* Aviso fino, no topo, sobre a barra do título: nunca em cima de um botão da lista. action: um botão; "Desfazer conclusão" aparece só como
+     "Desfazer" (o texto do aviso já diz o quê; o nome inteiro vai para o leitor de tela) e "feito" é o que aparece depois */
+  function toast(msg, type = 'ok', action) {
     const el = document.createElement('div');
-    el.className = `toast ${type}`;
     // Segurança: o aviso é sempre texto puro (nome de arquivo recebido, título vindo da IA etc. nunca viram HTML)
     const txt = String(msg ?? '').replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
+    const longo = txt.length > 90;   // só o que não dá para ler em 3 s (ex.: imprevisto que mudou vários horários) fica mais tempo
+    el.className = `toast ${type} ${longo ? 'longo' : ''}`;
     el.innerHTML = `<span></span>${action ? '<button class="link"></button>' : ''}`;
     el.firstChild.textContent = txt;
-    if (action && txt.length > 90) el.classList.add('longo');   // aviso comprido usa a largura da tela e fica mais tempo
-    if (action) el.querySelector('button').textContent = action.label;
-    if (action) el.querySelector('button').onclick = () => { el.remove(); action.onClick(); if (action.feito) toast(action.feito); };
-    if (chips.length) {
-      const cx = document.createElement('div'), desde = Date.now(); cx.className = 'toast-chips';
-      el.classList.add('com-chips');
-      chips.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-chip' + (c.on ? ' on' : ''); b.textContent = c.label; if (c.on !== undefined) b.setAttribute('aria-pressed', !!c.on); if (!c.on) b.onclick = () => { el.remove(); c.onClick(); }; cx.appendChild(b); });
-      el.appendChild(cx);
-      // Toque duplo no Salvar: o segundo toque cairia num destes botões, que aparecem no mesmo lugar
-      el.addEventListener('click', e => { if (Date.now() - desde < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+    if (action) {
+      const b = el.querySelector('button'); b.textContent = action.label.replace(/^Desfazer .+/, 'Desfazer'); b.setAttribute('aria-label', action.label);
+      b.onclick = () => { el.remove(); action.onClick(); if (action.feito) toast(action.feito); };
     }
-    const rootEl = document.getElementById('toast-root');
     limparAvisos(true);
-    rootEl.appendChild(el);
+    document.getElementById('toast-root').appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));
-    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, chips.length || (action && txt.length > 90) ? 9000 : action ? 6000 : 3200);
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, longo ? 7000 : 3200);
   }
 
   /* --- Pequenos componentes HTML --- */

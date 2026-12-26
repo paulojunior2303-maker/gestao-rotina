@@ -33,11 +33,11 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await p.evaluate(() => Tasks.form(null)); await p.waitForTimeout(200); await p.fill('.modal-wrap.open [name=title]', 'Tarefa na nuvem'); await p.fill('.modal-wrap.open [name=dueDate]', '2030-11-12'); await p.fill('.modal-wrap.open [name=dueTime]', '09:00'); await p.click('.modal-wrap.open [data-submit]');
   await p.goto('http://localhost:8765/dist/gestao-rotina.html#agenda'); await p.waitForTimeout(1200);
   await useRoutine12(p); await p.waitForTimeout(300);
-  await p.locator('.blk:not(.blk-it)').first().locator('[data-s=concluida]').click(); await p.waitForTimeout(1200);
+  await p.locator('.hj-ev.t-rotina').first().locator('[data-s=concluida]').click(); await p.waitForTimeout(1200);
   assert(store['data/users/u123/tasks'].items[0].title === 'Tarefa na nuvem', 'tarefa gravada no documento tasks');
   assert(Object.keys(store).some(k => k.includes('/days-2026-11')), 'agenda do dia gravada no documento do mês');
   // backup
-  await p.goto('http://localhost:8765/dist/gestao-rotina.html#config'); await p.waitForTimeout(1200);
+  await p.goto('http://localhost:8765/dist/gestao-rotina.html#config'); await p.waitForTimeout(1200); await p.click('#cfg-dados [data-act=cfgAbre]');
   await p.click('[data-act=dataExport]'); await p.waitForTimeout(400);
   assert(saved.some(s => s[0].endsWith('.json')), 'backup entregue pela confirmação de download: ' + saved.map(s => s[0]).join(', '));
   // outro "aparelho": novo contexto, mesmos dados da conta
@@ -45,7 +45,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await p2.goto('http://localhost:8765/dist/gestao-rotina.html#tarefas'); await p2.waitForTimeout(1500);
   assert(await p2.locator('.task', { hasText: 'Tarefa na nuvem' }).count() === 1, 'outro aparelho carrega a tarefa da conta');
   await p2.goto('http://localhost:8765/dist/gestao-rotina.html#agenda'); await p2.waitForTimeout(1500);
-  assert(await p2.locator('.blk.st-concluida').count() === 1, 'outro aparelho vê a atividade concluída');
+  assert(await p2.evaluate(() => D.dayBlocks(U.today()).filter(b => b.status === 'concluida').length) === 1, 'outro aparelho vê a atividade concluída');
   assert(!p.errs.length && !p2.errs.length, 'sem erros de página ' + p.errs.concat(p2.errs).join(' | '));
   await b.close();
 })().catch(e => { console.error(e.message); process.exit(1); });

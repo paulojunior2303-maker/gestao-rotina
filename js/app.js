@@ -1,17 +1,17 @@
 'use strict';
 /* Inicialização, navegação e delegação de eventos */
 /* Menu lateral (só no computador) e barra de baixo (só no celular), issue #2, Fase 4.
-   Barra: Hoje · Tarefas · + · Agenda · Mais. O que não é do dia a dia (MAIS) fica na tela "Mais". */
-const MAIS = ['imprevistos', 'gravacoes', 'config', 'guia'];
+   Barra: Hoje · Tarefas · + · Gravações, cada uma com um trabalho só. Configurações abre pela engrenagem do topo (no computador, pelo menu).
+   A Agenda é a linha do tempo dentro de Hoje; o histórico de imprevistos (#imprevistos) abre a partir de Hoje. */
 const NAV_GROUPS = [
-  ['Dia a dia', ['dashboard', 'tarefas', 'agenda']],
-  ['Mais', MAIS],
+  ['Dia a dia', ['dashboard', 'tarefas', 'gravacoes']],
+  ['', ['config']],
 ];
 /* 'ADD' é o lugar do "+": o botão é o #fab, que no celular fica no meio da barra */
-const BOTTOM = ['dashboard', 'tarefas', 'ADD', 'agenda', 'mais'];
-const routeVisible = id => id === 'mais' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
-/* Botão aceso na barra de baixo */
-const naBarra = r => MAIS.includes(r) ? 'mais' : r;
+const BOTTOM = ['dashboard', 'tarefas', 'ADD', 'gravacoes'];
+const routeVisible = id => id === 'imprevistos' || NAV_GROUPS.some(([, ids]) => ids.includes(id));
+/* Botão aceso na barra de baixo e no menu */
+const noMenu = r => r === 'imprevistos' ? 'dashboard' : r;
 /* Botão "+": o que ele cria depende da tela. No celular fica sempre no meio da barra; no computador é flutuante
    e não aparece nas telas sem nada para adicionar (nelas, no celular, ele anota uma tarefa). */
 const FAB = {
@@ -33,25 +33,32 @@ const App = {
   parseHash() {
     const h = location.hash.replace(/^#\/?/, '');
     const [path, qs] = h.split('?');
-    // Endereços antigos (agenda semanal/mensal, reuniões, feedbacks…) caem na tela mais próxima
-    if (path === 'semanal' || path === 'mensal') { this.route = 'agenda'; this.params = {}; return; }
+    // Endereços antigos (agenda, semanal/mensal, reuniões, feedbacks…) caem na tela mais próxima. Agenda: a linha do tempo de Hoje, aberta
+    if (['agenda', 'semanal', 'mensal'].includes(path)) {
+      this.route = 'dashboard'; this.params = {}; this.ui.hjTl = true; this.ui.gvId = null;
+      try { history.replaceState(null, '', '#dashboard'); } catch (e) { /* endereço fica como está */ }
+      return;
+    }
     if (path === 'reunioes' || path === 'feedbacks') { this.route = 'gravacoes'; this.params = {}; return; }
+    if (path === 'mais') { this.route = 'config'; this.params = {}; return; }
+    if (path === 'guia') { this.route = 'config'; this.params = {}; this.ui.cfgOpen = { ...this.ui.cfgOpen, como: true }; this.ui.cfgJump = 'como'; return; }
     this.route = Views[path] && routeVisible(path) ? path : 'dashboard';
     if (this.route !== 'gravacoes') this.ui.gvId = null;
     this.params = Object.fromEntries(new URLSearchParams(qs || ''));
   },
 
-  /* Números ao lado das telas: imprevistos abertos e tarefas atrasadas. "Mais" soma o que está dentro dela */
+  /* Número ao lado de Hoje: tarefas atrasadas e imprevistos abertos (os dois estão lá) */
   badge(id) {
-    if (id === 'imprevistos' || id === 'mais') return S.occurrences.filter(o => OPEN(o.status)).length;
-    return id === 'tarefas' ? S.tasks.filter(D.taskLate).length : 0;
+    const at = S.tasks.filter(D.taskLate).length, im = S.occurrences.filter(o => OPEN(o.status)).length;
+    return { n: id === 'dashboard' ? at + im : 0, txt: [at && U.plural(at, 'atrasada'), im && U.plural(im, 'imprevisto aberto', 'imprevistos abertos')].filter(Boolean).join(' e ') };
   },
   badgeHtml(id) {
-    const n = this.badge(id);
-    return n ? `<span class="nav-badge">${n}<span class="so-leitor"> ${id === 'tarefas' ? (n === 1 ? 'atrasada' : 'atrasadas') : n === 1 ? 'imprevisto aberto' : 'imprevistos abertos'}</span></span>` : '';
+    if (id === this.route) return '';   // na própria tela, o número já está no topo da lista
+    const { n, txt } = this.badge(id);
+    return n ? `<span class="nav-badge"><span aria-hidden="true">${n}</span><span class="so-leitor"> ${txt}</span></span>` : '';
   },
-  /* Situação dos dados, sempre à vista no topo (issue #2, Fase 5). curto/sub = etiqueta do topo; texto = frase inteira
-     (rodapé do menu, no computador; fim da tela "Mais", no celular). cor: ok | wait | err */
+  /* Situação dos dados. curto/sub = etiqueta do topo e texto = frase inteira no rodapé do menu: as duas só aparecem quando há algo a saber
+     (não salvou, sem conexão, entrar de novo). Com tudo certo, quem diz é Configurações → Cópia de segurança. cor: ok | wait | err */
   situacao() {
     const x = (cor, curto, sub, texto) => ({ cor, curto, sub, texto });
     const onde = Native.available() ? 'neste aparelho' : 'neste navegador';
@@ -75,6 +82,7 @@ const App = {
     }
     return x('ok', 'Salvo', '', `Salvo ${onde}`);
   },
+  alerta(s) { return s.cor === 'err' || !!s.sub; },
   statusHtml() { const s = this.situacao(); return `<span class="dot-${s.cor}"></span> ${U.esc(s.texto)}`; },
   pintarStatus() {
     if (!S) return;
@@ -82,15 +90,16 @@ const App = {
     if (el) {
       const novo = `<span class="dot-${s.cor}"></span><span>${s.curto}${s.sub ? `<small>${s.sub}</small>` : ''}</span>`;
       if (el.dataset.h !== novo) { el.dataset.h = novo; el.innerHTML = novo; el.className = 'sync-st s-' + s.cor; el.setAttribute('aria-label', s.texto + '. Abrir as configurações de dados'); el.title = s.texto; }
-      el.dataset.id = Fire.supported() ? 'conta' : 'dados';
+      el.dataset.id = Fire.supported() ? 'conta' : 'dados'; el.hidden = !this.alerta(s);
     }
-    for (const id of ['storage-status', 'mais-dados']) { const e = document.getElementById(id); if (e) e.innerHTML = html; }
+    for (const id of ['storage-status', 'cfg-dados-st']) { const e = document.getElementById(id); if (e) { e.innerHTML = html; if (id === 'storage-status') e.hidden = !this.alerta(s); } }
+    const cf = document.querySelector('.cfg-btn'); if (cf) { if (this.route === 'config') cf.setAttribute('aria-current', 'page'); else cf.removeAttribute('aria-current'); }
   },
 
   renderNav() {
     const link = (id, atual, html) => `<a href="#${id}" class="${atual ? 'active' : ''}"${atual ? ' aria-current="page"' : ''}>${html}</a>`;
-    document.getElementById('nav').innerHTML = NAV_GROUPS.map(([g, ids]) => `<div class="nav-group"><span class="nav-g">${g}</span>${ids.map(id => link(id, this.route === id, `${U.icon(Views[id].icon)}<span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('')}</div>`).join('');
-    document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'ADD' ? '<span class="bn-vao" aria-hidden="true"></span>' : link(id, naBarra(this.route) === id, `<span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('');
+    document.getElementById('nav').innerHTML = NAV_GROUPS.map(([g, ids]) => `<div class="nav-group">${g ? `<span class="nav-g">${g}</span>` : ''}${ids.map(id => link(id, noMenu(this.route) === id, `${U.icon(Views[id].icon)}<span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('')}</div>`).join('');
+    document.getElementById('bottom-nav').innerHTML = BOTTOM.map(id => id === 'ADD' ? '<span class="bn-vao" aria-hidden="true"></span>' : link(id, noMenu(this.route) === id, `<span class="bn-ic">${U.icon(Views[id].icon, 20)}</span><span>${Views[id].nav}</span>${this.badgeHtml(id)}`)).join('');
     FAB.render(this.route);
     const sub = document.getElementById('brand-sub'); if (sub) sub.textContent = (S.settings.empresa || '').trim() || 'Calma Pae!';
     this.pintarStatus();
@@ -109,12 +118,10 @@ const App = {
     const top = document.querySelector('.topbar'), h1 = document.getElementById('page-title');
     top.classList.toggle('is-hero', !!view.hero);
     if (view.hero) h1.innerHTML = view.hero(); else h1.textContent = view.title;
-    this.tick && this.tick();
-    if (opts.resetScroll) { root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter'); }
     document.title = `${view.title} · FlowFire${CANAL_TESTE ? ' (TESTE)' : ''}`;
     const demo = Store.hasDemo() ? `<div class="alert a-yellow demo-banner">${U.icon('info')} <span>Há <strong>dados de demonstração</strong> carregados (marcados como EXEMPLO). Eles não representam sua operação.</span> <button class="btn sm ghost" data-act="demoRemove">Remover</button></div>` : '';
     const warn = Cloud.state === 'error' ? `<div class="alert a-red">${U.icon('alert')} <span>O app não conseguiu entrar na sua conta para salvar os dados. ${Store.persistent ? 'Por enquanto eles ficam só neste navegador.' : 'Você perde o que mudar até conseguir.'} Recarregue a página para tentar de novo.</span></div>`
-      : Store.isPersistent() ? '' : `<div class="alert a-red">${U.icon('alert')} <span>Não há onde salvar os dados nesta visualização. ${Cloud.available() ? 'Entre na sua conta Claude para guardar os dados.' : 'Abra o app num navegador comum (Chrome, Edge, Firefox, Safari).'} Enquanto isso, faça um backup em Configurações → Exportar backup.</span></div>`;
+      : Store.isPersistent() ? '' : `<div class="alert a-red">${U.icon('alert')} <span>Não há onde salvar os dados nesta visualização. ${Cloud.available() ? 'Entre na sua conta Claude para guardar os dados.' : 'Abra o app num navegador comum (Chrome, Edge, Firefox, Safari).'} Enquanto isso, faça um backup em Configurações → Cópia de segurança.</span></div>`;
     try {
       root.innerHTML = warn + Drive.banner() + demo + Gravador.barHtml() + view.render(this.params);
       if (view.mount) view.mount(root);
@@ -124,6 +131,8 @@ const App = {
     }
     this.renderNav();
     if (opts.resetScroll) window.scrollTo(0, 0); else window.scrollTo(0, scroll);
+    const alvo = this.ui.rolar && document.getElementById(this.ui.rolar); this.ui.rolar = null;   // atalho para uma parte da tela (Agenda.abrir)
+    if (alvo) alvo.scrollIntoView({ block: 'start' });
     if (focus) { const el = root.querySelector(focus.sel); if (el) { el.focus(); try { el.setSelectionRange(focus.pos, focus.pos); } catch (e) { /* tipo sem seleção */ } } }
   },
 
@@ -156,8 +165,10 @@ const App = {
     // Tocar de novo na tela atual (menu ou barra de baixo) volta para a lista dela
     document.addEventListener('click', e => {
       const l = e.target.closest && e.target.closest('#nav a, #bottom-nav a');
-      if (l && l.getAttribute('href') === '#dashboard') this.ui.inicio = 'hoje';   // o botão "Hoje" sempre abre a aba Hoje
-      if (l && l.getAttribute('href') === '#agenda') this.ui.agendaDate = U.today();   // e o botão "Agenda", o dia de hoje
+      if (l && l.getAttribute('href') === '#tarefas') {   // "Tarefas" não fica presa no "até domingo"; tocar de novo volta para a Lista
+        if (this.ui.taskF && this.ui.taskF.period === 'semana') this.ui.taskF = null;
+        if (this.route === 'tarefas') this.ui.tkAba = 'lista';
+      }
       if (!l || l.getAttribute('href') !== '#' + this.route) return;
       this.ui.gvId = null; this.render({ resetScroll: true });
     });
@@ -191,25 +202,18 @@ const App = {
       if (Actions[f.dataset.submit]) Actions[f.dataset.submit]({ ...f.dataset }, f, e);
     });
 
-    // Relógio e atualização periódica (status "agora"/"atrasada")
-    // Relógio do topo: na tela inicial mostra a hora, sem segundos (a data já está no título); nas outras, dia e hora
-    const tick = this.tick = () => {
-      const now = new Date(), s = now.toLocaleTimeString('pt-BR');
-      const hero = document.querySelector('.topbar').classList.contains('is-hero');
-      document.getElementById('top-clock').textContent = hero ? s.slice(0, 5) : `${U.WD_SHORT[now.getDay()]}, ${U.fmtShort(U.today())} · ${s.slice(0, 5)}`;
-    };
-    tick(); setInterval(tick, 1000);
+    // Atualização periódica (o que é "agora" e o que atrasou)
     let lastMin = U.nowMin(), lastDay = U.today();
     setInterval(() => {
       const m = U.nowMin();
       if (m === lastMin) return;
-      // Virou o dia com o app aberto: a tela inicial volta para Hoje, no dia novo (senão o "+" anotaria em ontem)
-      if (U.today() !== lastDay) { const c = this.ui.cal && this.ui.cal.home; if (c && c.sel === lastDay) delete this.ui.cal.home; this.ui.inicio = 'hoje'; }
+      // Virou o dia com o app aberto: o Mês não fica num dia que já passou (senão o "+" anotaria em ontem)
+      if (U.today() !== lastDay && this.ui.cal && this.ui.cal.sel <= U.today()) this.ui.cal = null;
       const busy = document.querySelector('.modal-wrap') || (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName));
       if (busy && U.today() === lastDay) return;   // tenta de novo em 5 s: assim "Agora" não fica parado depois que a janela fecha
       lastMin = m;
       if (!busy && Fire.pendingRender) { Fire.pendingRender = false; this.render(); }
-      if (!busy && ['dashboard', 'agenda', 'tarefas'].includes(this.route)) this.render();
+      if (!busy && ['dashboard', 'tarefas'].includes(this.route)) this.render();
       if (U.today() !== lastDay) { lastDay = U.today(); Copias.diaria(); if (!busy) this.render(); }
     }, 5000);
 
@@ -225,7 +229,7 @@ const App = {
     Fire.init();
     GCal.init();
     Gravador.init();
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!document.querySelector('.modal-wrap') && ['dashboard', 'agenda', 'tarefas'].includes(this.route)) this.render(); Copias.diaria(); Drive.auto(); Fire.retomar(); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!document.querySelector('.modal-wrap') && ['dashboard', 'tarefas'].includes(this.route)) this.render(); Copias.diaria(); Drive.auto(); Fire.retomar(); } });
     window.addEventListener('online', () => { this.pintarStatus(); Fire.retomar(); });
     window.addEventListener('offline', () => this.pintarStatus());
     // Tarefas em colunas no computador e em lista no celular: refaz a tela ao cruzar a largura de 901 px
@@ -235,7 +239,7 @@ const App = {
   go(route) { if (this.route === route) this.render({ resetScroll: true }); else location.hash = '#' + route; },
 };
 
-/* Tema claro/escuro (Configurações → Aparência) */
+/* Tema claro/escuro (Configurações → Geral) */
 const Theme = {
   mq: window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null,
   current() {
@@ -266,7 +270,8 @@ const Theme = {
 /* Salva e redesenha a tela atual */
 function commit() { UI.limparAvisos(); Store.save(); App.render(); }
 
-Actions.goAgenda = ({ d }) => { App.ui.agendaDate = d; App.go('agenda'); };
-Actions.goTasks = ({ status, period }) => { App.ui.taskF = { q: '', status, priority: '', category: '', period: period || '', from: '', to: '' }; App.go('tarefas'); };
+Actions.goAgenda = ({ d }) => Agenda.abrir(d);
+Actions.goHoje = () => App.go('dashboard');
+Actions.goTasks = ({ status, period }) => { App.ui.taskF = { q: '', status, priority: '', category: '', period: period || '', from: '', to: '' }; App.ui.tkAba = 'lista'; App.go('tarefas'); };
 
 document.addEventListener('DOMContentLoaded', () => App.init());
