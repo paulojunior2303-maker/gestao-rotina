@@ -78,8 +78,9 @@ let apkTeste = '';
 
   await parte('[4] O Android mata o app no meio', async () => {
     id = await gravar(); await dorme(7000); sh('input keyevent 3'); await dorme(800);
-    adb('root'); sh(`kill -9 ${sh(`pidof ${PKG}`).split(/\s+/)[0]}`); await dorme(1500);
-    check(titulo(7301) !== 'FlowFire está gravando', 'a notificação de gravando não sobra');
+    adb('root'); sh(`kill -9 ${sh(`pidof ${PKG}`).split(/\s+/)[0]}`); const morto = Date.now();
+    // Quem tira a notificação de um processo morto é o Android: no emulador cheio pode passar de 1,5 s. O tempo fica no registro
+    const sumiu = await ate(() => titulo(7301) !== 'FlowFire está gravando', 10000); check(sumiu, `a notificação de gravando não sobra (${Date.now() - morto} ms)`);
     check(await ate(() => titulo(7302) === 'A gravação parou', 40000), 'o aviso diz que a gravação parou');
     console.log('  ', texto(7302));
     abrir(); a = await chegou(id);

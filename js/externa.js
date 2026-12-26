@@ -37,6 +37,10 @@ const Externa = {
   async lerArquivo(f) {
     if (f.size > this.MAX_ARQ) throw new Error('O arquivo de captura é grande demais (máx. 25 MB).');
     let d; try { d = JSON.parse(await f.text()); } catch (e) { throw new Error('Não consegui ler o arquivo de captura.'); }
+    return this.lerDados(d);
+  },
+  /* O conteúdo do arquivo; a caixa postal (js/caixa.js) entrega o mesmo formato */
+  lerDados(d) {
     if (d && d.state) throw new Error('Isso é uma cópia de segurança. Use Configurações → Cópia de segurança → Importar arquivo.');
     if (!d || d.flowfire !== 'captura' || !Array.isArray(d.itens)) throw new Error('Este arquivo não é uma captura do FlowFire.');
     if (d.v > 1) throw new Error('Atualize o FlowFire para abrir esta captura.');
@@ -60,7 +64,7 @@ const Externa = {
   /* A mesma mensagem (id) já está guardada? Desfeita ou excluída, pode entrar de novo */
   achar(id) { return id ? [S.tasks, S.events, S.occurrences, S.feedbacks, S.gravacoes].flatMap(l => l || []).find(x => x.veio && x.veio.id === id) : null; },
   receber(p, { link = '', denovo = false } = {}) {
-    if (!this.ligada()) return UI.toast('A captura pelo WhatsApp está desligada.', 'warn', { label: 'Ver ajuste', onClick: () => Actions.cfgJump({ id: 'externa' }) });
+    if (!this.ligada()) return UI.toast('Os links e arquivos do Dito estão desligados.', 'warn', { label: 'Ver ajuste', onClick: () => Actions.cfgJump({ id: 'externa' }) });
     const ruins = p.ruins || [], falhou = () => { if (ruins.length) UI.toast(`Não deu para ler ${ruins.length > 1 ? 'os itens' : 'o item'} ${ruins.join(', ')} da captura.`, 'warn'); };
     if (!p.itens.length) return ruins.length ? falhou() : UI.toast('A captura veio vazia.', 'warn');
     if (!denovo && this.achar(p.veio.id)) return UI.toast('Esta mensagem já está no FlowFire.', 'warn', { label: 'Pôr de novo', onClick: () => this.receber(p, { link, denovo: true }) });
@@ -87,14 +91,16 @@ const Externa = {
   selo(x) { return x.veio ? `<span class="tk-veio">${U.icon('chat', 13)} via Dito</span>` : ''; },
   /* Quadro com a origem e o texto como foi mandado */
   origemHtml(v) { return v ? `<div class="tk-origem"><span class="lbl">${U.icon('chat', 14)} ${U.esc(this.frase(v))}</span>${v.texto ? `<div class="rl-de"><p class="pre">${U.esc(v.texto)}</p></div>` : ''}</div>` : ''; },
+  estado() { return Caixa.ligada() ? 'Caixa postal ligada' : this.ligada() ? 'Ligada' : 'Desligada'; },
   section(dob) {
     const on = this.ligada();
-    return dob(on ? 'Ligada' : 'Desligada')('externa', 'Captura pelo WhatsApp (Dito)', 'Mande ao Dito “anota no FlowFire: …”. Ele devolve um link (texto) ou um arquivo (áudio, foto ou vários itens).', `
-      <label class="switch-row first"><span><strong>Receber capturas do Dito</strong><small>Abrir o link só preenche o +. Nada é salvo sem você tocar em Salvar, e áudio, foto ou vários itens passam pela revisão.</small></span><input type="checkbox" class="switch" data-change="extOn" ${on ? 'checked' : ''}></label>
-      <p class="muted small mt">Não usa conta nem permissão nova, e o Dito não vê o que está no app. Desligada, links e arquivos dele não abrem o +.</p>`);
+    return dob(this.estado())('externa', 'Captura pelo WhatsApp (Dito)', 'Mande ao Dito “anota no FlowFire: …”, em texto, áudio ou foto.', `
+      ${Caixa.html()}
+      <label class="switch-row"><span><strong>Abrir links e arquivos do Dito</strong><small>Para quando não usar a caixa postal. Abrir o link só preenche o +, e nada é salvo sem você tocar em Salvar.</small></span><input type="checkbox" class="switch" data-change="extOn" ${on ? 'checked' : ''}></label>
+      <p class="muted small mt">Nos dois jeitos, o Dito não vê o que está no app.</p>`);
   },
 };
 
 Object.assign(Actions, {
-  extOn(_, el) { S.settings.capturaExterna = el.checked; commit(); UI.toast(el.checked ? 'Captura pelo WhatsApp ligada.' : 'Captura pelo WhatsApp desligada.'); },
+  extOn(_, el) { S.settings.capturaExterna = el.checked; commit(); UI.toast(el.checked ? 'Links e arquivos do Dito: ligados.' : 'Links e arquivos do Dito: desligados.'); },
 });

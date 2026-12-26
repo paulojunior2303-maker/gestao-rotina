@@ -109,6 +109,14 @@ e diga o que mudou e como testar no celular.
   `veio` = `{ via, id, em, texto }` na tarefa/compromisso/imprevisto/feedback e na gravação: selo "via Dito", origem com o texto original (`Pacote.origemHtml`) e trava de repetida pelo `id` (`Externa.achar`).
   "Amanhã" conta do dia do envio (`Externa.ref` → `Capture.ler(…, ref)`). Tudo é lido como fala da própria pessoa (`meu`, `proprio` em `IA.recado`).
   Interruptor `settings.capturaExterna` (sem valor = ligada; Configurações → Captura pelo WhatsApp (Dito)). Sem API paga e sem servidor. Testes: `tests/externa.test.js`.
+- **Caixa postal do Dito no Firebase** (`js/caixa.js`, `Caixa`; decisão do usuário em 26/12/2026; contrato em `docs/captura-externa.md`, remetente em `exemplos/mandar-caixa.mjs`): o Dito deixa a captura (mesmo JSON do arquivo, em pedaços)
+  em `canais/{canal}/caixas/{caixa}/mensagens/{id}.{n}` por REST, sem login, com uma chave longa; o app recolhe ao abrir e enquanto aberto (não com o app fechado). Só Firestore, plano grátis: Storage e Functions exigem o plano pago. **Não afrouxar**:
+  - `firestore.rules` parte 3: quem tem a chave só **cria**, com a caixa ligada; só o dono lê e apaga. As regras são publicadas pelo usuário no console do Firebase, nunca por aqui.
+  - A **chave** nunca entra em `S` (iria para o backup), no LocalStorage, na tela, num link ou no repositório; só em `Caixa.cx`, na memória, e em "Copiar os dados para o Dito".
+  - Ordem do `recolher`: reservar (transação, um aparelho só) → guardar no aparelho → apagar da nuvem. Gravação `cx-<id>`; o mesmo `id` não volta, nem depois de excluído (`jaVeio`).
+  - **Nada entra calado**: vira gravação com itens para aprovar (texto curto é lido sem IA, `Caixa.lerSimples`), com uma linha em Hoje (`Caixa.linhaHoje`) enquanto houver o que revisar. Defeituosa não é apagada sozinha.
+  - Desligar (`cxOn`) recusa novas e segura as pendentes; sem internet vale na hora neste aparelho (`ff-caixa-quer`) e sobe depois. `Caixa.simular` só existe no teste.
+  Testes: `tests/caixa.test.js` (nuvem simulada) e `tests/regras/caixa.test.mjs` (regras e biblioteca reais, à parte do `run.sh`).
 - **Foto na pilha** (`Gravador.ehFoto`, parte com `foto: true`, `IA.lerFoto`): Anexar, Compartilhar e a captura do Dito aceitam foto; fica guardada com os áudios e a IA copia o que está escrito nela.
 - **Reunião, feedback e relatório entram pelo "+" → Falar, sem escolher tipo** (`IA.recado` com `voz` devolve `natureza` e `pessoa`; só vale para uma gravação falada sozinha, nunca para pilha, áudio recebido, `g.decidido` ou item já aprovado).
   `Voz.entender` → `Gravador.resumir` troca `g.tipo` e refaz pelo caminho certo (ata/feedback/relatório). O tipo deduzido fica com `g.palpite`: `vincular` **não registra** reunião nem feedback até a pessoa confirmar

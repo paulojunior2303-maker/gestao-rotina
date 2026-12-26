@@ -125,7 +125,7 @@ const B = 'http://localhost:8765/', M = '.modal-wrap.open';
   check((await txt('#cfg-externa h3 small')) === 'Ligada', 'Configurações: ligada por padrão'); await p.screenshot({ path: OUT + '/externa-4-config.png' }); await cabe('Configurações');
   await p.tap('#cfg-externa [data-change=extOn]'); await W();
   check((await txt('#cfg-externa h3 small')) === 'Desligada' && await p.evaluate(() => S.settings.capturaExterna) === false, 'um toque desliga');
-  await abre(link(['Não entra'], 'wa-12')); check(await p.locator(M).count() === 0 && (await txt('.toast')).includes('desligada'), 'desligada: o link não abre o "+" e diz por quê');
+  await abre(link(['Não entra'], 'wa-12')); check(await p.locator(M).count() === 0 && (await txt('.toast')).includes('desligados'), 'desligada: o link não abre o "+" e diz por quê');
   await comp({ id: 903, arquivos: [{ nome: 'c.json', tipo: 'application/json', dados: Buffer.from(JSON.stringify(cap({ id: 'wa-13' }))).toString('base64') }] }); await W(500);
   check(await p.locator(M).count() === 0, 'nem o arquivo');
   await p.reload(); await W(600); check(await p.evaluate(() => !Externa.ligada()), 'continua desligada ao reabrir');

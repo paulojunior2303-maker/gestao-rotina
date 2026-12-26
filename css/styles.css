@@ -1620,3 +1620,13 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 .tk-veio { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-size: 12px; color: var(--muted); }
 .gv-foto { display: block; max-width: 100%; }
 .gv-foto img { display: block; max-width: 100%; max-height: 320px; border-radius: 12px; border: 1px solid var(--line); }
+
+/* Caixa postal do Dito (js/caixa.js) */
+.cx-linha { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin: 0 0 12px; padding: 10px 14px; text-align: left; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.cx-linha > svg:first-child { color: var(--accent); flex: none; }
+.cx-linha span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cx-linha small { color: var(--muted); font-size: 12.5px; }
+.cx-sec { margin-bottom: 18px; }
+.cx-sec h4 { margin: 0 0 4px; }
+.cx-sim { margin-top: 14px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); }
+.cx-sim p { margin: 0 0 8px; }
