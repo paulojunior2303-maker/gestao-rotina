@@ -13,11 +13,15 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
  * Os arquivos das gravações enquanto elas não passam para o app: <id>.aac (o áudio) e <id>.json (a situação).
+ * Cada "Continuar" abre um arquivo novo (<id>.2.aac, <id>.3.aac…): o MediaRecorder esvazia o arquivo que recebe, e gravar no mesmo
+ * apagava tudo o que vinha antes da pausa. Quem lê vê um áudio só, na ordem.
  * O áudio é AAC em blocos independentes (ADTS): cada bloco vai para o disco na hora e se lê sozinho, então o que foi gravado
  * continua bom mesmo se o Android encerrar o app no meio, e dá para cortar em partes de 10 min sem refazer nada.
  * Fica em no_backup: o áudio não vai para a cópia automática do Google. Só é apagado quando o app confirma que guardou tudo.
@@ -28,15 +32,31 @@ class GravacaoArquivo {
     private static final int CAB = 7;
 
     final String id;
-    final File audio;
-    private final File ficha;
+    private final File pasta, ficha;
     JSONObject dados = new JSONObject();
 
     private GravacaoArquivo(Context c, String id) {
         this.id = id;
-        File p = pasta(c);
-        audio = new File(p, id + ".aac");
-        ficha = new File(p, id + ".json");
+        pasta = pasta(c);
+        ficha = new File(pasta, id + ".json");
+    }
+
+    private File trecho(int n) { return new File(pasta, id + (n == 1 ? "" : "." + n) + ".aac"); }
+
+    /** Os arquivos de áudio que já existem, na ordem em que foram gravados. */
+    private List<File> trechos() {
+        List<File> l = new ArrayList<>();
+        for (int n = 1; trecho(n).exists(); n++) l.add(trecho(n));
+        return l;
+    }
+
+    /** Onde gravar agora: sempre um arquivo que ainda não existe. */
+    File proximoTrecho() { return trecho(trechos().size() + 1); }
+
+    private long ultimoBloco() {
+        List<File> l = trechos();
+        for (int i = l.size() - 1; i >= 0; i--) if (l.get(i).length() > 0) return l.get(i).lastModified();
+        return System.currentTimeMillis();
     }
 
     private static File pasta(Context c) {
@@ -50,7 +70,7 @@ class GravacaoArquivo {
 
     static GravacaoArquivo nova(Context c, String id) throws IOException {
         GravacaoArquivo a = new GravacaoArquivo(c, id);
-        if (a.audio.exists()) throw new IOException("Já existe uma gravação com este número");
+        if (a.trecho(1).exists()) throw new IOException("Já existe uma gravação com este número");
         a.por("id", id);
         a.por("inicio", System.currentTimeMillis());
         a.situacao(GRAVANDO, "");
@@ -60,7 +80,7 @@ class GravacaoArquivo {
     static GravacaoArquivo abrir(Context c, String id) {
         if (!idBom(id)) return null;
         GravacaoArquivo a = new GravacaoArquivo(c, id);
-        if (!a.audio.exists() && !a.ficha.exists()) return null;
+        if (a.trechos().isEmpty() && !a.ficha.exists()) return null;
         try (InputStream in = new FileInputStream(a.ficha)) {
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             byte[] b = new byte[2048];
@@ -69,7 +89,7 @@ class GravacaoArquivo {
         } catch (IOException | JSONException e) {   // ficha perdida ou pela metade: o áudio ainda vale
             a.dados = new JSONObject();
             a.por("id", id);
-            a.por("inicio", a.audio.lastModified());
+            a.por("inicio", a.ultimoBloco());
             a.por("estado", GRAVANDO);
         }
         return a;
@@ -79,10 +99,10 @@ class GravacaoArquivo {
         List<GravacaoArquivo> l = new ArrayList<>();
         String[] nomes = pasta(c).list();
         if (nomes == null) return l;
-        for (String n : nomes) {
-            int p = n.lastIndexOf('.');
-            if (p < 1 || !(n.endsWith(".aac") || (n.endsWith(".json") && !new File(pasta(c), n.substring(0, p) + ".aac").exists()))) continue;
-            GravacaoArquivo a = abrir(c, n.substring(0, p));
+        Set<String> ids = new TreeSet<>();
+        for (String n : nomes) if ((n.endsWith(".aac") || n.endsWith(".json")) && n.indexOf('.') > 0) ids.add(n.substring(0, n.indexOf('.')));   // o id não tem ponto
+        for (String id : ids) {
+            GravacaoArquivo a = abrir(c, id);
             if (a != null) l.add(a);
         }
         return l;
@@ -109,7 +129,7 @@ class GravacaoArquivo {
 
     /** Estava aberta e ninguém mais grava nela: o Android encerrou o app (ou o celular desligou). A hora é a do último bloco de áudio. */
     void interrompida(String motivo) {
-        por("fim", audio.exists() ? audio.lastModified() : System.currentTimeMillis());
+        por("fim", ultimoBloco());
         situacao(INTERROMPIDA, motivo);
     }
 
@@ -118,7 +138,11 @@ class GravacaoArquivo {
         situacao(PRONTA, motivo);
     }
 
-    void apagar() { audio.delete(); ficha.delete(); }
+    void apagar() {
+        String[] nomes = pasta.list();
+        if (nomes != null) for (String n : nomes) if (n.startsWith(id + ".") && n.endsWith(".aac")) new File(pasta, n).delete();
+        ficha.delete();
+    }
 
     static class Trecho {
         byte[] bytes = new byte[0];
@@ -150,13 +174,43 @@ class GravacaoArquivo {
         return Math.round(s[0]);
     }
 
+    /** Os trechos como se fossem um arquivo só, a partir da posição "de". */
+    private static class Emenda extends InputStream {
+        private final List<File> resta;
+        private long pular;
+        private InputStream atual;
+
+        Emenda(List<File> l, long de) { resta = l; pular = de; }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            while (true) {
+                if (atual != null) {
+                    int n = atual.read(b, off, len);
+                    if (n > 0) return n;
+                    close();
+                }
+                if (resta.isEmpty()) return -1;
+                File f = resta.remove(0);
+                if (pular >= f.length()) { pular -= f.length(); continue; }
+                FileInputStream i = new FileInputStream(f);
+                i.getChannel().position(pular);
+                pular = 0;
+                atual = i;
+            }
+        }
+
+        @Override
+        public int read() throws IOException { byte[] b = new byte[1]; return read(b, 0, 1) < 0 ? -1 : b[0] & 0xFF; }
+
+        @Override
+        public void close() throws IOException { InputStream i = atual; atual = null; if (i != null) i.close(); }
+    }
+
     private interface Bloco { boolean ver(byte[] cab, byte[] corpo, double ms, long fim); }
 
     private void percorrer(long de, Bloco b) throws IOException {
-        if (!audio.exists()) return;
-        try (FileInputStream f = new FileInputStream(audio)) {
-            f.getChannel().position(de);
-            DataInputStream in = new DataInputStream(new BufferedInputStream(f, 65536));
+        try (DataInputStream in = new DataInputStream(new BufferedInputStream(new Emenda(trechos(), de), 65536))) {
             long pos = de;
             byte[] cab = new byte[CAB];
             try {

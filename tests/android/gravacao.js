@@ -15,7 +15,10 @@ const titulo = id => (/android\.title=\w+ \((.*?)\)\n/.exec(nota(id).replace(/\r
 const ate = async (f, ms = 15000) => { for (const t = Date.now(); Date.now() - t < ms; await dorme(500)) { const r = await f(); if (r) return r; } return false; };
 const servico = () => /GravacaoService/.test(tenta(() => sh(`dumpsys activity services ${PKG}`)));
 const abrir = url => sh(`am start -W ${url ? `-a android.intent.action.VIEW -d ${url}` : ''} -n ${PKG}/.MainActivity`);
-const app = async js => { const c = await conectar(); try { return await c.js(js); } finally { c.fim(); } };
+const prazo = (f, ms, nome) => { let t; return Promise.race([f, new Promise((_, x) => { t = setTimeout(() => x(new Error('sem resposta: ' + nome)), ms); })]).finally(() => clearTimeout(t)); };
+const app = async js => { const c = await prazo(conectar(), 90000, 'abrir o app'); try { return await prazo(c.js(js), 30000, js.slice(0, 120)); } finally { c.fim(); } };
+const segundos = t => { const m = /(\d+):(\d\d)/.exec(t || ''); return m ? m[1] * 60 + +m[2] : -1; };
+const texto = id => (/android\.text=\w+ \((.*?)\)\n/.exec(nota(id).replace(/\r/g, '')) || [])[1] || '';
 const gravar = () => app("(async () => { await Gravador.pronto; const g = await Gravador.start(); delete g.pilha; App.go('dashboard'); return Gravador.cur && Gravador.cur.nativa ? g.id : ''; })()");
 // O que está na tela, lido por Tela.java (o "uiautomator dump" não serve: ele espera a tela parar, e o tempo da notificação não para)
 const tela = () => sh(`CLASSPATH=/system/framework/uiautomator.jar:${apkTeste} app_process /system/bin ${PKG}.Tela`).split(/\r?\n/).map(l => /^(-?\d+) (-?\d+) (-?\d+) (-?\d+) (.*)$/.exec(l)).filter(Boolean).map(m => ({ x: (+m[1] + +m[3]) / 2 | 0, y: (+m[2] + +m[4]) / 2 | 0, t: m[5] }));
@@ -35,6 +38,8 @@ const tarefa = () => (/taskId=(\d+)/.exec(sh('dumpsys activity activities').spli
 const tirarDosRecentes = async () => { sh('input keyevent 3'); await dorme(1500); const t = tarefa(); console.log('  tarefa', t); sh(`am stack remove ${t}`); await dorme(2500); };
 // O áudio que chegou ao app abre num tocador e dura o que a tela diz
 const audio = id => app(`(async () => { const g = Gravador.find('${id}'), l = await AudioDB.all('partes', ['${id}']); let s = 0; for (const x of l) s += (await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await x.blob.arrayBuffer())).duration; return { dur: g.dur, real: s, status: g.status, rec: !!g.recuperada, partes: g.partes.map(p => p.st).join(), gravando: !!Gravador.cur }; })()`);
+// Espera o app terminar de abrir e de buscar o áudio, e diz quanto levou
+const chegou = async id => { const t = Date.now(); const ok = await ate(() => app(`!Gravador.cur && Gravador.find('${id}').status !== 'gravando'`), 30000); console.log(`   áudio no app em ${Date.now() - t} ms`, ok ? '' : await app(`JSON.stringify({ sinc: !!Gravador.sinc, abrindo: !!Gravador.abrindo, ids: !!AudioDB.ids, visivel: document.visibilityState, g: Gravador.find('${id}') })`)); return audio(id); };
 
 // Uma parte que quebra não esconde o resultado das outras
 const parte = async (nome, f) => { console.log(nome); try { await f(); } catch (e) { check(false, `parou no meio: ${e.stack}`); } };
@@ -54,19 +59,20 @@ let apkTeste = '';
   });
 
   await parte('[2] Botões da notificação', async () => {
-    await tocar('Pausar'); n = await cresce(3); check(/^Gravação pausada em \d/.test(titulo(7301)) && /"Continuar"/.test(nota(7301)) && n === 0, `Pausar: a notificação diz "${titulo(7301)}" e nada é gravado (+${n})`);
+    const antes = tam(); await tocar('Pausar'); n = await cresce(3); check(/^Gravação pausada em \d/.test(titulo(7301)) && /"Continuar"/.test(nota(7301)) && n === 0, `Pausar: a notificação diz "${titulo(7301)}" e nada é gravado (+${n})`);
     check(await app('Gravador.pausada()'), 'o app mostra a mesma coisa');
     await tocar('Continuar'); n = await cresce(3); check(titulo(7301) === 'FlowFire está gravando' && n > 3000, `Continuar: volta a gravar (+${n} bytes)`);
+    check(tam() > antes + n, `o que foi gravado antes da pausa continua lá (${antes} -> ${tam()} bytes)`);
   });
 
   await parte('[3] Tirar o app da lista de recentes', async () => {
     await tirarDosRecentes(); n = await cresce(); check(servico() && titulo(7301) === 'FlowFire está gravando' && n > 5000, `a tela do app acabou e a gravação segue (+${n} bytes)`);
-    abrir('flowfire://gravacao'); await dorme(2500);
-    check(await app(`Gravador.cur && Gravador.cur.g.id === '${id}' && !!document.querySelector('.gv-tela')`), 'tocar na notificação: o app reassume a mesma gravação e mostra a tela dela');
+    abrir('flowfire://gravacao'); n = Date.now();
+    check(await ate(() => app(`!!Gravador.cur && Gravador.cur.g.id === '${id}' && !!document.querySelector('.gv-tela')`), 30000), 'tocar na notificação: o app reassume a mesma gravação e mostra a tela dela'); console.log(`   em ${Date.now() - n} ms`);
     sh('input keyevent 3'); await dorme(800); await tocar('Encerrar');
     check(await ate(() => !nota(7301) && !servico()) && titulo(7302) === 'Gravação salva', 'Encerrar: a notificação de gravando some e fica o aviso "Gravação salva"');
-    abrir(); await dorme(2500); a = await audio(id);
-    check(!a.gravando && a.status !== 'gravando' && a.real > 15 && Math.abs(a.real - a.dur) <= 2, `o áudio chegou ao app inteiro e toca (${JSON.stringify(a)})`);
+    const total = segundos(texto(7302)); abrir(); a = await chegou(id);
+    check(!a.gravando && a.status !== 'gravando' && a.real > 30 && Math.abs(a.real - a.dur) <= 2 && Math.abs(a.real - total) <= 2, `o áudio chegou ao app inteiro e toca (${total} s na notificação; ${JSON.stringify(a)})`);
     check(!nota(7302) && !tam(), 'aviso dispensado ao abrir; a cópia do Android só saiu depois de guardada');
   });
 
@@ -75,8 +81,8 @@ let apkTeste = '';
     adb('root'); sh(`kill -9 ${sh(`pidof ${PKG}`).split(/\s+/)[0]}`); await dorme(1500);
     check(titulo(7301) !== 'FlowFire está gravando', 'a notificação de gravando não sobra');
     check(await ate(() => titulo(7302) === 'A gravação parou', 40000), 'o aviso diz que a gravação parou');
-    console.log('  ', (/android\.text=\w+ \((.*?)\)/.exec(nota(7302)) || [])[1]);
-    abrir(); await dorme(3000); a = await audio(id);
+    console.log('  ', texto(7302));
+    abrir(); a = await chegou(id);
     check(a.rec && !a.gravando && a.status !== 'gravando' && a.real > 4 && Math.abs(a.real - a.dur) <= 1, `o áudio até ali foi salvo e toca (${JSON.stringify(a)})`);
   });
 

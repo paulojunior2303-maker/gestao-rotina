@@ -133,7 +133,7 @@ public class GravacaoService extends Service {
 
     private void pausar() {
         if (rec == null) return;
-        fecharMicrofone();   // pausada de verdade: solta o microfone; o trecho seguinte continua no mesmo arquivo
+        fecharMicrofone();   // pausada de verdade: solta o microfone; o trecho seguinte vai para outro arquivo, emendado na leitura
         arq.situacao(GravacaoArquivo.PAUSADA, "");
         notificar();
         contar();
@@ -199,7 +199,7 @@ public class GravacaoService extends Service {
 
     /* ---------- Microfone ---------- */
     private void abrirMicrofone() throws Exception {
-        saida = new FileOutputStream(arq.audio, true);   // sempre no fim do mesmo arquivo
+        saida = new FileOutputStream(arq.proximoTrecho());   // nunca um arquivo que já tem áudio: o MediaRecorder o esvaziaria
         MediaRecorder m = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? new MediaRecorder(this) : new MediaRecorder();
         rec = m;
         m.setAudioSource(MediaRecorder.AudioSource.MIC);
