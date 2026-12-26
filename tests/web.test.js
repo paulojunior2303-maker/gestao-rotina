@@ -92,7 +92,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   assert(occ.scheduled && occ.scheduled.date, 'imprevisto vinculado à agenda');
   const ob = s.days[occ.scheduled.date].find(x => x.id === occ.scheduled.blockId);
   assert(ob && ob.start === '15:00' && ob.end === '15:30', 'bloco do imprevisto criado 15:00–15:30');
-  await p.click('[data-act=occStatus][data-s=concluida]'); await p.waitForTimeout(200);
+  await p.click('[data-act=occFilter][data-v=abertas]'); await p.click('[data-act=occStatus][data-s=concluida]'); await p.waitForTimeout(200);
   s = await state();
   assert(s.days[occ.scheduled.date].find(x => x.id === occ.scheduled.blockId).status === 'concluida', 'resolver imprevisto conclui o bloco da agenda');
 
@@ -107,6 +107,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   await p.evaluate(() => { S.tasks.find(x => x.title === 'Cobrar relatório do técnico').dueDate = '2026-11-25'; commit(); }); await go('tarefas');
   await p.evaluate(() => Tasks.form(null)); await p.waitForTimeout(200);
   await fill('title', 'Atualizar planilha de materiais'); await fill('dueDate', '2026-12-20'); await fill('dueTime', '10:00'); await submit();
+  await p.click('[data-act=tkFiltros]'); await p.waitForTimeout(150);   // no computador também ficam atrás do botão
   await p.selectOption('select[data-k=priority]', 'alta'); await p.waitForTimeout(150);
   assert(await p.locator('.task').count() === 1, 'filtro por prioridade');
   await p.click('[data-act=tkClear]'); await p.waitForTimeout(150);

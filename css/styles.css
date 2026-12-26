@@ -1176,9 +1176,8 @@ body.intro .day-card { animation-delay: .14s; }
 .tk-fbtn { min-height: 44px; gap: 6px; flex-shrink: 0; }
 .tk-fbtn.on { border-color: var(--accent); color: var(--text); }
 .tk-fn { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--primary); color: #fff; font-size: 12px; }
-@media (min-width: 901px) { .tk-fbtn { display: none; } }
+.tk-filtros:not(.aberto) { display: none; }
 @media (max-width: 900px) {
-  .tk-filtros:not(.aberto) { display: none; }
   .stat-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
   .stat-chips::-webkit-scrollbar { display: none; }
   .stat-chip { min-width: 0; flex-shrink: 0; flex-direction: row; align-items: baseline; gap: 6px; padding: 10px 14px; min-height: 44px; }
