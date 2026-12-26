@@ -181,8 +181,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .teste-tag { order: 10; font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 3px 9px; border-radius: 99px; background: #e3a043; color: #2a1a04; }
 body.canal-teste .topbar { box-shadow: inset 0 3px 0 #e3a043; }
 .view { padding: 28px 36px 110px; display: flex; flex-direction: column; gap: 20px; max-width: 1360px; width: 100%; }
-.view.enter { animation: viewIn .26s var(--ease); }
-@keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* ---------- Componentes básicos ---------- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 18px 20px; box-shadow: var(--shadow); min-width: 0; }
@@ -1463,21 +1461,7 @@ body.intro .day-card { animation-delay: .14s; }
 /* Botão ⚠ de imprevisto ao lado da busca, na tela Tarefas */
 
 /* ---- Prioridade (pedido do usuário: as importantes não se perdem no meio das simples) ----
-   Foco de hoje (até 3, no topo de Tarefas e do Início), troca "Por dia / Por prioridade" e as de prioridade baixa recolhidas. */
-.tk-foco { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 18px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface) 70%);
-  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent); }
-.fc-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 2px 2px; }
-.fc-h > span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--lilac); }
-.fc-h small { font-size: 12px; color: var(--muted); }
-.fc-it { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 13px; background: var(--surface-2);
-  box-shadow: inset 3px 0 0 var(--fx, var(--yellow)); }
-.fc-it.p-urgente { --fx: var(--red); }
-.fc-body { flex: 1; min-width: 0; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
-.fc-body strong { font-weight: 600; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
-.fc-body small { font-size: 12.5px; color: var(--muted); }
-.fc-body .tk-prio { margin: 0; font-size: 12.5px; font-weight: 650; }
-.fc-mais { align-self: flex-start; border: 0; background: none; color: var(--lilac); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 4px; min-height: 36px; cursor: pointer; }
+   Foco de hoje (até 3, marcadas na própria lista), troca "Por dia / Por prioridade" e as de prioridade baixa recolhidas. */
 .tk-visao { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); align-self: flex-start; }
 .tk-visao button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .tk-visao button.on { background: var(--surface-3); color: var(--text); }
@@ -1504,22 +1488,8 @@ body.intro .day-card { animation-delay: .14s; }
 .in-dia { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .in-dia b { font-family: var(--font-d); font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
 .in-dia small { font-size: 13px; color: var(--muted); }
-.in-carga { display: flex; flex-wrap: wrap; column-gap: 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0 2px; }
-.in-carga button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
-.in-carga b { font-family: var(--font-d); font-size: 18px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
-.in-carga .r, .in-carga .r b { color: var(--red-text); }
 .in-painel { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 /* Hoje: uma coluna no celular; no computador, agora e foco de um lado e a lista do outro */
-.hj, .hj-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.hj-agora { display: flex; flex-direction: column; gap: 8px; }
-.hj-ag { display: flex; align-items: center; gap: 13px; padding: 14px 12px 14px 14px; border-radius: 16px; background: color-mix(in srgb, var(--primary) 18%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent); }
-.hj-ag.prox { background: var(--surface); border-color: var(--border); }
-.hj-ag.oc { background: color-mix(in srgb, var(--red) 14%, var(--surface)); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
-.hj-ag-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
-.hj-ag-tx strong { font-size: 16.5px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.hj-ag-tx small { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.hj-tag { font-size: 12px; font-weight: 650; color: var(--tinta-roxa); }
-.hj-ag.prox .hj-tag { color: var(--muted); } .hj-ag.oc .hj-tag { color: var(--red-text); }
 .hj-ic { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: var(--muted); }
 .hj-dobra-b { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .hj-dobra-b:hover { border-color: var(--border-strong); }
@@ -1533,9 +1503,7 @@ body.intro .day-card { animation-delay: .14s; }
   .in-topo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 32px; }
   .in-tabs { grid-column: 1 / -1; width: 300px; }
   .in-data { gap: 16px; } .in-dia { flex: none; }
-  .in-carga { border: 0; column-gap: 28px; }
   .hj { max-width: 760px; }
-  .hj.duas { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; align-items: start; }
   .hj-lista .tk-grp:first-child { padding-top: 0; }
 }
 
@@ -1559,7 +1527,6 @@ body.intro .day-card { animation-delay: .14s; }
 .cap-novos s { color: var(--muted); }
 .cap-opts .cap-det { align-self: flex-start; min-height: 44px; padding: 0; }
 .cap-opts .cap-chip { min-height: 44px; }
-.hj-ag .oc-btn { flex: none; min-height: 44px; }
 
 /* Triagem da caixa de entrada: Hoje · Amanhã · Semana · Arquivar numa linha só, embaixo da tarefa */
 .task:has(.tk-tri) { flex-wrap: wrap; }
@@ -1614,23 +1581,8 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 
 .cfg-g .row-actions + p, .cfg .row-actions + p { margin-top: 10px; }
 @media (min-width: 901px) { .tk-tri { flex-wrap: wrap; } .tk-col .tk-tri { padding-left: 0; } .tk-col .tk-tri button { padding: 4px 9px; } }
-.hj-tag .dl-late { background: none; padding: 0; }   /* selo "atrasada" no cartão Agora/Próxima: só a cor */
 
 /* Hoje: linha do tempo (fechada, os próximos; aberta, o dia inteiro) */
-.hj-tl { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); scroll-margin-top: 76px; }
-.hj-tl-h { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.hj-tl-h > .ic { flex: none; color: var(--muted); }
-.hj-tl-h span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.hj-tl-h strong { font-size: 14.5px; font-weight: 600; }
-.hj-tl-h small { font-size: 12.5px; color: var(--muted); }
-.hj-tl-h em { flex: none; font-style: normal; font-size: 13px; font-weight: 600; color: var(--tinta-roxa); }
-.hj-tl-i { display: flex; align-items: baseline; gap: 12px; margin: 0 14px; padding: 9px 0 9px 11px; border-top: 1px solid var(--line); font-size: 14px; position: relative; }
-.hj-tl-i::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: var(--c); }
-.hj-tl-i b { flex: none; min-width: 42px; font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.hj-tl-i span { min-width: 0; overflow-wrap: anywhere; }
-.hj-tl-i small { margin-left: 8px; font-size: 12.5px; color: var(--muted); }
-.hj-tl .gc-aviso { margin: 0 14px; }
-.hj-tl .ag-day { padding: 4px 12px 14px; }
 .hj-dobra .ag-day { padding-top: 10px; }
 .ag-btns { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 .ag-btns p { flex: 1 1 140px; margin: 0; }
@@ -1647,7 +1599,29 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 .task.prevista { background: none; border-style: dashed; }
 #mes-dia { scroll-margin-top: 76px; }
 /* Agora: no celular, Pausar fica só com o ícone (o nome da tarefa precisa do espaço; o ⋯ tem o resto) */
-@media (max-width: 900px) { .hj-ag .tk-pausa span { display: none; } .hj-ag .tk-pausa { min-width: 44px; justify-content: center; padding-inline: 0; } }
+
+/* Hoje numa lista só: resumo e modo numa linha, atrasadas com faixa vermelha, a próxima destacada no próprio lugar */
+.hj { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.in-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.in-resumo { margin: 0; padding: 0 2px; font-size: 14px; color: var(--text-2); }
+.in-resumo b { font-family: var(--font-d); font-size: 18px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
+.in-resumo .r, .in-resumo .r b { color: var(--red-text); }
+.in-tabs.in-modo { width: 184px; flex: none; }
+.in-modo .in-tab { font-size: 14px; }
+.hj-tag { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: 1px; }
+.hj-tag b { font-weight: 600; color: var(--text-2); }
+.hj-tag em { font-style: normal; font-weight: 650; color: var(--tinta-roxa); }
+.hj-atr { box-shadow: inset 3px 0 0 var(--red); border-radius: 3px; padding-left: 11px; margin-bottom: 10px; }
+.hj-lista .hj-ev { align-items: flex-start; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 13px 10px 13px 14px; margin: 4px 0; }
+.hj-lista .hj-ev.t-intervalo { background: none; border-style: dashed; }
+.hj-lista .task.agora, .hj-lista .task.prox { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 38%, transparent); }
+.hj-lista .task.agora .tk-title, .hj-lista .task.prox .tk-title { font-weight: 600; font-size: 16px; }
+.tk-em-foco { display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px; color: var(--tinta-roxa); font-weight: 600; }
+.ag-it { position: relative; display: flex; flex-direction: column; }
+.ag-it > .task { flex: 1; margin: 0; }
+.ag-it > .badge { position: absolute; top: 10px; right: 52px; }
+.hj-lista .ag-day { gap: 8px; padding: 4px 0; }
+@media (max-width: 900px) { .hj-lista .tk-pausa span { display: none; } .hj-lista .tk-pausa { min-width: 44px; justify-content: center; padding-inline: 0; } }
 
 </style>
 </head>
@@ -4802,7 +4776,7 @@ const Cal = {
           <span class="calx-it-main"><span class="calx-it-title">${U.esc(i.label)}${H.demo(i)}</span><small>${this.sub(i)}</small></span>
           ${i.task ? this.check(i) : U.icon('right', 15)}</div>`).join('')}</div>`
         : `<p class="calx-empty muted small">${D.isWorkday(k) ? 'Nada marcado para este dia.' : 'Dia livre. Nada marcado.'} Toque em <strong>+</strong> para adicionar.</p>`}
-      ${ag.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="mesRot" aria-expanded="${on}">${U.icon('clock', 17)}<span><strong>Rotina do dia</strong><small>${!prog.total ? 'Só a atividade de exemplo' : `${U.plural(prog.total, 'atividade')}${prog.done ? ` · ${prog.pct}% concluído` : ''}`}</small></span>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? Agenda.linhaTempo(k, { eventos: false }) : ''}</div>` : ''}
+      ${ag.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="mesRot" aria-expanded="${on}">${U.icon('clock', 17)}<span><strong>Rotina do dia</strong><small>${!prog.total ? 'Só a atividade de exemplo' : `${U.plural(prog.total, 'atividade')}${prog.done ? ` · ${prog.pct}% concluído` : ''}`}</small></span>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? Agenda.linhaTempo(k) : ''}</div>` : ''}
     </div>`;
   },
 };
@@ -4816,7 +4790,7 @@ Object.assign(Actions, {
     App.render();
   },
   calToday() { const s = Cal.st(); s.anchor = s.sel = U.today(); App.render(); },
-  /* Botão "+": anotação rápida no dia escolhido (tarefa ou imprevisto). Reunião, feedback e relatório ficam em Gravações; o intervalo, na linha do tempo de Hoje. */
+  /* Botão "+": anotação rápida no dia escolhido (tarefa ou imprevisto). Reunião, feedback e relatório ficam em Gravações; o intervalo, em Hoje → Horários. */
   quickAdd({ k }) { Capture.open({ k: k || U.today() }); },
 });
 
@@ -4942,8 +4916,9 @@ const Widget = {
 </script>
   <script>/* js/views/dashboard.js */
 'use strict';
-/* Hoje: executar o dia. Agora e próxima, Foco, a linha do tempo (rotina, compromissos e Google; abre com um toque), atrasadas e resto de hoje.
-   Cada tarefa aparece uma vez só, e só aqui: Tarefas cuida do que não é de hoje (caixa de entrada, próximos dias e o Mês). */
+/* Hoje: o dia numa lista só. Atrasadas em cima (faixa vermelha), depois tudo por hora (tarefas, compromissos, Google e rotina), o que não tem hora e,
+   recolhido no fim, o que já foi. A próxima é destacada no próprio lugar. "Horários" mostra a mesma lista com o tamanho de cada coisa no dia.
+   Cada item aparece uma vez só, e só aqui: Tarefas cuida do que não é de hoje. */
 Views.dashboard = {
   title: 'Hoje', icon: 'calendar', nav: 'Hoje',
   fab() { return { act: 'quickAdd', label: 'Adicionar', data: { k: U.today() } }; },
@@ -4955,81 +4930,97 @@ Views.dashboard = {
     const eu = (S.settings.usuario || '').trim().split(' ')[0];
     return `<span class="th-greet">${greet}${eu ? ', ' + U.esc(eu) : ''}</span>`;
   },
-  /* Carga em números. Hoje e atrasadas estão nesta tela; "até domingo" abre Tarefas com a mesma lista, então o número bate */
-  carga() {
-    const t = U.today(), ab = S.tasks.filter(x => OPEN(x.status));
-    return { hoje: ab.filter(x => x.dueDate === t).length, semana: Tasks.ateDomingo().total, atrasadas: ab.filter(D.taskLate).length };
-  },
-  topo() {
-    const t = U.today(), d = U.parse(t), c = this.carga();
+  topo(d) {
+    const t = U.today(), x = U.parse(t);
+    const modo = (v, l) => `<button class="in-tab ${!!App.ui.hjTl === v ? 'active' : ''}" aria-pressed="${!!App.ui.hjTl === v}" data-act="hjModo" data-v="${v ? 1 : ''}">${l}</button>`;
     return `<section class="in-topo">
-      <div class="in-data"><span class="in-n">${d.getDate()}</span><span class="in-dia"><b>${U.WD[U.weekday(t)].toLowerCase()}</b><small>${U.MONTHS[d.getMonth()].toLowerCase()} de ${d.getFullYear()}</small></span><button class="in-imp" data-act="capture" data-type="imprevisto">${U.icon('alert', 16)} Imprevisto</button></div>
-      <div class="in-carga">
-        <button data-act="hjIr" data-g="hoje"><b>${c.hoje}</b> ${c.hoje === 1 ? 'tarefa hoje' : 'tarefas hoje'}</button>
-        <button data-act="goTasks" data-status="abertas" data-period="semana"><b>${c.semana}</b> até domingo</button>
-        <button class="${c.atrasadas ? 'r' : ''}" data-act="hjIr" data-g="atrasadas"><b>${c.atrasadas}</b> ${c.atrasadas === 1 ? 'atrasada' : 'atrasadas'}</button>
-      </div>
+      <div class="in-data"><span class="in-n">${x.getDate()}</span><span class="in-dia"><b>${U.WD[U.weekday(t)].toLowerCase()}</b><small>${U.MONTHS[x.getMonth()].toLowerCase()} de ${x.getFullYear()}</small></span><button class="in-imp" data-act="capture" data-type="imprevisto">${U.icon('alert', 16)} Imprevisto</button></div>
+      <div class="in-linha"><p class="in-resumo"><b>${d.nHoje}</b> hoje${d.atr.length ? ` · <span class="r"><b>${d.atr.length}</b> ${d.atr.length === 1 ? 'atrasada' : 'atrasadas'}</span>` : ''}</p>
+        <div class="in-tabs in-modo" role="group" aria-label="Como ver o dia">${modo(false, 'Lista')}${modo(true, 'Horários')}</div></div>
     </section>`;
   },
-  /* Agora (rotina, compromisso ou tarefa neste horário, e tudo o que está em execução) e a próxima com horário */
-  agora() {
-    const t = U.today(), n = U.nowMin(), run = S.tasks.filter(x => x.status === 'andamento');
-    // Imprevisto em andamento fica em Agora até ser resolvido, mesmo depois do tempo previsto
-    const oc = D.dayBlocks(t).filter(b => b.occurrenceId && !D.blockDone(b)).map(b => ({ b, o: S.occurrences.find(o => o.id === b.occurrenceId) })).filter(({ b, o }) => o && o.status === 'andamento' && U.toMin(b.start) <= n)
-      .map(({ b, o }) => ({ id: o.id, title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: true, correndo: true }));
-    const com = [
-      // Imprevisto aberto que não está em andamento fica só no quadro vermelho, com o botão Começar
-      ...D.dayBlocks(t).filter(b => !D.isBreak(b) && !D.exemplo(b) && !D.blockDone(b) && !Occ.aberto(b)).map(b => ({ bid: b.id, title: b.title, s: U.toMin(b.start), e: U.toMin(b.end), fim: true, bloco: true, oc: !!b.occurrenceId })),
-      ...Relogio.itens(t).filter(i => !i.done && !run.some(x => x.id === i.id)).filter(i => { const e = i.tipo === 'agenda' && S.events.find(y => y.id === i.id); return !e || (!e.registro && !e.gravacaoId); }),
-    ].sort((a, b) => a.s - b.s || a.e - b.e);
-    return { run, agora: [...oc, ...com.filter(i => i.s <= n && n < i.e)], prox: com.find(i => i.s > n) || null };
+  /* O dia inteiro, uma vez só. O número do topo sai daqui: conta exatamente as linhas que estão na tela
+     atr: atrasadas; hora: com horário (s/e em minutos); sem: sem horário; foi: concluídas e o que já passou */
+  FIM_EVENTO: 60,   // compromisso sem fim marcado: sai da lista uma hora depois de começar
+  dia() {
+    const t = U.today(), n = U.nowMin(), P = x => PRIORITY_RANK[x.priority] ?? 2, hora = [], sem = [], foi = [];
+    const ab = S.tasks.filter(Tasks.deHoje);
+    const atr = ab.filter(D.taskLate).sort((a, b) => P(a) - P(b) || a.dueDate.localeCompare(b.dueDate) || (a.dueTime || '99').localeCompare(b.dueTime || '99')).map(x => ({ tipo: 'tarefa', x, ...(x.dueDate === t && x.dueTime ? this.janela(x) : {}) }));
+    ab.filter(x => !D.taskLate(x)).forEach(x => {
+      const i = { tipo: 'tarefa', x, correndo: x.status === 'andamento' };
+      if (x.dueDate === t && x.dueTime) hora.push({ ...i, ...this.janela(x) });
+      else if (i.correndo) hora.push({ ...i, s: n, e: n, solta: true });   // em execução sem horário: fica na altura de agora
+      else sem.push(i);
+    });
+    S.events.filter(e => e.date === t && !e.gravacaoId).forEach(e => {
+      if (!e.time) { (e.registro ? foi : sem).push({ tipo: 'evento', x: e, diaTodo: true }); return; }
+      const s = U.toMin(e.time), i = { tipo: 'evento', x: e, s, e: s + this.FIM_EVENTO, semFim: true };
+      (e.registro || i.e <= n ? foi : hora).push(i);
+    });
+    GCal.noDia(t).forEach(e => {
+      if (!e.time) { sem.push({ tipo: 'google', x: e, diaTodo: true }); return; }
+      const s = U.toMin(e.time), i = { tipo: 'google', x: e, s, e: Math.max(e.end ? U.toMin(e.end) : 0, s + 5) };
+      (i.e <= n ? foi : hora).push(i);
+    });
+    // Rotina: imprevisto aberto fica só no quadro vermelho; a atividade de exemplo, só em Horários
+    D.dayBlocks(t).forEach(b => {
+      const i = { tipo: D.isBreak(b) ? 'intervalo' : 'rotina', x: b, s: U.toMin(b.start), e: U.toMin(b.end) };
+      if (D.blockDone(b)) { if (i.tipo === 'rotina') foi.push(i); return; }
+      if (Occ.aberto(b)) i.tipo = 'imprevisto';
+      if (D.exemplo(b)) i.tipo = 'exemplo';
+      if (i.tipo === 'intervalo' && i.e <= n) return;
+      hora.push(i);
+    });
+    S.tasks.filter(x => x.status === 'concluida' && x.completedAt && U.key(new Date(x.completedAt)) === t).forEach(x => foi.push({ tipo: 'tarefa', x, em: x.completedAt }));
+    hora.sort((a, b) => a.s - b.s || a.e - b.e);
+    // Sem horário: as importantes antes; as rápidas (até 15 min) juntas, para os intervalos
+    sem.sort((a, b) => !!b.diaTodo - !!a.diaTodo || Tasks.rapida(a.x) - Tasks.rapida(b.x) || P(a.x) - P(b.x) || (a.x.createdAt || '').localeCompare(b.x.createdAt || ''));
+    foi.sort((a, b) => (b.em || '').localeCompare(a.em || '') || (b.s ?? 0) - (a.s ?? 0));
+    const conta = i => !['intervalo', 'imprevisto', 'exemplo'].includes(i.tipo);
+    const vale = hora.filter(conta);
+    vale.filter(i => !i.solta && i.s <= n && n < i.e).forEach(i => { i.agora = true; });
+    atr.filter(i => i.s <= n && n < i.e).forEach(i => { i.agora = true; });
+    const prox = vale.find(i => !i.solta && i.s > n) || sem.find(i => i.tipo === 'tarefa'); if (prox) prox.prox = true;
+    const foco = Tasks.foco(); [...atr, ...hora, ...sem].forEach(i => { if (i.tipo === 'tarefa') i.foco = foco.has(i.x.id); });
+    return { atr, hora, sem, foi, nHoje: vale.length + sem.length };
   },
-  agoraHtml({ run, agora, prox }) {
-    const n = U.nowMin();
-    const linha = (tag, i, x) => {
-      const nome = x ? x.title : i.title, late = x && D.taskLate(x);
-      const quando = !i ? [x.dueDate === U.today() && x.dueTime ? `marcada para ${x.dueTime}` : '', x.responsible ? U.esc(x.responsible) : ''].filter(Boolean).join(' · ')
-        : `${U.fromMin(i.s)}${i.fim ? ' – ' + U.fromMin(i.e) : ''} · ${i.s > n ? Relogio.falta(i, n) : i.fim && n >= i.e ? `passou ${U.fmtDur(Math.max(1, n - i.e))} do previsto` : i.fim ? `termina em ${U.fmtDur(Math.max(1, i.e - n))}` : i.s === n ? 'começa agora' : `começou há ${U.fmtDur(n - i.s)}`}`;
-      const alvo = x ? `data-act="tkEdit" data-id="${x.id}"` : i.bloco ? `data-act="goAgenda" data-d="${U.today()}"` : `data-act="${i.act}" data-id="${i.id}"`;
-      return `<div class="hj-ag ${tag === 'Próxima' ? 'prox' : ''} ${i && i.oc ? 'oc' : ''}">${x ? Tasks.botao(x, late) : `<span class="hj-ic">${U.icon(i.oc ? 'alert' : i.bloco ? 'clock' : 'calendar', 17)}</span>`}
-        <div class="hj-ag-tx" role="button" tabindex="0" ${alvo}><span class="hj-tag">${tag}${late ? ' · <span class="dl-late">atrasada</span>' : ''}${x && !i ? ` ${Tasks.tempoTxt(x).replace(/^c/, '· c')}` : ''}${x && i && Tasks.estado(x) ? ` · ${Tasks.estado(x)}` : ''}</span><strong>${U.esc(nome)}</strong>${quando || (x && x.repeat) ? `<small>${[quando, x ? Tasks.selo(x) : ''].filter(Boolean).join(' · ')}</small>` : ''}</div>${x ? Tasks.iniciar(x) + `<button class="icon-btn tk-mais" data-act="tkMore" data-id="${x.id}" title="Mais opções" aria-label="Mais opções">${U.icon('more', 16)}</button>` : i.correndo ? `<button class="oc-btn ok" data-act="occStatus" data-id="${i.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>` : ''}</div>`;
-    };
-    const tk = i => i.tipo === 'tarefa' ? S.tasks.find(x => x.id === i.id) : null;
-    const l = [...run.map(x => linha('Em execução', null, x)), ...agora.map(i => linha('Agora', i, tk(i))), ...(prox ? [linha('Próxima', prox, tk(prox))] : [])];
-    return l.length ? `<section class="hj-agora" aria-label="Agora e próxima">${l.join('')}</section>` : '';
+  janela(x) { const s = U.toMin(x.dueTime), d = Number(x.dur) || 0; return { s, e: s + (d || Relogio.MIN_FIM), semFim: !d }; },
+  /* Linha de cima de um item: horário e, se for o caso, Agora ou Próxima */
+  tag(i) {
+    const n = U.nowMin(), temHora = i.s !== undefined && !i.solta;
+    const h = temHora ? `<b>${U.fromMin(i.s)}${i.semFim ? '' : ' – ' + U.fromMin(Math.min(1439, i.e))}</b>` : i.diaTodo ? '<b>dia todo</b>' : '';
+    const q = i.agora ? `<em>Agora</em> · ${i.semFim ? (i.s === n ? 'começa agora' : `começou há ${U.fmtDur(n - i.s)}`) : `termina em ${U.fmtDur(Math.max(1, i.e - n))}`}`
+      : i.prox ? `<em>Próxima</em>${temHora ? ` · ${Relogio.falta(i, n)}` : ''}` : '';
+    return [h, q].filter(Boolean).join(' · ');
   },
-  /* Linha do tempo compacta: os próximos com horário que não estão em Agora e Próxima. Aberta, mostra o dia inteiro */
-  tempoHtml(fora) {
-    const t = U.today(), on = !!App.ui.hjTl, { itens, mais } = Agenda.proximos(t, fora);
-    const dica = on ? 'Rotina e compromissos por horário' : itens.length ? (mais ? `Mais ${mais} depois` : 'Rotina e compromissos') : 'Nada mais com horário hoje';
-    return `<section class="hj-tl" id="hj-tl" aria-label="Linha do tempo"><button class="hj-tl-h" data-act="hjDobra" data-k="hjTl" aria-expanded="${on}">${U.icon('clock', 17)}<span><strong>Linha do tempo</strong><small>${dica}</small></span><em>${on ? 'Fechar' : 'Ver o dia inteiro'}</em>${U.icon(on ? 'up' : 'down', 16)}</button>
-      ${GCal.aviso()}
-      ${on ? Agenda.linhaTempo(t) : itens.map(i => `<div class="hj-tl-i" style="--c:${i.cor}"><b>${i.h || 'dia todo'}</b><span>${U.esc(i.t)}${i.tipo ? `<small>${i.tipo}</small>` : ''}</span></div>`).join('')}</section>`;
+  linha(i) {
+    const cls = `${i.agora ? 'agora' : ''} ${i.prox ? 'prox' : ''}`, x = i.x;
+    if (i.tipo === 'tarefa') return Tasks.linha(x, { hoje: true, tag: x.status === 'concluida' ? '' : this.tag(i), cls, foco: i.foco });
+    const linha = (ic, titulo, sub, act, fim = '') => `<div class="task hj-ev t-${i.tipo} ${cls}">${ic}<div class="tk-body" role="button" tabindex="0" data-act="${act}" data-id="${x.id}"><div class="hj-tag">${this.tag(i)}</div><div class="tk-title">${U.esc(titulo)}${H.demo(x)}</div>${sub ? `<div class="tk-meta">${sub}</div>` : ''}</div>${fim}</div>`;
+    const ic = nome => `<span class="hj-ic">${U.icon(nome, 17)}</span>`;
+    if (i.tipo === 'intervalo') return linha(ic('pause'), x.title, '', 'agEdit');
+    if (i.tipo === 'evento') return linha(ic('calendar'), x.title, Cal.TYPES[Meetings.isMeeting(x) ? 'reuniao' : 'evento'] + (x.registro ? ' · registrada' : ''), 'evView');
+    if (i.tipo === 'google') return linha(ic('calendar'), x.titulo, `Google · ${U.esc(x.cal)}`, 'gcView');
+    const feito = D.blockDone(x), passou = !feito && i.e <= U.nowMin(), nome = U.esc(x.title);
+    return linha(`<button class="tk-ck ${feito ? 'feito' : ''}" data-act="agStatus" data-id="${x.id}" data-s="${feito ? 'pendente' : 'concluida'}" aria-label="${feito ? 'Reabrir' : 'Concluir'}: ${nome}">${feito ? U.icon(x.status === 'cancelada' ? 'x' : 'check', 13) : ''}</button>`,
+      x.title, ['Rotina', x.status === 'cancelada' ? 'cancelada' : feito ? 'concluída' : x.status === 'andamento' ? '<span class="run-tag"><i class="run-dot"></i>em andamento</span>' : passou ? 'passou do horário' : '', U.esc(x.notes || '')].filter(Boolean).join(' · '), 'agEdit',
+      `<button class="icon-btn tk-mais" data-act="agMore" data-id="${x.id}" title="Mais opções" aria-label="Mais opções: ${nome}">${U.icon('more', 16)}</button>`);
   },
-  hojeHtml() {
-    const t = U.today(), ag = this.agora();
-    const usados = new Set([...ag.run, ...ag.agora, ...(ag.prox ? [ag.prox] : [])].flatMap(i => [i.id, i.bid]).filter(Boolean));
-    const painel = Occ.painel(usados), tempo = this.tempoHtml(usados), foco = Tasks.foco(usados);
-    foco.itens.forEach(x => usados.add(x.id));
-    const P = x => PRIORITY_RANK[x.priority] ?? 2;
-    const ab = S.tasks.filter(x => OPEN(x.status) && !usados.has(x.id));
-    const atr = ab.filter(D.taskLate).sort((a, b) => P(a) - P(b) || a.dueDate.localeCompare(b.dueDate) || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
-    // De hoje: primeiro o que tem horário, em ordem; depois as sem horário, as importantes antes
-    const deHoje = ab.filter(x => x.dueDate === t && !D.taskLate(x)).sort((a, b) => (a.dueTime || '99').localeCompare(b.dueTime || '99') || P(a) - P(b));
-    // Rápidas (até 15 min, sem horário) ficam juntas, para os intervalos
-    const rapidas = deHoje.filter(Tasks.rapida), hoje = deHoje.filter(x => !Tasks.rapida(x));
-    const feitas = S.tasks.filter(x => x.status === 'concluida' && x.completedAt && U.key(new Date(x.completedAt)) === t).sort((a, b) => b.completedAt.localeCompare(a.completedAt));
-    const grupo = (k, nome, l) => l.length ? `<div class="tk-grp g-${k}">${nome}<span>${l.length}</span></div>${l.map(x => Tasks.linha(x)).join('')}` : '';
-    const dobra = (k, ic, nome, l) => { const on = !!App.ui[k]; return l.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="${k}" aria-expanded="${on}">${U.icon(ic, 17)}<span><strong>${nome}</strong></span><b class="hj-n">${l.length}</b>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? `<div class="task-list">${l.map(x => Tasks.linha(x)).join('')}</div>` : ''}</div>` : ''; };
-    // Atrasada que já está em Agora, Próxima ou Foco leva o selo lá; aqui ficam as "Outras atrasadas", para somar com o número do topo
-    // O topo conta todas as tarefas de hoje; aqui ficam as que não estão em Agora, Próxima, Foco ou Atrasadas: por isso "Resto de hoje"
-    const c = this.carga(), cima = painel + this.agoraHtml(ag) + Tasks.focoHtml(foco);
-    const lista = grupo('atrasadas', c.atrasadas > atr.length ? 'Outras atrasadas' : 'Atrasadas', atr) + grupo('hoje', c.hoje === deHoje.length && !cima ? 'Hoje' : 'Resto de hoje', hoje) + grupo('rapidas', `<b>${U.icon('bolt', 13)} Rápidas · até 15 min</b>`, rapidas);
-    const nome = U.esc((S.settings.usuario || '').trim().split(' ')[0]), nCaixa = S.tasks.filter(x => OPEN(x.status) && !Tasks.deHoje(x) && !x.dueDate).length;
-    const vazio = !cima && !lista ? `<div class="vazio-menor">${H.vazio('Nada para hoje.', nome ? `Pode respirar, ${nome}.` : 'Dia livre.', nCaixa ? 'Se quiser adiantar algo, <button class="link" data-act="tkSemData">abra a Caixa de entrada</button> em Tarefas.' : 'Toque em <strong>+</strong> e escreva o que precisa fazer.')}</div>` : '';
-    return `<div class="hj ${lista ? 'duas' : ''}"><div class="hj-col">${vazio}${cima}${tempo}</div><div class="hj-col">${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}
-      ${dobra('hjFeitas', 'check', 'Concluídas hoje', feitas)}
-      ${S.occurrences.length ? `<a class="link hj-hist" href="#imprevistos">Histórico de imprevistos (${U.plural(S.occurrences.filter(o => !OPEN(o.status)).length, 'encerrado')})</a>` : ''}</div></div>`;
+  hojeHtml(d) {
+    const n = U.nowMin(), modo = !!App.ui.hjTl, L = l => l.map(i => this.linha(i)).join('');
+    // Muita rotina que já passou não empurra o resto para baixo: vira uma linha, que abre no lugar
+    const naLista = d.hora.filter(i => !['imprevisto', 'exemplo'].includes(i.tipo));
+    const velhas = naLista.filter(i => i.tipo === 'rotina' && i.e <= n), junta = velhas.length > 2, abre = !!App.ui.hjVelhas;
+    const hora = modo ? Agenda.linhaTempo(U.today(), { dia: d })
+      : (junta ? `<button class="tk-simples" data-act="hjDobra" data-k="hjVelhas" aria-expanded="${abre}">${abre ? 'Esconder' : 'Ver'} ${velhas.length} atividades da rotina que passaram do horário</button>` : '') + L(junta && !abre ? naLista.filter(i => !velhas.includes(i)) : naLista);
+    const temLista = d.atr.length || naLista.length || d.sem.length;
+    const painel = Occ.painel(), eu = U.esc((S.settings.usuario || '').trim().split(' ')[0]), nCaixa = S.tasks.filter(x => OPEN(x.status) && !Tasks.deHoje(x) && !x.dueDate).length;
+    const vazio = !painel && !temLista ? `<div class="vazio-menor">${H.vazio('Nada para hoje.', eu ? `Pode respirar, ${eu}.` : 'Dia livre.', nCaixa ? 'Se quiser adiantar algo, <button class="link" data-act="tkSemData">abra a Caixa de entrada</button> em Tarefas.' : 'Toque em <strong>+</strong> e escreva o que precisa fazer.')}</div>` : '';
+    const lista = `${d.atr.length ? `<div class="hj-atr"><div class="tk-grp g-atrasadas">Atrasadas</div>${L(d.atr)}</div>` : ''}${hora}${d.sem.length ? `<div class="tk-grp g-sem">Sem horário</div>${L(d.sem)}` : ''}`;
+    const on = !!App.ui.hjFeitas, soFeitas = d.foi.every(i => i.tipo === 'tarefa' || i.tipo === 'rotina');
+    return `<div class="hj">${painel}${vazio}${GCal.aviso()}${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}
+      ${d.foi.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="hjFeitas" aria-expanded="${on}">${U.icon('check', 17)}<span><strong>${soFeitas ? 'Concluídas hoje' : 'Concluídas e já passadas'}</strong></span><b class="hj-n">${d.foi.length}</b>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? `<div class="task-list">${L(d.foi)}</div>` : ''}</div>` : ''}
+      ${S.occurrences.length ? `<a class="link hj-hist" href="#imprevistos">Histórico de imprevistos (${U.plural(S.occurrences.filter(o => !OPEN(o.status)).length, 'encerrado')})</a>` : ''}</div>`;
   },
   /* Avisos de configuração (somem depois de respondidos): no fim, para não passar na frente do dia */
   avisos() {
@@ -5040,10 +5031,11 @@ Views.dashboard = {
       <div class="eu-row"><input name="nome" placeholder="Seu nome" maxlength="40" autocomplete="name" required><button class="btn primary">Salvar</button></div></form>`}`;
   },
   render() {
+    const d = this.dia();
     return `
     ${Updater.banner()}
-    ${this.topo()}
-    <div class="in-painel">${this.hojeHtml()}${this.avisos()}</div>`;
+    ${this.topo(d)}
+    <div class="in-painel">${this.hojeHtml(d)}${this.avisos()}</div>`;
   },
   /* iPhone no Safari (ainda não instalado): ensina a pôr na Tela de Início. Some ao tocar em "Entendi" (vale por aparelho). */
   ehIphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },
@@ -5057,8 +5049,7 @@ Views.dashboard = {
   },
 };
 Object.assign(Actions, {
-  /* Números do topo: levam até a parte da lista (ou ao começo, quando as tarefas estão em Agora, Próxima ou Foco) */
-  hjIr({ g }) { const el = document.querySelector(`.hj-lista .g-${g}`) || document.querySelector('.hj-ag, .tk-foco, .hj-lista'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
+  hjModo({ v }) { App.ui.hjTl = !!v; App.render(); },
   hjDobra({ k }) { App.ui[k] = !App.ui[k]; App.render(); },
   iosOk() { try { localStorage.setItem('ff-iphone-ok', '1'); } catch (e) { /* ignora */ } App.render(); },
   euNome(_, form) { const v = form.elements.nome.value.trim().replace(/\s+/g, ' '); if (!v) return; S.settings.usuario = v; commit(); UI.toast(`Prazer, ${v.split(' ')[0]}! Dá para mudar em Configurações → Você.`); },
@@ -5068,21 +5059,22 @@ Object.assign(Actions, {
   <script>/* js/views/agenda.js */
 'use strict';
 /* Linha do tempo do dia (rotina, compromissos e Google por horário) e as ações da rotina.
-   A Agenda deixou de ser tela: em Hoje ela é a linha do tempo que abre com um toque; nos outros dias, a "Rotina do dia" em Tarefas → Mês. */
+   A Agenda deixou de ser tela: em Hoje ela é o modo "Horários" (a mesma lista, com o tamanho de cada coisa no dia); nos outros dias, a "Rotina do dia" em Tarefas → Mês. */
 const Agenda = {
   /* Dia em que as ações da rotina mexem: o escolhido em Tarefas → Mês; nas outras telas, hoje */
   day() { return App.route === 'tarefas' && Views.tarefas.aba() === 'mes' ? Cal.st().sel : U.today(); },
   /* Abre o dia por horário: hoje, na tela Hoje; outro dia, em Tarefas → Mês (atalhos, widgets, avisos e links antigos) */
   abrir(k = U.today()) {
-    if (k === U.today()) { App.ui.hjTl = true; App.ui.rolar = 'hj-tl'; App.go('dashboard'); return; }
+    if (k === U.today()) { App.ui.hjTl = true; App.go('dashboard'); return; }
     const s = Cal.st(); s.sel = s.anchor = k;
     Object.assign(App.ui, { tkAba: 'mes', mesRot: true, rolar: 'mes-dia' }); App.go('tarefas');
   },
-  /* O dia inteiro. eventos: mostra reuniões, compromissos e Google (em Mês eles já estão na lista do dia, logo acima) */
-  linhaTempo(k, { eventos = true } = {}) {
+  /* dia: o que a tela Hoje já separou (Views.dashboard.dia): só o que falta, com nome e botões, igual à lista.
+     Sem ele (Rotina do dia, em Mês): a rotina inteira, e o que já está na lista logo acima entra só como horário ocupado */
+  linhaTempo(k, { dia = null } = {}) {
     const t = U.today();
-    const blocks = D.dayBlocks(k);
-    const conflicts = D.conflicts(blocks);
+    const todos = D.dayBlocks(k), blocks = dia ? dia.hora.filter(i => ['imprevisto', 'exemplo'].includes(i.tipo)).map(i => i.x) : todos;
+    const conflicts = D.conflicts(todos);
     // Tarefa com horário e duração ocupa o horário: marca o que bate com a rotina
     const ocup = Cal.ocupados(k), bate = new Map(ocup.map(o => [o.id, Cal.batem(k, o)]));
     const blocosBatendo = new Set([...bate.values()].flat().map(b => b.id));
@@ -5090,7 +5082,7 @@ const Agenda = {
     const prog = D.progress(k);
     const late = blocks.filter(b => D.blockLate(b, k) && !Occ.aberto(b));
     // Imprevisto aberto tem o quadro dele no topo de Hoje; aqui só aparece o que tem hora na agenda (a atividade "Imprevisto: …")
-    const items = Cal.itemsOn(k).filter(i => i.type !== 'imprevisto' && !i.semData);
+    const items = dia ? [] : Cal.itemsOn(k).filter(i => i.type !== 'imprevisto' && !i.semData);
 
     // Sugestão de design 4: cada atividade ocupa o espaço do tempo que dura (1 px por minuto, entre 54 e 220 px)
     const PX = 1, alto = (s0, e0) => `min-height:${Math.round(Math.max(54, Math.min(220, (e0 - s0) * PX)))}px`;
@@ -5124,50 +5116,34 @@ const Agenda = {
         </div>
       </div>`;
     };
-    // Reuniões, compromissos e prazos entram na mesma lista, pela hora
-    const item = i => `<div class="blk blk-it t-${i.type} ${Cal.feito(i) === 'ok' ? 'blk-ok' : ''}" style="--c:var(--t-${i.type});${i.time && i.end ? alto(U.toMin(i.time), U.toMin(i.end)) : ''}" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}">
-        <div class="blk-time"><strong>${i.time || 'Dia'}</strong><span>${i.time ? i.end || '' : 'todo'}</span></div>
-        <div class="blk-body"><div class="blk-head"><span class="blk-title">${U.esc(i.label)}${H.demo(i)}</span></div>
-          <small class="blk-kind">${Cal.sub(i)}</small></div>
-        <div class="blk-actions">${U.icon('right', 16)}</div></div>`;
     // O que já está na lista da tela entra só como horário ocupado, sem o nome: senão a mesma tarefa apareceria duas vezes
-    const naLista = i => i.task || i.prevista || !eventos;
     const ocupado = i => `<div class="ag-tar" role="button" tabindex="0" data-act="${i.act}" data-id="${i.id}" data-k="${k}" aria-label="${U.esc(`Abrir: ${i.label}`)}"><b>${i.time}${i.end ? ' – ' + i.end : ''}</b><span>${i.prevista ? 'tarefa prevista' : Cal.TYPES[i.type].toLowerCase()} da lista</span>${(bate.get(i.id) || []).length ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>`;
-    // Com horário: em ordem, com o tempo livre entre um e outro proporcional; dia todo: em cima
-    const diaTodo = items.filter(i => !i.time && !naLista(i));
+    // Com horário: em ordem, com o tempo livre entre um e outro proporcional
     const comHora = [
       ...blocks.map(b => ({ s: U.toMin(b.start), e: U.toMin(b.end), h: row(b) })),
-      ...items.filter(i => i.time).map(i => ({ s: U.toMin(i.time), e: i.end ? U.toMin(i.end) : U.toMin(i.time) + 30, h: naLista(i) ? ocupado(i) : item(i) })),
+      ...items.filter(i => i.time).map(i => ({ s: U.toMin(i.time), e: i.end ? U.toMin(i.end) : U.toMin(i.time) + 30, h: ocupado(i) })),
+      ...(dia ? dia.hora.filter(i => !['imprevisto', 'exemplo'].includes(i.tipo)) : []).map(i => ({ s: i.s, e: i.e, h: `<div class="ag-it" style="${alto(i.s, i.e)}">${Views.dashboard.linha(i)}${(bate.get(i.x.id) || []).length || i.tipo === 'rotina' && (conflicts.has(i.x.id) || blocosBatendo.has(i.x.id)) ? '<span class="badge b-yellow">Conflito</span>' : ''}</div>` })),
     ].map((x, n) => ({ ...x, n })).sort((a, b) => a.s - b.s || a.n - b.n);
     let fim = null; const partes = [];
     for (const x of comHora) {
-      if (fim !== null && x.s - fim >= 15) {
+      if (fim !== null && x.s - fim >= 15 && !(dia && x.s <= nowM)) {   // em Hoje, o que já passou não vira "livre"
         const temAgora = k === t && nowM >= fim && nowM < x.s;
         partes.push(`<div class="ag-livre" style="height:${Math.round(Math.max(26, Math.min(90, (x.s - fim) * .6)))}px">${temAgora ? linhaAgora(fim, x.s) : ''}<span>livre · ${U.fmtDur(x.s - fim)}</span></div>`);
       }
       partes.push(x.h); fim = Math.max(fim ?? 0, x.e);
     }
-    const list = [...diaTodo.map(item), ...partes];
-    const breakOk = (S.settings.breakMode || 'fixo') === 'flexivel' && k >= t && !blocks.some(b => D.isBreak(b) && b.status !== 'cancelada');
-    const resumo = !prog.total ? (blocks.some(D.exemplo) ? 'Na rotina, só a atividade de exemplo' : 'Nenhuma atividade na rotina') : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`;
+    const list = partes;
+    const breakOk = (S.settings.breakMode || 'fixo') === 'flexivel' && k >= t && !todos.some(b => D.isBreak(b) && b.status !== 'cancelada');
+    const resumo = dia ? '' : !prog.total ? (blocks.some(D.exemplo) ? 'Na rotina, só a atividade de exemplo' : 'Nenhuma atividade na rotina') : `${prog.done} de ${U.plural(prog.total, 'atividade')} concluída${prog.done === 1 ? '' : 's'}`;
     return `<div class="ag-day">
-      <div class="ag-btns"><p class="muted small">${resumo}</p>
+      <div class="ag-btns">${resumo ? `<p class="muted small">${resumo}</p>` : ''}
         ${breakOk ? `<button class="btn sm ghost" data-act="agBreak">${U.icon('pause', 16)} ${k === t ? 'Intervalo agora' : 'Intervalo'}</button>` : ''}
-        ${blocks.length ? `<button class="btn sm ghost" data-act="agMenu" aria-label="Reorganizar o dia">${U.icon('more', 16)} Reorganizar</button>` : ''}
+        ${todos.length ? `<button class="btn sm ghost" data-act="agMenu" aria-label="Reorganizar o dia">${U.icon('more', 16)} Reorganizar</button>` : ''}
       </div>
       ${late.length && k <= t ? `<div class="alert a-red">${U.icon('alert')} <span>${U.plural(late.length, 'atividade passou', 'atividades passaram')} do horário. <button class="link" data-act="replanOpen">Reorganizar</button></span></div>` : ''}
       ${nBate && k >= t ? `<div class="alert a-yellow ag-bate">${U.icon('clock')} <span>${U.plural(nBate, 'tarefa com horário bate', 'tarefas com horário batem')} com a rotina. <button class="link" data-act="replanOpen">Reorganizar</button> abre espaço: a rotina desvia do horário da tarefa.</span></div>` : ''}
       <div class="timeline">${list.length ? list.join('') : `<p class="muted small">Nada com horário neste dia.${S.routine.length ? '' : ' Para a rotina aparecer sozinha todo dia, cadastre em <a class="link" href="#config" data-act="cfgJump" data-id="rotina">Configurações → Rotina padrão</a>.'}</p>`}</div>
     </div>`;
-  },
-  /* Resumo para a tela Hoje fechada: os próximos com horário (fora os que já estão em Agora e Próxima) e os de dia todo */
-  proximos(k, fora = new Set(), max = 3) {
-    const n = U.nowMin();
-    const l = [
-      ...D.dayBlocks(k).filter(b => !D.exemplo(b) && !D.blockDone(b) && !fora.has(b.id) && !Occ.aberto(b)).map(b => ({ s: U.toMin(b.start), e: U.toMin(b.end), h: b.start, f: b.end, t: b.title, cor: D.cat(b.category).color })),
-      ...Cal.itemsOn(k).filter(i => !i.task && !i.semData && i.type !== 'imprevisto' && !i.done && !fora.has(i.id)).map(i => ({ s: i.time ? U.toMin(i.time) : -1, e: i.end ? U.toMin(i.end) : i.time ? U.toMin(i.time) + Relogio.MIN_FIM : 1440, h: i.time, f: i.end, t: i.label, cor: `var(--t-${i.type})`, tipo: Cal.TYPES[i.type] })),
-    ].filter(i => i.e > n).sort((a, b) => a.s - b.s || a.e - b.e);
-    return { itens: l.slice(0, max), mais: Math.max(0, l.length - max) };
   },
   /* Horários livres de um dia para encaixar uma tarefa de "dur" minutos (pedido do usuário: toda tarefa entra na agenda).
      Ocupado de verdade: outras tarefas com horário, compromissos/reuniões, intervalo e atividades com horário fixo.
@@ -5280,9 +5256,10 @@ const Agenda = {
 Object.assign(Actions, {
   agStatus({ id, s }) {
     const k = Agenda.day(); const b = D.findBlock(k, id); if (!b) return;
-    b.status = s;
+    const antes = b.status; b.status = s;
     if (s === 'andamento') D.ensureDay(k).forEach(x => { if (x !== b && x.status === 'andamento' && !D.isBreak(x)) x.status = 'pendente'; });
     commit();
+    if (s === 'concluida' && antes !== s) UI.toast(`“${b.title}” concluída.`, 'ok', { label: 'Desfazer conclusão', onClick: () => { const y = D.findBlock(k, id); if (y) { y.status = antes; commit(); } } });
   },
   agNew(d = {}) {
     const k = Agenda.day();
@@ -5455,15 +5432,15 @@ Views.imprevistos = {
 
 const Occ = {
   /* Quadro de imprevistos em destaque (pedido do usuário: imprevisto vem antes de tudo).
-     Fica no topo de Hoje, só quando há imprevisto aberto. fora: os que a tela já mostra em Agora. Registrar é pelo botão Imprevisto, logo acima, ou pelo "+". */
-  /* Imprevisto ainda aberto por trás de uma atividade da agenda. Em Hoje ele aparece uma vez só: em Agora ou no quadro vermelho */
+     Fica no topo de Hoje, só quando há imprevisto aberto. É o único lugar de Hoje em que ele aparece, aberto ou em andamento. Registrar é pelo botão Imprevisto, logo acima, ou pelo "+". */
+  /* Imprevisto ainda aberto por trás de uma atividade da agenda. Em Hoje ele aparece uma vez só, no quadro vermelho */
   aberto(b) { return b.occurrenceId ? S.occurrences.find(o => o.id === b.occurrenceId && OPEN(o.status)) : null; },
   emAndamento(exceto) { return S.occurrences.find(o => o.status === 'andamento' && o.id !== exceto); },
-  painel(fora = new Set()) {
-    const abertos = S.occurrences.filter(o => OPEN(o.status) && !fora.has(o.id)).sort((a, b) => (b.status === 'andamento') - (a.status === 'andamento') || (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+  painel() {
+    const abertos = S.occurrences.filter(o => OPEN(o.status)).sort((a, b) => (b.status === 'andamento') - (a.status === 'andamento') || (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
     if (!abertos.length) return '';
-    const mais = S.occurrences.filter(o => OPEN(o.status)).length > abertos.length ? 'Mais ' : '';   // o outro está em Agora
     const ha = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.floor(m / 1440)} d`; };
+    const prazo = b => { const f = U.toMin(b.end) - U.nowMin(); return f > 0 ? `, termina em ${U.fmtDur(f)}` : `, passou ${U.fmtDur(Math.max(1, -f))} do previsto`; };
     const card = o => {
       const run = o.status === 'andamento';
       const sch = o.scheduled && o.scheduled.date ? (S.days[o.scheduled.date] || []).find(b => b.id === o.scheduled.blockId) : null;
@@ -5471,14 +5448,14 @@ const Occ = {
         <div class="oc-info" data-act="occEdit" data-id="${o.id}">
           <span class="oc-tag">${run ? '<i class="run-dot"></i>resolvendo agora' : 'imprevisto'}</span>
           <strong>${U.esc(o.title)}${H.demo(o)}</strong>
-          <small>${o.createdAt ? 'registrado ' + ha(o.createdAt) : U.fmtShort(o.date) + (o.time ? ' ' + o.time : '')}${o.responsible ? ' · ' + U.esc(o.responsible) : ''}${sch ? ` · na agenda ${sch.start}–${sch.end}` : ''}</small>
+          <small>${o.createdAt ? 'registrado ' + ha(o.createdAt) : U.fmtShort(o.date) + (o.time ? ' ' + o.time : '')}${o.responsible ? ' · ' + U.esc(o.responsible) : ''}${sch ? ` · ${sch.start} – ${sch.end}${run && o.scheduled.date === U.today() ? prazo(sch) : ''}` : ''}</small>
         </div>
         <div class="oc-acoes">${run
           ? `<button class="oc-btn ghost" data-act="occStatus" data-id="${o.id}" data-s="pendente" aria-label="Pausar"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg></button><button class="oc-btn ok" data-act="occStatus" data-id="${o.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>`
           : `<button class="oc-btn go" data-act="occComecar" data-id="${o.id}">${U.icon('play', 14)} Começar</button>`}</div>
       </div>`;
     };
-    return `<section class="oc-painel"><div class="oc-h"><span>${U.icon('alert', 15)} ${mais}${U.plural(abertos.length, 'imprevisto aberto', 'imprevistos abertos')}</span></div>${abertos.map(card).join('')}</section>`;
+    return `<section class="oc-painel"><div class="oc-h"><span>${U.icon('alert', 15)} ${U.plural(abertos.length, 'imprevisto aberto', 'imprevistos abertos')}</span></div>${abertos.map(card).join('')}</section>`;
   },
   /* Começar um imprevisto: vai para a agenda AGORA (30 min, empurrando o resto) e pausa todas as tarefas em execução.
      O aviso diz quantas e quais pausaram; "Desfazer" devolve tarefas, agenda e imprevistos como estavam. */
@@ -7163,21 +7140,22 @@ const Tasks = {
     return `<div class="task prevista"><span class="hj-ic">${U.icon('repeat', 15)}</span><div class="tk-body" role="button" tabindex="0" data-act="tkPrevista" data-id="${x.id}" data-k="${l[0]}" data-n="${l.length}"><div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div><div class="tk-meta">${[x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '', quando, x.responsible ? U.esc(x.responsible) : '', this.selo(x)].filter(Boolean).join(' · ')}</div></div></div>`;
   },
   /* Uma linha da lista (telas Tarefas e Hoje): círculo, título, situação, ▶ e ⋯ */
-  linha(x, { porPrio = false, triagem = false } = {}) {
+  linha(x, { porPrio = false, triagem = false, hoje = false, tag = '', cls = '', foco = false } = {}) {
     const t = U.today(), tm = U.addDays(t, 1);
     const dl = D.deadline(x.dueDate, x.dueTime, !OPEN(x.status));
     const quando = !x.dueDate ? (porPrio ? 'sem data' : '') : x.dueDate === t ? (porPrio ? 'hoje' : '') : x.dueDate === tm ? (porPrio ? 'amanhã' : '') : x.dueDate === U.addDays(t, -1) ? 'ontem' : `${U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase()} ${U.fmtShort(x.dueDate)}`;
     const hora = x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '';
     const late = OPEN(x.status) && D.taskLate(x);
     const prio = !porPrio && OPEN(x.status) && (x.priority === 'alta' || x.priority === 'urgente') ? `<span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>` : '';
-    const meta = [prio, Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hora].filter(Boolean).join(', '),
+    const meta = [foco ? `<span class="tk-em-foco">${U.icon('target', 13)} foco</span>` : '', prio, Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hoje && x.dueDate === t ? '' : hora].filter(Boolean).join(', '),
+      hoje && Tasks.rapida(x) ? `<span class="tk-rapida">rápida, ${x.dur} min</span>` : '',
       Tasks.estado(x), x.status === 'cancelada' ? 'cancelada' : x.status === 'arquivada' ? 'arquivada' : '',
       triagem && OPEN(x.status) ? Tasks.idade(x) : '',
       x.responsible ? U.esc(x.responsible) : '', Tasks.selo(x)].filter(Boolean).join(' · ');
-    return `<div class="task ${x.status} p-${x.priority || 'media'} ${dl ? 'dl-row-' + dl.level : ''}">
+    return `<div class="task ${x.status} p-${x.priority || 'media'} ${dl ? 'dl-row-' + dl.level : ''} ${cls}">
       ${Tasks.botao(x, late)}
       <div class="tk-body" data-act="tkEdit" data-id="${x.id}">
-        <div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div>
+        ${tag ? `<div class="hj-tag">${tag}</div>` : ''}<div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div>
         ${meta ? `<div class="tk-meta">${meta}</div>` : ''}
         ${x.description ? `<div class="tk-desc">${U.esc(x.description)}</div>` : ''}
       </div>
@@ -7268,24 +7246,11 @@ const Tasks = {
   rapida(x) { const d = Number(x.dur) || 0, t = U.today(); return x.status === 'pendente' && d > 0 && d <= 15 && !['alta', 'urgente'].includes(x.priority) && x.dueDate === t && !x.dueTime && !D.taskLate(x); },
   grande(x) { return OPEN(x.status) && (Number(x.dur) || 0) >= 60 && ['alta', 'urgente'].includes(x.priority); },
   /* Foco de hoje (pedido do usuário): até 3 tarefas urgentes/altas de hoje ou atrasadas, ainda não começadas.
-     As importantes sem data ficam no topo da Caixa de entrada */
-  foco(fora = new Set()) {   // fora: ids que a tela já mostra em "Agora" e "Próxima"
+     Ganham a marca "foco" no próprio lugar da lista de Hoje (sem cartão à parte). As importantes sem data ficam no topo da Caixa de entrada */
+  foco() {
     const t = U.today();
-    const l = S.tasks.filter(x => !fora.has(x.id) && x.status === 'pendente' && (x.priority === 'urgente' || x.priority === 'alta') && x.dueDate && x.dueDate <= t)
-      .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || D.taskLate(b) - D.taskLate(a) || a.dueDate.localeCompare(b.dueDate) || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
-    return { itens: l.slice(0, 3), mais: Math.max(0, l.length - 3) };
-  },
-  focoHtml({ itens, mais } = this.foco()) {
-    if (!itens.length) return '';
-    const t = U.today();
-    const it = x => {
-      const late = D.taskLate(x);
-      const q = late ? `<span class="dl-late">atrasada${x.dueDate !== t ? ' desde ' + U.fmtShort(x.dueDate) : ''}</span>` : x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? '–' + Cal.fimTarefa(x) : '') : 'sem horário';
-      return `<div class="fc-it p-${x.priority}">${this.botao(x, late)}<div class="fc-body" data-act="tkEdit" data-id="${x.id}"><strong>${U.esc(x.title)}${H.demo(x)}</strong>
-        <small><span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>${this.grande(x) ? ' · <span class="tk-grande">tarefa grande</span>' : ''} · ${q}${this.pausada(x) ? ' · ' + this.estado(x) : ''}${x.responsible ? ' · ' + U.esc(x.responsible) : ''}${x.repeat ? ' · ' + this.selo(x) : ''}</small></div>${this.iniciar(x)}</div>`;
-    };
-    return `<section class="tk-foco" aria-label="Foco de hoje"><div class="fc-h"><span>${U.icon('target', 15)} Foco de hoje</span><small>${itens.length === 1 ? 'a mais importante' : `as ${itens.length} mais importantes`}</small></div>
-      ${itens.map(it).join('')}${mais ? `<button class="fc-mais" data-act="hjIr" data-g="hoje">+ ${U.plural(mais, 'outra importante', 'outras importantes')} na lista de hoje</button>` : ''}</section>`;
+    return new Set(S.tasks.filter(x => x.status === 'pendente' && (x.priority === 'urgente' || x.priority === 'alta') && x.dueDate && x.dueDate <= t)
+      .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || D.taskLate(b) - D.taskLate(a) || a.dueDate.localeCompare(b.dueDate) || (a.dueTime || '99').localeCompare(b.dueTime || '99')).slice(0, 3).map(x => x.id));
   },
   /* Explica por que os horários sugeridos mudam com a prioridade (Agenda.livres) */
   livresDica(p) { return p === 'urgente' ? ' <em class="cap-obr">o quanto antes</em>' : p === 'alta' ? ' <em class="cap-obr">mais cedo</em>' : p === 'baixa' ? ' <em class="cap-obr">fim do dia</em>' : ''; },
@@ -7655,7 +7620,7 @@ Views.config = {
         <div class="field"><label>Entrada</label><input type="time" name="workStart" value="${st.workStart}" required></div>
         <div class="field"><label>Saída</label><input type="time" name="workEnd" value="${st.workEnd}" required></div>
         <div class="field full"><label for="cfg-break">Intervalo de almoço</label><select id="cfg-break" name="breakMode" data-change="cfgBreakMode">${UI.opts([['flexivel', 'Flexível: marco na hora, em Hoje'], ['fixo', 'Horário fixo todos os dias'], ['nenhum', 'Sem intervalo']], st.breakMode || 'fixo')}</select>
-          <small class="hint">${(st.breakMode || 'fixo') === 'flexivel' ? 'Em <strong>Hoje</strong>, abra a <strong>Linha do tempo</strong> e toque em <strong>Intervalo agora</strong> quando for almoçar: as atividades seguintes são empurradas.' : (st.breakMode || 'fixo') === 'fixo' ? 'O intervalo entra na agenda de todos os dias úteis, no horário abaixo.' : 'Nenhum intervalo é colocado na agenda.'}</small></div>
+          <small class="hint">${(st.breakMode || 'fixo') === 'flexivel' ? 'Em <strong>Hoje</strong>, toque em <strong>Horários</strong> e em <strong>Intervalo agora</strong> quando for almoçar: as atividades seguintes são empurradas.' : (st.breakMode || 'fixo') === 'fixo' ? 'O intervalo entra na agenda de todos os dias úteis, no horário abaixo.' : 'Nenhum intervalo é colocado na agenda.'}</small></div>
         ${(st.breakMode || 'fixo') === 'fixo' ? `<div class="field"><label>Início do intervalo</label><input type="time" name="breakStart" value="${st.breakStart}"></div>
         <div class="field"><label>Fim do intervalo</label><input type="time" name="breakEnd" value="${st.breakEnd}"></div>` : (st.breakMode || 'fixo') === 'flexivel' ? `<div class="field"><label>Duração do intervalo</label><select name="breakDur">${UI.opts([[30, '30 min'], [45, '45 min'], [60, '1 hora'], [90, '1h30'], [120, '2 horas']], st.breakDur || 60)}</select></div>` : ''}
         <div class="field full"><span class="lbl">Dias de trabalho</span><div class="wd-pick">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" name="workDays" value="${d}" ${st.workDays.includes(d) ? 'checked' : ''}><span>${U.WD_SHORT[d]}</span></label>`).join('')}</div></div>
@@ -7748,7 +7713,7 @@ Object.assign(Actions, {
     commit(); UI.toast(S.settings.ia.agente ? 'Instruções do agente salvas.' : 'Usando o estilo padrão.');
   },
   iaShow(_, el) { const i = el.closest('.ia-key').querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; },
-  cfgBreakMode(_, el) { S.settings.breakMode = el.value; commit(); UI.toast(el.value === 'flexivel' ? 'Intervalo flexível: marque em Hoje, na Linha do tempo.' : el.value === 'fixo' ? 'Intervalo em horário fixo.' : 'Sem intervalo na agenda.'); },
+  cfgBreakMode(_, el) { S.settings.breakMode = el.value; commit(); UI.toast(el.value === 'flexivel' ? 'Intervalo flexível: marque em Hoje → Horários.' : el.value === 'fixo' ? 'Intervalo em horário fixo.' : 'Sem intervalo na agenda.'); },
   cfgJornada(_, form) {
     const fd = new FormData(form);
     const v = { workStart: fd.get('workStart'), workEnd: fd.get('workEnd'), breakMode: fd.get('breakMode') || 'fixo', workDays: fd.getAll('workDays').map(Number), alertDays: Number(fd.get('alertDays') || 0) };
@@ -7863,9 +7828,9 @@ Views.guia = {
       'Você pode ouvir e baixar cada parte.',
     ]))}
     ${sec('calendario', 'calendar', 'Hoje: executar o dia', li([
-      'O app abre em <strong>Hoje</strong>: o que está acontecendo agora e o que vem depois, o Foco de hoje, a linha do tempo, as atrasadas e o resto de hoje. Cada tarefa aparece uma vez só. Para concluir, toque no círculo.',
-      'A <strong>Linha do tempo</strong> tem sua rotina, as reuniões e os eventos do Google. Fechada, mostra os próximos; toque nela para ver o dia inteiro, por horário. Ali ficam <strong>Intervalo agora</strong> e <strong>Reorganizar</strong>. As tarefas com horário aparecem só como "ocupado", porque já estão na lista.',
-      'Os números no topo contam as tarefas de hoje, de hoje até domingo (com as que se repetem) e as atrasadas. Toque num deles para ver quais são.',
+      'O app abre em <strong>Hoje</strong>, com o dia numa lista só: atrasadas no topo, depois tudo por hora e, no fim, o que não tem horário. A próxima fica destacada no lugar dela. Para concluir, toque no círculo.',
+      '<strong>Horários</strong> mostra a mesma lista com o tamanho de cada coisa no dia e os vãos livres. Ali ficam <strong>Intervalo agora</strong> e <strong>Reorganizar</strong>.',
+      'O resumo no topo conta as linhas da tela: o que falta hoje e o que está atrasado. O que você concluiu ou já passou fica recolhido no fim.',
       'O <strong>+</strong> anota uma <strong>tarefa</strong>: escreva e toque em <strong>Salvar</strong>. Dia e horário são opcionais. Se você escrever "amanhã às 10h", "30 min" ou "toda segunda", o app entende; embaixo do campo aparecem o dia por extenso, o horário e o nome que vai ficar. O que ele não entender fica destacado. Para repetir, toque em <strong>Repetir</strong>.',
       'Sem data no texto, ela vai para a <strong>Caixa de entrada</strong>, em Tarefas. Com um dia escolhido em Tarefas → Mês, ela vai para aquele dia.',
       'Depois de salvar, o aviso tem <strong>Desfazer</strong> e os botões <strong>Hoje</strong>, <strong>Amanhã</strong> e <strong>Sem data</strong>. Prioridade, duração, responsável e observação: toque na tarefa para editar.',
@@ -7895,21 +7860,21 @@ Views.guia = {
     ${sec('google', 'calendar', 'Google Calendar', li([
       'Ligue em <strong>Configurações → Google → Google Calendar</strong>, em cada aparelho que você usa.',
       'O que tem <strong>dia e horário</strong> no app aparece no seu Google, num calendário separado do FlowFire. Vão só o título e o horário.',
-      'Seus eventos do Google aparecem na linha do tempo de Hoje e em Tarefas → Mês. São só leitura: toque num deles e em <strong>Abrir no Google</strong> para mudar.',
+      'Seus eventos do Google aparecem em Hoje e em Tarefas → Mês. São só leitura: toque num deles e em <strong>Abrir no Google</strong> para mudar.',
       'Item do FlowFire se muda no FlowFire. O que você alterar nele pelo Google volta a ser como está no app.',
       'No computador, o Google pede um toque em <strong>Atualizar</strong> de tempos em tempos.',
     ]))}
     ${sec('agenda', 'alert', 'Imprevistos', li([
       'Toque em <strong>Imprevisto</strong>, no topo de Hoje, escreva o que aconteceu e quanto tempo vai tomar. Ele começa na hora em que você registra, e o app mostra os novos horários do que vinha depois. <strong>Desfazer imprevisto</strong> devolve tudo.',
-      'Imprevisto aberto fica num quadro vermelho em Hoje, e o número aparece no botão Hoje da barra. <strong>Começar</strong> põe na linha do tempo agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
+      'Imprevisto aberto fica num quadro vermelho em Hoje, e o número aparece no botão Hoje da barra. <strong>Começar</strong> põe na agenda agora, empurra o resto do dia e pausa as tarefas em execução: o aviso diz quais e tem <strong>Desfazer</strong>. Mesmo com imprevisto aberto, você pode começar e concluir tarefas.',
       'Os já encerrados ficam em <strong>Histórico de imprevistos</strong>, no fim de Hoje.',
-      'Se o dia atrasou, abra a linha do tempo e toque em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
+      'Se o dia atrasou, toque em <strong>Horários</strong> e em <strong>Reorganizar</strong>: o app mostra como fica antes de mudar.',
     ]))}
     ${sec('widget', 'clock', 'Widgets na tela inicial do Android', li([
       'O app instalado tem dois widgets: <strong>Relógio da agenda</strong>, com o que falta hoje, e <strong>Mês</strong>, com o calendário. Segure um espaço vazio da tela inicial, toque em <strong>Widgets</strong>, procure <strong>FlowFire</strong> e arraste o que quiser.',
       'Para mudar o tamanho, segure o widget e puxe as bordas. O relógio maior mostra também a lista; o mês mais alto mostra os títulos no lugar dos pontinhos.',
       'Celular Xiaomi: se o widget parar no tempo, ative a <strong>Inicialização automática</strong> do FlowFire (<strong>Configurações → Lembretes</strong>).',
-      'Tocar no relógio abre a linha do tempo de Hoje. No mês, as setas trocam de mês e tocar num dia abre aquele dia em Tarefas → Mês.',
+      'Tocar no relógio abre Hoje em Horários. No mês, as setas trocam de mês e tocar num dia abre aquele dia em Tarefas → Mês.',
     ]))}
     ${sec('iphone', 'info', 'No iPhone', li([
       'Abra o link do FlowFire no <strong>Safari</strong>, toque em <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>. Ele abre como app, em tela cheia.',
@@ -8673,7 +8638,7 @@ const App = {
     const [path, qs] = h.split('?');
     // Endereços antigos (agenda, semanal/mensal, reuniões, feedbacks…) caem na tela mais próxima. Agenda: a linha do tempo de Hoje, aberta
     if (['agenda', 'semanal', 'mensal'].includes(path)) {
-      this.route = 'dashboard'; this.params = {}; this.ui.hjTl = true; this.ui.rolar = 'hj-tl'; this.ui.gvId = null;
+      this.route = 'dashboard'; this.params = {}; this.ui.hjTl = true; this.ui.gvId = null;
       try { history.replaceState(null, '', '#dashboard'); } catch (e) { /* endereço fica como está */ }
       return;
     }
@@ -8689,6 +8654,7 @@ const App = {
     return { n: id === 'dashboard' ? at + im : 0, txt: [at && U.plural(at, 'atrasada'), im && U.plural(im, 'imprevisto aberto', 'imprevistos abertos')].filter(Boolean).join(' e ') };
   },
   badgeHtml(id) {
+    if (id === this.route) return '';   // na própria tela, o número já está no topo da lista
     const { n, txt } = this.badge(id);
     return n ? `<span class="nav-badge"><span aria-hidden="true">${n}</span><span class="so-leitor"> ${txt}</span></span>` : '';
   },
@@ -8752,7 +8718,6 @@ const App = {
     top.classList.toggle('is-hero', !!view.hero);
     if (view.hero) h1.innerHTML = view.hero(); else h1.textContent = view.title;
     this.tick && this.tick();
-    if (opts.resetScroll) { root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter'); }
     document.title = `${view.title} · FlowFire${CANAL_TESTE ? ' (TESTE)' : ''}`;
     const demo = Store.hasDemo() ? `<div class="alert a-yellow demo-banner">${U.icon('info')} <span>Há <strong>dados de demonstração</strong> carregados (marcados como EXEMPLO). Eles não representam sua operação.</span> <button class="btn sm ghost" data-act="demoRemove">Remover</button></div>` : '';
     const warn = Cloud.state === 'error' ? `<div class="alert a-red">${U.icon('alert')} <span>O app não conseguiu entrar na sua conta para salvar os dados. ${Store.persistent ? 'Por enquanto eles ficam só neste navegador.' : 'Você perde o que mudar até conseguir.'} Recarregue a página para tentar de novo.</span></div>`
@@ -8800,7 +8765,6 @@ const App = {
     // Tocar de novo na tela atual (menu ou barra de baixo) volta para a lista dela
     document.addEventListener('click', e => {
       const l = e.target.closest && e.target.closest('#nav a, #bottom-nav a');
-      if (l && l.getAttribute('href') === '#dashboard') this.ui.hjTl = false;   // "Hoje" abre com a linha do tempo recolhida
       if (l && l.getAttribute('href') === '#tarefas') {   // "Tarefas" não fica presa no "até domingo"; tocar de novo volta para a Lista
         if (this.ui.taskF && this.ui.taskF.period === 'semana') this.ui.taskF = null;
         if (this.route === 'tarefas') this.ui.tkAba = 'lista';
