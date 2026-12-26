@@ -25,7 +25,14 @@ const UI = (() => {
       },
     };
     api.setBody(body); api.setFooter(footer);
-    el.addEventListener('mousedown', e => { if (e.target === el) api.tryClose(); });
+    el.addEventListener('mousedown', e => {
+      if (e.target !== el) return;
+      api.tryClose(); if (stack.includes(api)) return;
+      // Computador: clicou no menu, por trás da janela. Fecha e já vai para lá, sem precisar de um segundo clique
+      el.style.pointerEvents = 'none';
+      const b = document.elementFromPoint(e.clientX, e.clientY), a = b && b.closest('#nav a');
+      if (a) a.click();
+    });
     el.querySelector('[data-close]').addEventListener('click', () => api.tryClose());
     limparAvisos();
     root().appendChild(el);

@@ -106,6 +106,11 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await pc.click('#nav a[href="#tarefas"]'); await pc.waitForTimeout(300);
   check((await pc.locator('.tk-col header b').allTextContents()).join() === 'Caixa de entrada,Próximos dias,Mais adiante' && await pc.locator('.tk-cols .task').count() === 8 && await pc.locator('.tk-cols .prevista').count() === 2, 'Tarefas em três colunas, sem a de hoje e com as previstas');
   check(!(await pc.locator('.tk-filtros').isVisible()) && await pc.locator('.tk-fbtn').isVisible(), 'no computador os filtros também ficam atrás do botão'); await pc.click('.tk-fbtn'); check(await pc.locator('.tk-filtros').isVisible(), '…e abrem com um clique');
+  await pc.click('#nav a[href="#gravacoes"]'); await pc.click('[data-act=gvArq]'); await pc.waitForTimeout(300);
+  const lk = await pc.locator('#nav a[href="#tarefas"]').boundingBox(); await pc.mouse.click(lk.x + 30, lk.y + lk.height / 2); await pc.waitForTimeout(400);
+  check(await pc.locator('.modal-wrap').count() === 0 && await pc.evaluate(() => App.route) === 'tarefas', 'com a janela Montar pacote aberta, um clique em outra aba fecha e já vai');
+  await pc.click('#nav a[href="#gravacoes"]'); await pc.click('[data-act=gvArq]'); await pc.click('.modal-wrap.open [data-txt]'); await pc.fill('.modal-wrap.open [data-tx]', 'Visita na sexta'); await pc.mouse.click(lk.x + 30, lk.y + lk.height / 2); await pc.waitForTimeout(400);
+  check(await pc.evaluate(() => App.route) === 'gravacoes' && /Fechar sem ler/.test(await pc.locator('.modal-wrap.open').last().textContent()), 'se já juntou algo, pergunta antes e não sai da tela');
   check(!errs.length, 'sem erros ' + errs);
   await b.close();
 })().catch(e => { console.error(e.message.startsWith('FALHOU') ? e.message : 'ERRO ' + e.message); process.exit(1); });
