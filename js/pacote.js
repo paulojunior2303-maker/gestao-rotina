@@ -174,7 +174,7 @@ const Pacote = {
   },
   /* Dia, horário e repetição com que o item entra. Sem dia dito: Caixa de entrada; nada de dia inventado */
   campos(i, g) {
-    const dias = i.dias || [], base = i.data || (i.hora || i.repete ? g.dia || (i.repete ? g.date : '') : g.dia || '');
+    const dias = i.dias || [], base = i.data || (i.repete ? g.date : '');
     const dueDate = i.repete ? Tasks.primeiroDia(base, i.repete, dias) : base;
     const dueTime = dueDate ? i.hora || '' : '';
     return { dueDate, dueTime, dur: dueTime ? i.duracao || 30 : i.duracao || 0, repeat: i.repete || '', ...(i.repete === 'dias' ? { repeatDias: dias } : {}) };
@@ -210,8 +210,8 @@ const Pacote = {
     const l = g.itens || [], n = this.marcados(g).length, ap = this.aprovados(g).length, so = this.pendentes(g).length - n;
     if (!l.length) return `<p class="muted small">Não achei nenhum pedido, compromisso ou imprevisto. ${g.origem === 'texto' ? '' : 'Ouça o áudio e leia a transcrição para conferir.'}</p>`;
     const grupo = k => l.filter(k).map(i => this.itemHtml(i, g)).join('');
-    return `<p class="muted small">${n ? 'Nada foi anotado ainda. Confira e aprove: tudo de uma vez ou um por um.' : ap ? 'Revisão terminada.' : 'Nada para anotar.'}${so ? ' O que já foi feito só entra se você quiser.' : ''}</p>
-      ${n ? `<button class="btn primary rl-go" data-act="pcTudo" data-id="${g.id}">${U.icon('check', 16)} Aprovar ${n > 1 ? `tudo (${n})` : ''}</button>` : ''}
+    return `<p class="muted small">${n > 1 ? 'Nada foi anotado ainda. Confira e aprove: tudo de uma vez ou um por um.' : n ? `${ap ? 'Falta um' : 'Nada foi anotado ainda'}. Confira e aprove.` : ap ? 'Revisão terminada.' : 'Nada para anotar.'}${so ? ' O que já foi feito só entra se você quiser.' : ''}</p>
+      ${n > 1 ? `<button class="btn primary rl-go" data-act="pcTudo" data-id="${g.id}">${U.icon('check', 16)} Aprovar tudo (${n})</button>` : ''}
       <ul class="rl-list">${grupo(i => !i.aplicado && !i.fora && i.sel)}${grupo(i => !i.aplicado && !i.fora && !i.sel)}${grupo(i => i.aplicado)}${grupo(i => i.fora && !i.aplicado)}</ul>
       ${ap ? `<button class="btn ghost rl-go" data-act="pcDesfazer" data-id="${g.id}">${U.icon('undo', 16)} Desfazer ${ap > 1 ? `tudo o que foi anotado (${ap})` : 'o que foi anotado'}</button>` : ''}`;
   },
@@ -243,10 +243,10 @@ const Pacote = {
     const ids = itens.map(i => i.id), n = ids.length, um = itens[0], d = itens.map(i => i.aplicado.kind === 'tarefa' ? i.aplicado.date : i.aplicado.date || U.today()), todosSem = d.every(k => !k);
     const msg = n === 1 ? `Anotado: “${um.titulo}”. ${um.situacao === 'feito' ? 'Registrado como feito.' : um.aplicado.kind === 'imprevisto' ? 'Está nos imprevistos, em Hoje.' : d[0] ? `Fica para ${Capture.onde({ dueDate: d[0], dueTime: um.hora })}.` : 'Está na Caixa de entrada.'}`
       : `${n} itens anotados${todosSem ? ' na Caixa de entrada' : ''}.`;
-    UI.toast(msg, 'ok', { label: n === 1 ? 'Desfazer' : 'Desfazer pacote', feito: `Desfeito: ${n === 1 ? `“${um.titulo}” voltou` : `${n} itens voltaram`} para a revisão.`, onClick: () => { const h = Gravador.find(g.id); if (h) { Pacote.desfazer(h, h.itens.filter(i => ids.includes(i.id))); Pacote.salvar(); } } },
+    UI.toast(msg, 'ok', { label: n === 1 ? 'Desfazer' : 'Desfazer pacote', feito: `Desfeito: ${n === 1 ? `“${um.titulo}” voltou` : `${n} itens voltaram`} para a revisão.`, onClick: () => { const h = Gravador.find(g.id); if (h) { Pacote.desfazer(h, h.itens.filter(i => ids.includes(i.id))); Pacote.salvar(); if (h.voz) Voz.janela(h.id); } } },
       [{ label: 'Ver', on: false, onClick: () => { const k = d.filter(Boolean).sort().find(x => x >= U.today()) || ''; if (um.aplicado && um.aplicado.kind === 'imprevisto' && n === 1) App.go('dashboard'); else if (todosSem) Actions.tkSemData({}); else Agenda.abrir(k || U.today()); } }]);
   },
-  salvar() { commit(); },
+  salvar() { commit(); Voz.paint(); },
   achar(id, it) { const g = Gravador.find(id); return g ? [g, (g.itens || []).find(i => i.id === it)] : []; },
 
   editar(g, i) {
@@ -266,11 +266,10 @@ const Pacote = {
         { name: 'observacao', label: 'Observação', type: 'textarea', rows: 2, value: i.observacao || '', placeholder: 'Opcional' },
       ],
       onSubmit(v) {
-        const [h, a] = Pacote.achar(g.id, i.id); if (!a || a.aplicado) return;
+        const [, a] = Pacote.achar(g.id, i.id); if (!a || a.aplicado) return;
         if (i.situacao === 'feito' && v.data > U.today()) a.situacao = 'futuro';
         Object.assign(a, { titulo: v.titulo.trim(), tipo: v.tipo, duracao: Number(v.duracao) || 0, data: v.data, hora: v.hora, responsavel: v.responsavel, repete: v.repete, dias: v.repete === 'dias' ? dias : [], observacao: v.observacao, pergunta: '', outraData: '', diaIncerto: false, sel: true, meu: true });
         if (a.hora && !a.data) a.data = U.today();
-        if (!v.data) h.dia = '';
         Pacote.salvar();
       },
     });
@@ -318,7 +317,7 @@ Object.assign(Actions, {
   pcTudo({ id }) { const g = Gravador.find(id); if (!g) return; const l = Pacote.marcados(g); if (!l.length) return; Pacote.aprovar(g, l); Pacote.salvar(); Pacote.aviso(g, l); },
   pcAprovar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; Pacote.aprovar(g, [i]); Pacote.salvar(); Pacote.aviso(g, [i]); },
   pcEditar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (i && !i.aplicado) Pacote.editar(g, i); },
-  pcFora({ id, it }) { const [, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; i.fora = !i.fora; Pacote.salvar(); },
+  pcFora({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; i.fora = !i.fora; Pacote.salvar(); if (g.voz && i.fora && !Pacote.pendentes(g).length) UI.toast('Descartado. O áudio continua em Gravações.', 'ok', { label: 'Trazer de volta', onClick: () => { Actions.pcFora({ id, it }); Voz.janela(id); } }); },
   pcDia({ id, it, d }) { const [, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; Object.assign(i, { data: d, pergunta: '', outraData: '', diaIncerto: false }); Pacote.salvar(); },
   pcVoltar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || !i.aplicado) return; Pacote.desfazer(g, [i]); Pacote.salvar(); UI.toast(`Desfeito: “${i.titulo}” voltou para a revisão.`); },
   pcDesfazer({ id }) {

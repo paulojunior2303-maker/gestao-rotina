@@ -251,7 +251,7 @@ const Capture = {
   },
 
   /* Abre a anotação rápida. type: 'imprevisto' abre direto no imprevisto; sem type é tarefa. k: dia escolhido no Calendário/Agenda */
-  open({ type, k } = {}) {
+  open({ type, k, texto = '' } = {}) {
     const t = U.today(); k = k || t;
     const st = { type: type === 'imprevisto' ? 'imprevisto' : 'tarefa', dur: 30, det: false, who: '', oprio: 'urgente', obs: '', outro: false, rep: null, reps: false, touched: {} };
     const btn = (attr, v, label, on) => `<button type="button" class="cap-chip ${on ? 'on' : ''}" data-${attr}="${v}" aria-pressed="${on}">${label}</button>`;
@@ -288,6 +288,9 @@ const Capture = {
     };
     const outroHtml = () => st.type === 'imprevisto' ? '<button type="button" class="link" data-type="tarefa">É uma tarefa</button>'
       : `<button type="button" class="link" data-outro aria-expanded="${st.outro}">Outro tipo</button>${st.outro ? `<div class="cap-chips">${Capture.TYPES.map(([v, l, ic]) => `<button type="button" class="cap-chip ct-${v}" data-type="${v}">${U.icon(ic, 15)}${l}</button>`).join('')}</div>` : ''}`;
+    // Falar em vez de digitar (js/voz.js) e áudio recebido (js/pacote.js). Com uma gravação em andamento o microfone está ocupado
+    const vozHtml = () => st.type !== 'tarefa' || !IA.supported() ? '' : `${Voz.pode() ? `<button type="button" class="cap-mic" data-voz ${Gravador.recording() ? 'disabled' : ''}>${U.icon('mic', 24)}<span>${Gravador.recording() ? 'Microfone em uso na gravação' : 'Falar o pedido'}</span></button>` : ''}
+      <button type="button" class="link" data-pacote>Enviar áudio ou texto recebido</button>`;
     const titulo = () => st.type === 'imprevisto' ? 'Registrar imprevisto' : k === t ? 'Adicionar' : `Adicionar em ${Capture.onde({ dueDate: k })}`;
     const saveLabel = () => st.type === 'imprevisto' ? ('Registrar') : 'Salvar';
     const ph = () => st.type === 'imprevisto' ? 'O que aconteceu? Ex.: câmeras offline no cliente X' : 'O que precisa fazer? Ex.: ligar para o cliente amanhã às 10h';
@@ -298,6 +301,7 @@ const Capture = {
       title: titulo(), onClose: () => clearInterval(rel),
       body: `<div class="cap">
         <textarea id="cap-t" class="cap-text" rows="2" enterkeyhint="done" placeholder="${ph()}" aria-label="O que precisa fazer?" aria-describedby="cap-lido"></textarea>
+        <div class="cap-voz"></div>
         <div class="cap-lido" id="cap-lido" aria-live="polite"></div>
         <div class="cap-reps"></div>
         <div class="cap-opts"></div>
@@ -313,6 +317,7 @@ const Capture = {
     const paint = () => {
       const imp = st.type === 'imprevisto';
       $('.cap-opts').innerHTML = imp ? impHtml() : ''; $('.cap-opts').hidden = !imp;
+      $('.cap-voz').innerHTML = vozHtml(); $('.cap-voz').hidden = !$('.cap-voz').innerHTML;
       $('.cap-outro').innerHTML = outroHtml();
       $('[data-save]').textContent = saveLabel();
       $('.modal-head h2').textContent = titulo(); $('.modal').setAttribute('aria-label', titulo());
@@ -320,7 +325,7 @@ const Capture = {
       lido();
     };
     const err = msg => { const e = $('.form-error'); e.textContent = msg || ''; e.hidden = !msg; };
-    paint();
+    ta.value = texto; paint();
 
     // O texto preenche sozinho; no imprevisto, não troca o que foi mexido à mão
     ta.addEventListener('input', () => {
@@ -333,6 +338,8 @@ const Capture = {
     });
     m.el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-voz')) { const texto = ta.value; b.disabled = true; Voz.gravar({ dia: k, texto }).then(ok => { if (ok) m.close(); else b.disabled = false; }); return; }
+      if (b.hasAttribute('data-pacote')) { const texto = ta.value.trim(); m.close(); Gravador.pedido({ texto }); return; }
       if (b.hasAttribute('data-outro')) { st.outro = !st.outro; paint(); $('[data-outro]').focus({ preventScroll: true }); return; }
       if (b.dataset.type && Capture.OUTROS[b.dataset.type]) { const txt = ta.value.trim(), p = Capture.parse(txt, t); m.close(); Capture.OUTROS[b.dataset.type](k, txt, p); return; }
       if (b.dataset.esc !== undefined) { const [date, time] = b.dataset.esc.split('|'); st.esc = date || time ? { date, time } : null; lido(); ta.focus({ preventScroll: true }); return; }

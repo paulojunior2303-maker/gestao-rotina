@@ -86,6 +86,9 @@ e diga o que mudou e como testar no celular.
   **Compartilhar do Android** (WhatsApp → Compartilhar → FlowFire, um ou vários áudios e/ou texto): `CompartilharPlugin.java` (intent-filters SEND/SEND_MULTIPLE `*/*` no
   `AndroidManifest.xml`, porque o WhatsApp manda .opus com tipo desconhecido) lê os arquivos e manda em base64 no evento `recebido` (retido até o app ouvir; reserva `pendentes()`);
   `Gravador.ouvirCompartilhar/compartilhado` abre a tela do pedido já preenchida. Só funciona no APK (testado com build local `assembleDebug`).
+- **Falar no "+"** (`js/voz.js`, `Voz`; pedido do usuário): botão grande "Falar o pedido" (`.cap-mic`) e link "Enviar áudio ou texto recebido" (abre `Pacote.editor`). É uma gravação do `Gravador` com `voz: true`, `origem: 'voz'`
+  (mesma fila, recuperação e IA); o texto já digitado vai em `g.notas` e o dia escolhido em `g.dia`. A prévia é a mesma revisão; fechar a janela guarda, nunca perde. IA falhou na leitura: `Voz.local` usa o leitor do "+".
+  Só horário dito = hoje (já passou = amanhã), sempre escrito na prévia. Já resolvidos ficam recolhidos em Gravações (`.gv-vozes`). Testes: `tests/voz.test.js`.
 - **Nome de quem usa o app** (`settings.usuario`; cartão "Como você se chama?" no fim de Hoje enquanto estiver vazio e Configurações → Você): vai na saudação e em `IA.system`
   (quem fala na primeira pessoa nas gravações é essa pessoa). No relatório do dia, item do próprio usuário fica com `responsavel` vazio (agenda/tarefa dele); de outra pessoa, com o nome dela.
 - **Gravador**: as cópias "enxuto" e "essencial" acabaram (Fase 5; ver "Um caminho só para os dados").

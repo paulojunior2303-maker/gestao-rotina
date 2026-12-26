@@ -81,7 +81,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[3] Editar, descartar, aprovar e desfazer');
   await it('Comprar as luvas').locator('[data-act=pcFora]').tap(); await W();
-  check(await p.locator('.rl-it.off').count() === 1 && (await p.locator('[data-act=pcTudo]').innerText()).trim() === 'Aprovar', 'descartado sai da aprovação');
+  check(await p.locator('.rl-it.off').count() === 1 && await p.locator('[data-act=pcTudo]').count() === 0 && await p.locator('[data-act=pcAprovar]').count() === 1, 'descartado sai da aprovação');
   await tap('.rl-it.off [data-act=pcFora]');
   await it('Comprar as luvas').locator('[data-act=pcEditar]').tap(); await W();
   await p.locator(`${M} [name=titulo]`).fill('Comprar luvas nitrílicas'); await p.locator(`${M} [name=data]`).fill('2026-11-12'); await tap(`${M} [data-submit]`);
@@ -94,7 +94,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(await p.evaluate(() => S.tasks.filter(x => x.audioId).length) === 0 && await p.locator('[data-act=pcTudo]').count() === 1, 'Desfazer pacote tira tudo e os itens voltam para a revisão');
   await mais(); await it('visita no Jardins').locator('[data-act=pcAprovar]').tap(); await W();
   check(await p.evaluate(() => S.tasks.filter(x => x.audioId).length) === 1 && await p.locator('.rl-it.done').count() === 1, 'dá para aprovar um por um');
-  await mais(); await tap('[data-act=pcTudo]'); await mais();
+  await mais(); await tap('[data-act=pcAprovar]'); await mais();
   await p.evaluate(() => { const x = S.tasks.find(y => y.title.includes('visita')); Tasks.setStatus(x, 'concluida'); commit(); });
   await tap('[data-act=pcDesfazer]'); await tap(`${M} [data-yes]`);
   check(await p.evaluate(() => S.tasks.filter(x => x.audioId).length) === 0, '"Desfazer tudo" continua na tela depois que o aviso some');

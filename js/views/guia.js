@@ -57,6 +57,7 @@ Views.guia = {
       'O <strong>+</strong> anota uma <strong>tarefa</strong>: escreva e toque em <strong>Salvar</strong>. Dia e horário são opcionais. Se você escrever "amanhã às 10h", "30 min" ou "toda segunda", o app entende; embaixo do campo aparecem o dia por extenso, o horário e o nome que vai ficar. O que ele não entender fica destacado. Para repetir, toque em <strong>Repetir</strong>.',
       'Sem data no texto, ela vai para a <strong>Caixa de entrada</strong>, em Tarefas. Com um dia escolhido em Tarefas → Mês, ela vai para aquele dia.',
       'Depois de salvar, o aviso tem <strong>Desfazer</strong> e os botões <strong>Hoje</strong>, <strong>Amanhã</strong> e <strong>Sem data</strong>. Prioridade, duração, responsável e observação: toque na tarefa para editar.',
+      'Prefere falar? No <strong>+</strong>, toque em <strong>Falar o pedido</strong>, diga algo como "marca dentista amanhã às dez" e toque em <strong>Pronto, já falei</strong>. Confira o que o app entendeu e aprove. O áudio fica guardado com a tarefa. Sem internet, ele espera em Gravações e é transcrito depois.',
       'Para marcar reunião, compromisso ou feedback sem gravar, toque no <strong>+</strong> e em <strong>Outro tipo</strong>.',
     ]))}
     ${sec('tarefas', 'tasks', 'Tarefas: organizar o resto', li([

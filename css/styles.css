@@ -965,6 +965,20 @@ body.intro .day-card { animation-delay: .14s; }
 .cap-nao mark { padding: 1px 5px; border-radius: 5px; background: var(--yellow-bg); color: var(--yellow-text, var(--text)); font-weight: 600; }
 .cap-lido strong { color: var(--text); font-weight: 650; }
 .cap-lido[hidden], .cap-opts[hidden], .field[hidden] { display: none; }
+.cap-voz { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cap-voz[hidden] { display: none; }
+.cap-voz .link { min-height: 44px; }
+.cap-mic { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 64px; border-radius: 18px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface-2)); color: var(--text); font: inherit; font-size: 16px; font-weight: 620; cursor: pointer; }
+.cap-mic .ic { color: var(--accent); }
+.cap-mic:disabled { opacity: .6; cursor: default; }
+.vz { display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.vz p { margin: 0; }
+.vz > .btn { width: 100%; min-height: 48px; justify-content: center; }
+.vz .vz-pronto { min-height: 64px; font-size: 16px; }
+.vz-esp { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 80px; }
+.vz-rev { text-align: left; }
+.gv-vozes { margin-top: 14px; }
+.gv-vozes summary { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--muted); cursor: pointer; }
 .cap-outro { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .cap-outro .link { min-height: 44px; padding: 0 8px 0 0; font-size: 13px; color: var(--muted); }
 .cap-outro .cap-chip { min-height: 44px; }
