@@ -7,7 +7,7 @@ const FILES = [
   './js/cloud.js', './js/native.js', './js/transfer.js', './js/lembretes.js', './js/ia.js', './js/google.js', './js/drive.js', './js/copias.js',
   './js/fire.js', './js/gcal.js', './js/calendar.js', './js/relogio.js', './js/widget.js', './js/views/dashboard.js', './js/views/agenda.js', './js/views/imprevistos.js', './js/views/mensal.js',
   './js/views/reunioes.js', './js/views/feedbacks.js', './js/gravador.js', './js/pacote.js', './js/voz.js', './js/views/tarefas.js', './js/views/config.js', './js/views/guia.js',
-  './js/captura.js', './js/replan.js', './js/app.js'];
+  './js/captura.js', './js/externa.js', './js/replan.js', './js/app.js'];
 /* Um arquivo que falhe não impede os outros de ficarem guardados */
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(FILES.map(f => c.add(f))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });

@@ -152,7 +152,7 @@ const Tasks = {
     const meta = [foco ? `<span class="tk-em-foco">${U.icon('target', 13)} foco</span>` : '', prio, Tasks.grande(x) ? '<span class="tk-grande">tarefa grande</span>' : '', late ? `<span class="dl-late">${x.dueDate === t ? 'venceu hoje' : x.dueDate === U.addDays(t, -1) ? 'era ontem' : 'era ' + U.WD_SHORT[U.weekday(x.dueDate)].toLowerCase() + ' ' + U.fmtShort(x.dueDate)}${x.dueTime ? ', ' + x.dueTime : ''}</span>` : [quando, hoje && x.dueDate === t ? '' : hora].filter(Boolean).join(', '),
       hoje && Tasks.rapida(x) ? `<span class="tk-rapida">rápida, ${x.dur} min</span>` : '',
       Tasks.estado(x), x.status === 'cancelada' ? 'cancelada' : x.status === 'arquivada' ? 'arquivada' : '',
-      x.responsible ? U.esc(x.responsible) : '', Tasks.selo(x)].filter(Boolean).join(' · ');
+      x.responsible ? U.esc(x.responsible) : '', Tasks.selo(x), Externa.selo(x)].filter(Boolean).join(' · ');
     return `<div class="task ${x.status} p-${x.priority || 'media'} ${dl ? 'dl-row-' + dl.level : ''} ${cls}" ${OPEN(x.status) ? `data-segura="${x.id}"` : ''} ${x.status === 'pendente' && x.dueDate ? `data-dz="tkAdiar1" data-id="${x.id}" data-esq="dia"` : ''}>
       ${Tasks.botao(x, late)}
       <div class="tk-body" data-act="tkEdit" data-id="${x.id}">
@@ -167,7 +167,7 @@ const Tasks = {
   /* Caixa de entrada: uma linha por item. Deslizar para a direita põe em hoje; para a esquerda, em amanhã. sel (Set) = escolhendo várias */
   linhaCaixa(x, sel) {
     const on = !!sel && sel.has(x.id), nome = U.esc(x.title), im = x.priority === 'alta' || x.priority === 'urgente';
-    const fim = [im ? `<span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>` : '', x.repeat ? U.icon('repeat', 13) : '', this.idade(x, true)].filter(Boolean).join(' ');
+    const fim = [im ? `<span class="tk-prio p-${x.priority}">${D.prio(x.priority).label.toLowerCase()}</span>` : '', x.repeat ? U.icon('repeat', 13) : '', Externa.selo(x), this.idade(x, true)].filter(Boolean).join(' ');
     return sel ? `<button class="task pendente cx p-${x.priority || 'media'} ${on ? 'on' : ''}" data-act="cxMarca" data-id="${x.id}" role="checkbox" aria-checked="${on}"><span class="cx-q">${on ? U.icon('check', 14) : ''}</span><span class="tk-title">${nome}</span>${fim}</button>`
       : `<div class="task pendente cx p-${x.priority || 'media'}" data-segura="${x.id}" data-dz="tkTriar" data-id="${x.id}" data-dir="hoje" data-esq="amanha">${this.botao(x)}<div class="tk-body" data-act="tkEdit" data-id="${x.id}"><div class="tk-title">${nome}${H.demo(x)}</div></div>${fim}<button class="icon-btn tk-mais" data-act="tkMore" data-id="${x.id}" aria-label="Mais opções: ${nome}">${U.icon('more', 16)}</button></div>`;
   },
@@ -249,7 +249,7 @@ const Tasks = {
     return [['', c.on ? `Padrão (${q})` : 'Padrão'], ...this.LEMBRETES];
   },
   detalhes(x) {
-    const l = [x.dur ? U.fmtDur(x.dur) : '', x.repeat ? this.repeatLabel(x.repeat, x.repeatDias).toLowerCase() : '', x.lembrete ? 'lembrete' : '', x.responsible || '', x.description || x.notes ? 'observação' : '', x.audioId ? 'de um áudio' : ''].filter(Boolean);
+    const l = [x.dur ? U.fmtDur(x.dur) : '', x.repeat ? this.repeatLabel(x.repeat, x.repeatDias).toLowerCase() : '', x.lembrete ? 'lembrete' : '', x.responsible || '', x.description || x.notes ? 'observação' : '', x.veio ? 'via Dito' : x.audioId ? 'de um áudio' : ''].filter(Boolean);
     return l.length ? `<small>${U.esc(l.join(' · '))}</small>` : '';
   },
   form(x, defaults = {}) {
@@ -273,7 +273,7 @@ const Tasks = {
         { name: 'responsible', label: 'Quem faz?', value: x.responsible, list: D.techNames(), placeholder: 'Você', half: isNew ? undefined : true, more: true },
         ...(isNew ? [] : [{ name: 'tipo', label: 'Tipo', type: 'select', options: Capture.TIPOS, value: 'tarefa', half: true, more: true }]),
         { name: 'description', label: 'Observação', type: 'textarea', rows: 2, value: obs, placeholder: 'Opcional', more: true },
-        ...(x.audioId ? [{ type: 'html', html: Pacote.origemHtml(x), more: true }] : []),
+        ...(x.audioId || x.veio ? [{ type: 'html', html: Pacote.origemHtml(x), more: true }] : []),
         ...(isNew ? [] : [{ type: 'html', html: `<p class="muted small tk-form-dica">Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.</p>`, more: true }]),
       ],
       // O detalhe também começa a tarefa: salva o que mudou e põe em execução

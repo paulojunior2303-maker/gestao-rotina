@@ -33,4 +33,10 @@ adb shell am start -W -a android.intent.action.VIEW -d flowfire://agenda -n $PKG
 node tests/android/app.js agenda-aberta
 adb shell am start -W -a android.intent.action.VIEW -d flowfire://dia/2026-11-20 -n $PKG/.MainActivity >/dev/null
 node tests/android/app.js dia
+# Captura pelo WhatsApp via Dito: o link que o site passa ao app (sem dizer a tela: confere o filtro do manifesto), com o app aberto e fechado
+adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'flowfire://capturar?t=Comprar%20luvas%20amanh%C3%A3&id=emu-1' -p $PKG" >/dev/null
+node tests/android/app.js captura
+adb shell am force-stop $PKG
+adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'flowfire://capturar?t=Comprar%20luvas%20amanh%C3%A3&id=emu-2' -p $PKG" >/dev/null
+node tests/android/app.js captura
 echo "Widgets conferidos no emulador."

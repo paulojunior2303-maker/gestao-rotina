@@ -37,6 +37,8 @@ const PASSOS = {
   async agenda(js) { await dorme(2500); const ok = await js("App.route === 'dashboard' && App.ui.hjTl === true && !!document.querySelector('.timeline')"); await js("location.hash = '#tarefas'"); await dorme(800); return ok; },
   async 'agenda-aberta'(js) { await dorme(1500); return js("App.route === 'dashboard' && App.ui.hjTl === true"); },
   async dia(js) { await dorme(1500); return js("App.route === 'tarefas' && App.ui.tkAba === 'mes' && Cal.st().sel === '2026-11-20'"); },
+  // A folha abre preenchida, uma vez só, e nada é gravado; depois fecha
+  async captura(js) { await dorme(2500); const ok = await js("document.querySelectorAll('.modal-wrap.open').length === 1 && document.querySelector('#cap-t').value === 'Comprar luvas amanhã' && !S.tasks.some(x => x.veio)"); await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))"); await dorme(500); return ok; },
 };
 (async () => {
   const p = process.argv[2], { js, fim } = await conectar();

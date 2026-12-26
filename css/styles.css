@@ -1605,3 +1605,13 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 .como li { display: flex; gap: 12px; font-size: 14.5px; line-height: 1.5; color: var(--text-2); }
 .como .ic { flex: none; margin-top: 2px; color: var(--accent); }
 .como strong { display: block; color: var(--text); }
+
+/* Captura externa (js/externa.js): origem na folha do "+", na revisão e na lista; foto guardada */
+.cap-veio { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; color: var(--text-2); background: color-mix(in srgb, var(--lilac) 14%, transparent); }
+.cap-veio[hidden] { display: none; }
+.cap-veio .ic { flex: none; margin-top: 3px; color: var(--accent); }
+.cap-veio > span { flex: 1 1 calc(100% - 40px); min-width: 0; }
+.cap-veio .link { display: inline-flex; align-items: center; min-height: 44px; margin-left: 23px; }
+.tk-veio { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.gv-foto { display: block; max-width: 100%; }
+.gv-foto img { display: block; max-width: 100%; max-height: 320px; border-radius: 12px; border: 1px solid var(--line); }
