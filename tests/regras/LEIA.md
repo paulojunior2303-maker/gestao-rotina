@@ -5,7 +5,8 @@ Precisam de Java e de `firebase-tools`, `@firebase/rules-unit-testing` e `fireba
 ```bash
 cd tests/regras
 npm i --no-save firebase-tools@14 @firebase/rules-unit-testing firebase
-npx firebase emulators:exec --only firestore --project demo-flowfire "node regras.test.mjs && node fluxo.test.mjs && node caixa.test.mjs"
+npx firebase emulators:exec --only firestore --project demo-flowfire "node regras.test.mjs && node caixa.test.mjs"
+npx firebase emulators:exec --only firestore --project demo-flowfire "node fluxo.test.mjs"   # à parte: falha com os dados que o primeiro deixa
 ```
 
 - `regras.test.mjs`: quem pode ler/gravar o quê (dados pessoais, equipe, membros, pacotes de missões).
