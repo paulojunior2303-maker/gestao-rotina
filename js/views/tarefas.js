@@ -52,21 +52,29 @@ Views.tarefas = {
     const NOMES = { 'pr-urgente': 'Urgente', 'pr-alta': 'Alta', 'pr-media': 'Média', 'pr-baixa': 'Baixa', dehoje: 'Em Hoje', amanha: 'Amanhã', semana: 'Próximos 7 dias', depois: 'Mais adiante', semdata: 'Caixa de entrada', arquivadas: 'Arquivadas', feitas: 'Concluídas', canceladas: 'Canceladas' };
     // Na visão por dia, as de prioridade baixa ficam recolhidas ("+ 3 tarefas de prioridade baixa") quando o grupo tem outras mais importantes
     const RECOLHE = ['amanha', 'semana', 'depois', 'semdata'];
+    // Repetidas: as próximas ocorrências também aparecem na lista padrão. Só mostradas, nunca gravadas; uma linha por tarefa em cada grupo
+    const prev = { amanha: [], semana: [] };
+    if (f.status === 'abertas' && !porPrio && !tudo && f.period !== 'semprazo') all.filter(x => x.repeat && (!f.priority || x.priority === f.priority) && (!f.category || x.category === f.category))
+      .sort((a, b) => (a.dueTime || '99').localeCompare(b.dueTime || '99')).forEach(x => {
+        if (Tasks.prevista(x, tm)) prev.amanha.push(Tasks.linhaPrevista(x, tm));
+        const ks = U.daysInRange(U.addDays(t, 2), d7).filter(k => Tasks.prevista(x, k)); if (ks.length) prev.semana.push(Tasks.linhaPrevista(x, ks));
+      });
+    const nPrev = prev.amanha.length + prev.semana.length;
     const grupos = (ks, l, semNome) => ks.map(k => {
-      const it = l.filter(x => (porPrio ? grupoP : grupoDe)(x) === k); if (!it.length) return '';
-      const head = semNome ? '' : `<div class="tk-grp g-${k}">${NOMES[k]}<span>${it.length}</span></div>`;
+      const it = l.filter(x => (porPrio ? grupoP : grupoDe)(x) === k), pv = prev[k] || []; if (!it.length && !pv.length) return '';
+      const head = semNome ? '' : `<div class="tk-grp g-${k}">${NOMES[k]}<span>${[it.length || '', pv.length ? U.plural(pv.length, 'prevista') : ''].filter(Boolean).join(' + ')}</span></div>`;
       const simples = x => x.priority === 'baixa' && !Tasks.pausada(x);   // a pausada nunca fica escondida: precisa do Retomar à vista
       const imp = it.filter(x => !simples(x)), baixas = it.filter(simples);
-      if (porPrio || !RECOLHE.includes(k) || !imp.length || !baixas.length) return head + it.map(row).join('');
+      if (porPrio || !RECOLHE.includes(k) || !imp.length || !baixas.length) return head + it.map(row).join('') + pv.join('');
       const aberto = (App.ui.tkSimples || {})[k];
-      return head + imp.map(row).join('') + `<button class="tk-simples" data-act="tkSimples" data-g="${k}" aria-expanded="${!!aberto}">${aberto ? 'Esconder as de prioridade baixa' : `+ ${U.plural(baixas.length, 'tarefa', 'tarefas')} de prioridade baixa`}</button>` + (aberto ? baixas.map(row).join('') : '');
+      return head + imp.map(row).join('') + `<button class="tk-simples" data-act="tkSimples" data-g="${k}" aria-expanded="${!!aberto}">${aberto ? 'Esconder as de prioridade baixa' : `+ ${U.plural(baixas.length, 'tarefa', 'tarefas')} de prioridade baixa`}</button>` + (aberto ? baixas.map(row).join('') : '') + pv.join('');
     }).join('');
     const FIM = ['feitas', 'arquivadas', 'canceladas'];
     const ORDEM = porPrio ? ['pr-urgente', 'pr-alta', 'pr-media', 'pr-baixa', ...FIM] : ['dehoje', 'semdata', 'amanha', 'semana', 'depois', ...FIM];
     // No computador, três colunas: Caixa de entrada · Próximos dias · Mais adiante
     const pc = window.matchMedia && matchMedia('(min-width: 901px)').matches;
-    const colunas = pc && !porPrio && f.status === 'abertas' && !tudo && list.length;
-    const col = (titulo, sub, ks, add) => { const n = list.filter(x => ks.includes(grupoDe(x))).length; return `<section class="tk-col"><header><b>${titulo}</b><span>${sub}</span></header>${n ? grupos(ks, list, ks.length < 2) : '<p class="tk-col-vazio">Nada por aqui.</p>'}${add === undefined ? '' : `<button class="tk-add" data-act="quickAdd" data-k="${add}">+ Adicionar</button>`}</section>`; };
+    const colunas = pc && !porPrio && f.status === 'abertas' && !tudo && (list.length || nPrev);
+    const col = (titulo, sub, ks, add) => { const n = list.filter(x => ks.includes(grupoDe(x))).length + ks.reduce((s, k) => s + (prev[k] || []).length, 0); return `<section class="tk-col"><header><b>${titulo}</b><span>${sub}</span></header>${n ? grupos(ks, list, ks.length < 2) : '<p class="tk-col-vazio">Nada por aqui.</p>'}${add === undefined ? '' : `<button class="tk-add" data-act="quickAdd" data-k="${add}">+ Adicionar</button>`}</section>`; };
     const nome = ((S.settings.usuario || '').trim().split(' ')[0]) || '';
     // Sugestão 6: tela vazia com a voz do app
     const vazio = !all.length || (f.status === 'abertas' && !filtersOn && !list.length)
@@ -95,9 +103,9 @@ Views.tarefas = {
       ${filtersOn ? '<button class="btn sm ghost" data-act="tkClear">Limpar filtros</button>' : ''}
     </div>
     ${semana ? this.ateDomingo(f, row) : `<div class="tk-visao" role="group" aria-label="Organizar as tarefas">${[['dia', 'calendar', 'Por dia'], ['prio', 'flag', 'Por prioridade']].map(([v, ic, l]) => `<button class="${(porPrio ? 'prio' : 'dia') === v ? 'on' : ''}" data-act="tkVisao" data-v="${v}" aria-pressed="${(porPrio ? 'prio' : 'dia') === v}">${U.icon(ic, 14)} ${l}</button>`).join('')}</div>
-    ${filtersOn ? `<p class="muted small">${U.plural(list.length, 'tarefa encontrada', 'tarefas encontradas')}</p>` : ''}
+    ${filtersOn ? `<p class="muted small">${U.plural(list.length, 'tarefa encontrada', 'tarefas encontradas')}${nPrev ? ` e ${U.plural(nPrev, 'repetida prevista', 'repetidas previstas')}` : ''}</p>` : ''}
     ${colunas ? `<div class="tk-cols">${col('Caixa de entrada', 'sem data', ['semdata'], '')}${col('Próximos dias', 'até ' + U.fmtShort(d7), ['amanha', 'semana'], tm)}${col('Mais adiante', 'depois de ' + U.fmtShort(d7), ['depois'])}</div>`
-      : `<div class="task-list">${list.length ? grupos(ORDEM, list) : vazio}</div>`}${emHoje}`}`;
+      : `<div class="task-list">${list.length || nPrev ? grupos(ORDEM, list) : vazio}</div>`}${emHoje}`}`;
   },
   /* "Até domingo" (número do topo de Hoje): dia por dia, com as repetições que ainda vão chegar. As de hoje entram na conta numa linha só */
   ateDomingo(f, row) {
@@ -122,8 +130,11 @@ const Tasks = {
     const hoje = ab.filter(x => x.dueDate === t).length;
     return { fim, hoje, itens: ab.filter(x => x.dueDate > t), previstas, total: ab.length + previstas.length };
   },
-  linhaPrevista(x, k) {
-    return `<div class="task prevista"><span class="hj-ic">${U.icon('repeat', 15)}</span><div class="tk-body" role="button" tabindex="0" data-act="tkPrevista" data-id="${x.id}" data-k="${k}"><div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div><div class="tk-meta">${[x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '', 'prevista', x.responsible ? U.esc(x.responsible) : '', this.selo(x)].filter(Boolean).join(' · ')}</div></div></div>`;
+  /* ks: um dia (escrito no título do grupo) ou vários dias da semana, juntos numa linha só para não repetir a mesma tarefa */
+  linhaPrevista(x, ks) {
+    const l = [].concat(ks), dias = l.map(k => U.WD_SHORT[U.weekday(k)].toLowerCase());
+    const quando = !Array.isArray(ks) ? 'prevista' : l.length === 1 ? `prevista ${dias[0]} ${U.fmtShort(l[0])}` : `prevista ${dias.slice(0, -1).join(', ')} e ${dias[dias.length - 1]}`;
+    return `<div class="task prevista"><span class="hj-ic">${U.icon('repeat', 15)}</span><div class="tk-body" role="button" tabindex="0" data-act="tkPrevista" data-id="${x.id}" data-k="${l[0]}" data-n="${l.length}"><div class="tk-title">${U.esc(x.title)}${H.demo(x)}</div><div class="tk-meta">${[x.dueTime ? x.dueTime + (Cal.fimTarefa(x) ? ' – ' + Cal.fimTarefa(x) : '') : '', quando, x.responsible ? U.esc(x.responsible) : '', this.selo(x)].filter(Boolean).join(' · ')}</div></div></div>`;
   },
   /* Uma linha da lista (telas Tarefas e Hoje): círculo, título, situação, ▶ e ⋯ */
   linha(x, { porPrio = false, triagem = false } = {}) {
@@ -446,12 +457,12 @@ const Tasks = {
 Object.assign(Actions, {
   tkEdit({ id }) { Tasks.form(S.tasks.find(x => x.id === id)); },
   /* Tocou numa repetição que ainda vai chegar: explica e leva à da vez */
-  tkPrevista({ id, k }) {
+  tkPrevista({ id, k, n }) {
     const x = S.tasks.find(y => y.id === id); if (!x) return;
     const dia = d => `${U.WD[U.weekday(d)].replace('-feira', '').toLowerCase()}, ${U.fmtShort(d)}`;
-    UI.sheet(`${x.title} · ${dia(k)}${x.dueTime ? `, às ${x.dueTime}` : ''}`, [
-      { label: `Abrir a da vez: ${dia(x.dueDate)}`, hint: `Esta de ${U.fmtShort(k)} ainda vai chegar. Aqui você muda nome, horário ou repetição de todas`, icon: 'edit', onClick: () => Tasks.form(x) },
-      { label: 'Ver em Tarefas', hint: 'Lá a repetida aparece uma vez só, com o selo', icon: 'tasks', onClick: () => Actions.goTasks({ status: 'abertas' }) },
+    UI.sheet(`${x.title} · ${n > 1 ? 'próximos dias' : dia(k)}${x.dueTime ? `, às ${x.dueTime}` : ''}`, [
+      { label: `Abrir a da vez: ${dia(x.dueDate)}`, hint: `${n > 1 ? 'As previstas ainda vão' : `Esta de ${U.fmtShort(k)} ainda vai`} chegar. Aqui você muda nome, horário ou repetição de todas`, icon: 'edit', onClick: () => Tasks.form(x) },
+      ...(App.route === 'tarefas' && Views.tarefas.aba() === 'lista' ? [] : [{ label: 'Ver em Tarefas', hint: 'Lá estão os próximos dias, com as previstas', icon: 'tasks', onClick: () => Actions.goTasks({ status: 'abertas' }) }]),
     ]);
   },
   /* Botões da lista (iguais em Hoje e no Mês): ✓ conclui, ↶ reabre, ⋯ mais opções */

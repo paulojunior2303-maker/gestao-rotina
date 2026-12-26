@@ -35,7 +35,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
 
   console.log('\n[2] Nada em duas abas');
   const NOMES = ['atrasada', 'hoje', 'hora', 'foco', 'rapida', 'rodando', 'caixa', 'caixaalta', 'caixarapida', 'amanha', 'sexta', 'longe', 'remedio', 'feitahoje', 'feitaontem', 'arquivada'].map(x => 'Tarefa ' + x);
-  const conta = () => p.evaluate(nomes => { const l = document.querySelector('#view'), m = {}; const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const t = w.currentNode.textContent.trim(); if (nomes.includes(t)) m[t] = (m[t] || 0) + 1; } return m; }, [...NOMES, 'Compromisso hoje', 'Compromisso amanhã', 'Reunião gravada', 'Portão travado']);
+  const conta = () => p.evaluate(nomes => { const l = document.querySelector('#view'), m = {}; // Prevista é outra ocorrência, em outro dia: conferida à parte
+    const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT); while (w.nextNode()) { if (w.currentNode.parentElement.closest('.prevista')) continue; const t = w.currentNode.textContent.trim(); if (nomes.includes(t)) m[t] = (m[t] || 0) + 1; } return m; }, [...NOMES, 'Compromisso hoje', 'Compromisso amanhã', 'Reunião gravada', 'Portão travado']);
   const onde = {};
   const olha = async tela => { const m = await conta(); for (const k in m) { check(m[k] === 1, `${tela}: “${k}” uma vez só`); (onde[k] = onde[k] || new Set()).add(tela.split(' ')[0]); } return Object.keys(m); };
   await aba('dashboard'); await p.tap('[data-k=hjFeitas]'); await W(); await olha('Hoje (fechada)');
@@ -43,10 +44,17 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(['atrasada', 'hoje', 'hora', 'foco', 'rapida', 'rodando', 'remedio', 'feitahoje'].every(x => h.includes('Tarefa ' + x)) && h.includes('Compromisso hoje') && h.includes('Portão travado'), 'Hoje tem tudo o que é de hoje, inclusive a que está em execução sem data');
   await p.screenshot({ path: OUT + '/nav-1-hoje.png', fullPage: true });
   await aba('tarefas'); const l = await olha('Tarefas');
-  check((await p.locator('.tk-grp').allTextContents()).join('|') === 'Caixa de entrada3|Amanhã1|Próximos 7 dias1|Mais adiante1', 'Lista: Caixa de entrada, Amanhã, Próximos 7 dias e Mais adiante; sem seção Hoje');
+  check((await p.locator('.tk-grp').allTextContents()).join('|') === 'Caixa de entrada3|Amanhã1 + 1 prevista|Próximos 7 dias1 + 1 prevista|Mais adiante1', 'Lista: Caixa de entrada, Amanhã, Próximos 7 dias e Mais adiante; sem seção Hoje');
   check((await p.locator('.task .tk-title').first().textContent()) === 'Tarefa caixaalta' && await p.locator('.tk-tri').count() === 3, 'a importante sem data vem primeiro, e a triagem continua nas três');
   check(/^7 tarefas de hoje, atrasadas ou em execução estão em Hoje$/.test(await txt('.tk-emhoje')), 'uma linha diz onde estão as outras 7');
   await p.screenshot({ path: OUT + '/nav-2-tarefas.png', fullPage: true });
+  // Repetida diária na lista padrão: amanhã e uma linha só para os outros dias, sem círculo e sem criar nada nos dados
+  const pv = (await p.locator('.task.prevista').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim());
+  check(pv.length === 2 && /Tarefa remedio.*20:00.*· prevista ·.*todo dia/.test(pv[0]) && /prevista sex, sáb, dom, seg, ter e qua · .*todo dia/.test(pv[1]), `repetida: amanhã + uma linha com os outros dias: ${pv}`);
+  check(await p.locator('.task.prevista .tk-ck, .task.prevista .tk-mais').count() === 0 && await p.evaluate(() => S.tasks.filter(x => x.title === 'Tarefa remedio').length) === 1, 'prevista não se conclui nem vira cópia nos dados');
+  await p.locator('.task.prevista .tk-body').last().tap(); await W(400); check(/próximos dias.*Abrir a da vez: quarta, 11\/11/.test(await txt('.modal-wrap.open')) && await p.locator('.sheet-item', { hasText: 'Ver em Tarefas' }).count() === 0, 'tocar explica e abre a da vez'); await p.keyboard.press('Escape'); await W(400);
+  await p.tap('[data-act=tkVisao][data-v=prio]'); await W(); check(await p.locator('.task.prevista').count() === 0, 'Por prioridade: cada tarefa uma vez só'); await p.tap('[data-act=tkVisao][data-v=dia]'); await W();
+  await p.evaluate(() => { S.__t = S.tasks; S.tasks = S.tasks.filter(x => x.id === 'remedio'); App.render(); }); check(await p.locator('.task.prevista').count() === 2 && await p.locator('.vazio').count() === 0, 'só com a repetida, a lista não diz que está vazia'); await p.evaluate(() => { S.tasks = S.__t; delete S.__t; App.render(); });
   await p.tap('[data-act=tkStatusF][data-v=concluida]'); await W(); await olha('Tarefas (concluídas)');
   await p.tap('[data-act=tkStatusF][data-v=arquivada]'); await W(); await olha('Tarefas (arquivadas)');
   await p.tap('[data-act=tkStatusF][data-v=abertas]'); await W();
@@ -96,7 +104,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const pc = await nova(1280, 860);
   check((await pc.$$eval('#nav a', l => l.map(e => e.getAttribute('href')))).join() === '#dashboard,#tarefas,#gravacoes,#config,#guia', 'menu lateral: as mesmas telas');
   await pc.click('#nav a[href="#tarefas"]'); await pc.waitForTimeout(300);
-  check((await pc.locator('.tk-col header b').allTextContents()).join() === 'Caixa de entrada,Próximos dias,Mais adiante' && await pc.locator('.tk-cols .task').count() === 6, 'Tarefas em três colunas, sem a de hoje');
+  check((await pc.locator('.tk-col header b').allTextContents()).join() === 'Caixa de entrada,Próximos dias,Mais adiante' && await pc.locator('.tk-cols .task').count() === 8 && await pc.locator('.tk-cols .prevista').count() === 2, 'Tarefas em três colunas, sem a de hoje e com as previstas');
+  check(!(await pc.locator('.tk-filtros').isVisible()) && await pc.locator('.tk-fbtn').isVisible(), 'no computador os filtros também ficam atrás do botão'); await pc.click('.tk-fbtn'); check(await pc.locator('.tk-filtros').isVisible(), '…e abrem com um clique');
   check(!errs.length, 'sem erros ' + errs);
   await b.close();
 })().catch(e => { console.error(e.message.startsWith('FALHOU') ? e.message : 'ERRO ' + e.message); process.exit(1); });
