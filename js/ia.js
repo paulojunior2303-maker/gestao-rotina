@@ -52,9 +52,10 @@ const IA = {
   /* Transcrição de um trecho de áudio (rápida: usa primeiro o modelo leve) */
   /* O iPhone (Safari) grava em MP4/AAC e às vezes manda "audio/mp4;codecs=…": a IA quer o tipo sem os parâmetros */
   mimeIA(m) { m = String(m || ''); return /^audio\/(mp4|x-m4a|aac)/.test(m) ? 'audio/mp4' : m; },
-  async transcribe(audio, { timeout = 45000 } = {}) {
+  /* recado: áudio de WhatsApp ou pedido falado (não é trecho de reunião) */
+  async transcribe(audio, { timeout = 45000, recado = false } = {}) {
     const t = await this.call({ models: ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'], timeout,
-      system: 'Transcreva fielmente, em português do Brasil, o que é falado neste trecho de uma reunião de equipe. Não resuma, não comente e não invente. Quando outra pessoa começar a falar, comece uma nova linha com "— ". Se não houver fala compreensível, responda apenas com: [silêncio]',
+      system: `Transcreva fielmente, em português do Brasil, o que é falado ${recado ? 'neste áudio (um recado ou pedido). Mantenha dias, horários, nomes e correções ("não, sexta") exatamente como foram ditos' : 'neste trecho de uma reunião de equipe'}. Não resuma, não comente e não invente. Quando outra pessoa começar a falar, comece uma nova linha com "— ". Se não houver fala compreensível, responda apenas com: [silêncio]`,
       parts: [{ inlineData: { mimeType: IA.mimeIA(audio.mime), data: audio.b64 } }, { text: 'Transcreva este trecho.' }] });
     return /^\[sil[eê]ncio\]$/i.test(t.trim()) ? '' : t.trim();
   },
@@ -148,7 +149,7 @@ ${notes.trim() ? `Anotações da liderança:\n"""\n${notes.trim()}\n"""` : ''}` 
   /* Relatório do dia (gravado por voz no fim do dia): texto pronto + itens para a agenda.
      contexto = o que o app já sabe do dia (agenda, tarefas concluídas, imprevistos), só para completar o relatório. */
   RELATORIO_TIPOS: ['tarefa', 'imprevisto', 'compromisso', 'agenda'],
-  async relatorio({ date, transcript, notes = '', contexto = '', equipe = [] }) {
+  async relatorio({ date, transcript, contexto = '', equipe = [] }) {
     const amanha = D.nextWorkday(date), eu = this.usuario();
     const system = this.system(`Tarefa: /relatorio. Escreva o RELATÓRIO DIÁRIO de atividades da liderança a partir do relato falado (transcrição) do fim do dia.
 Data do relatório: ${U.fmtDate(date)} (${U.WD[U.weekday(date)]}). Próximo dia útil: ${U.fmtDate(amanha)}.${eu ? `\nResponsável pelo relatório (quem está falando): ${eu}. Ponha esse nome no cabeçalho.` : ''}
@@ -162,13 +163,12 @@ Responda em JSON com:
   - "hora": HH:MM se foi dita; senão vazio;
   - "duracao": minutos, se foi dita; senão 0;
   - "responsavel": nome da pessoa da equipe que vai fazer, se foi dito (equipe: ${equipe.join(', ') || 'não cadastrada'}); vazio se for ${eu || 'quem está falando'} (a própria pessoa: vai para a agenda dela) ou se não foi dito;
-  - "situacao": "feito" (já aconteceu/foi concluído hoje), "pendente" (ficou por fazer) ou "futuro" (planejado para depois).`);
-    const r = await this.call({ system, timeout: 120000, parts: [{ text: `${contexto ? `Contexto do app (o que já está registrado hoje):\n${contexto}\n\n` : ''}Relato falado (transcrição automática, pode ter erros):\n"""\n${transcript.trim()}\n"""${notes.trim() ? `\n\nAnotações:\n"""\n${notes.trim()}\n"""` : ''}` }],
+  - "situacao": "feito" (já aconteceu/foi concluído hoje), "pendente" (ficou por fazer) ou "futuro" (planejado para depois);
+${this.ITENS_REGRAS}`);
+    const r = await this.call({ system, timeout: 120000, parts: [{ text: `${contexto ? `Contexto do app (o que já está registrado hoje):\n${contexto}\n\n` : ''}Relato falado (transcrição automática, pode ter erros):\n"""\n${transcript.trim()}\n"""` }],
       schema: { type: 'OBJECT', required: ['relatorio', 'itens'], properties: {
         relatorio: { type: 'STRING' },
-        itens: { type: 'ARRAY', items: { type: 'OBJECT', required: ['tipo', 'titulo', 'situacao'], properties: {
-          tipo: { type: 'STRING', enum: this.RELATORIO_TIPOS }, titulo: { type: 'STRING' }, data: { type: 'STRING' }, hora: { type: 'STRING' },
-          duracao: { type: 'INTEGER' }, responsavel: { type: 'STRING' }, situacao: { type: 'STRING', enum: ['feito', 'pendente', 'futuro'] } } } },
+        itens: this.ITENS_SCHEMA,
       } } });
     return { relatorio: this.tidy(String(r.relatorio || '')), itens: this.itensNorm(r.itens, eu) };
   },
@@ -180,11 +180,24 @@ Responda em JSON com:
       data: ok(/^\d{4}-\d{2}-\d{2}$/, i.data), hora: ok(/^\d{2}:\d{2}$/, i.hora), duracao: Math.max(0, Math.min(600, +i.duracao || 0)),
       responsavel: Capture.norm(String(i.responsavel || '').trim()) === Capture.norm(eu) || /^(eu|eu mesmo|eu mesma|voce|você)$/i.test(String(i.responsavel || '').trim()) ? '' : String(i.responsavel || '').trim(),
       situacao: ['feito', 'pendente', 'futuro'].includes(i.situacao) ? i.situacao : 'futuro',
+      observacao: String(i.observacao || '').trim().slice(0, 600), ...this.repeteNorm(i), pergunta: String(i.pergunta || '').trim().slice(0, 200),
+      trechos: (Array.isArray(i.trechos) ? i.trechos : []).filter(t => t && t.texto).slice(0, 8).map(t => ({ fonte: +t.fonte || 0, texto: String(t.texto) })),
     }));
   },
+  repeteNorm(i) {
+    const dias = [...new Set((Array.isArray(i.dias) ? i.dias : []).map(Number).filter(d => d >= 0 && d <= 6))].sort(), r = Tasks.REPEAT.some(([v]) => v && v === i.repete) ? i.repete : '';
+    return { repete: r === 'dias' && !dias.length ? '' : r, dias: r === 'dias' ? dias : [] };
+  },
+  /* Campos que a revisão usa (js/pacote.js): de onde saiu, o que faltou, repetição e observação */
+  ITENS_REGRAS: `  - "observacao": detalhes para fazer o pedido (o que levar, endereço, com quem falar, condição); vazio se não houver;
+  - "repete": "nao" ou, se foi dito que se repete: "todo" (todos os dias), "diaria" (dias úteis), "dias" (certos dias da semana, em "dias": 0 = domingo a 6 = sábado), "semanal", "quinzenal" ou "mensal";
+  - "trechos": de onde saiu o item, na ordem: cada um com "fonte" (o número entre colchetes) e "texto" (cópia exata de poucas palavras daquela fonte). Inclua o trecho do pedido, o que diz o dia ou o horário, o da correção e o da observação;
+  - "pergunta": uma pergunta curta se algo ficou ambíguo ou contraditório; senão vazio. Não pergunte sobre dia ou horário que simplesmente não foi dito.`,
   ITENS_SCHEMA: { type: 'ARRAY', items: { type: 'OBJECT', required: ['tipo', 'titulo', 'situacao'], properties: {
     tipo: { type: 'STRING', enum: ['tarefa', 'imprevisto', 'compromisso', 'agenda'] }, titulo: { type: 'STRING' }, data: { type: 'STRING' }, hora: { type: 'STRING' },
-    duracao: { type: 'INTEGER' }, responsavel: { type: 'STRING' }, situacao: { type: 'STRING', enum: ['feito', 'pendente', 'futuro'] } } } },
+    duracao: { type: 'INTEGER' }, responsavel: { type: 'STRING' }, situacao: { type: 'STRING', enum: ['feito', 'pendente', 'futuro'] },
+    observacao: { type: 'STRING' }, repete: { type: 'STRING', enum: ['nao', 'todo', 'diaria', 'dias', 'semanal', 'quinzenal', 'mensal'] }, dias: { type: 'ARRAY', items: { type: 'INTEGER' } }, pergunta: { type: 'STRING' },
+    trechos: { type: 'ARRAY', items: { type: 'OBJECT', required: ['fonte', 'texto'], properties: { fonte: { type: 'INTEGER' }, texto: { type: 'STRING' } } } } } } },
 
   /* Modelo de ata detalhada (pedido do usuário: o resumo de uma reunião longa não pode sair básico).
      Só a estrutura genérica; o conteúdo vem sempre da transcrição. */
@@ -201,27 +214,35 @@ Responda em JSON com:
     - deixe de fora conversas paralelas, brincadeiras e trechos sem relação com os assuntos; corrija erros evidentes da transcrição automática pelo contexto, sem inventar nada.`;
   },
 
-  /* Áudio recebido (ex.: WhatsApp do chefe pedindo algo): resumo do recado + itens para a agenda de quem usa o app */
-  async recado({ date, transcript, de = '', notes = '', equipe = [], escrito = false, fontes = '' }) {
-    fontes = fontes || (escrito ? 'uma MENSAGEM ESCRITA RECEBIDA' : 'um ÁUDIO RECEBIDO (transcrito)');
-    const eu = this.usuario(), amanha = D.nextWorkday(date);
+  /* Áudios e textos recebidos (ex.: WhatsApp do chefe), lidos como UMA conversa, na ordem; ou um pedido falado no "+" (voz).
+     conversa = fontes numeradas (Pacote.conversa). Devolve o resumo e os itens, que ainda passam por Pacote.conferir e pela revisão da pessoa */
+  async recado({ date, conversa, de = '', equipe = [], fontes = 'um ÁUDIO RECEBIDO (transcrito)', voz = false }) {
+    const eu = this.usuario(), quem = eu || 'quem usa o aplicativo';
     /* Decidido aqui, não pela IA (ela tendia a resumir em tópicos): conteúdo longo (~1,5 min de fala) vira ata detalhada */
-    const ata = transcript.trim().length > IA.ATA_MIN;
-    const system = this.system(`Tarefa: /recado. Abaixo está o conteúdo de ${fontes} ${de ? `de ${de}` : '(de outra pessoa)'} por ${eu || 'quem usa o aplicativo'} (não foi gravado nem escrito por quem usa o app). Se houver mais de um áudio ou áudio e texto, junte tudo num pedido só, sem repetir itens.
-Data em que foi recebido: ${U.fmtDate(date)} (${U.WD[U.weekday(date)]}). Próximo dia útil: ${U.fmtDate(amanha)}.
-Use só o que foi dito. Não invente prazos, horários, nomes nem tarefas.
+    const ata = !voz && conversa.trim().length > IA.ATA_MIN;
+    const system = this.system(`Tarefa: /recado. ${voz ? `Abaixo está um pedido que ${quem} falou para o próprio aplicativo anotar (transcrição).` : `Abaixo está o conteúdo de ${fontes} ${de ? `de ${de}` : '(de outra pessoa)'} por ${quem} (não foi gravado nem escrito por quem usa o app).`}
+As partes estão numeradas, na ordem em que foram mandadas, cada uma com o dia do envio. Leia TODAS antes de responder: é uma conversa só, e uma parte sozinha pode não fazer sentido.
+Hoje é ${U.fmtDate(date)} (${U.WD[U.weekday(date)]}).
+Regras da leitura:
+1. O que foi dito depois corrige o que foi dito antes. "Faz a visita amanhã" e, mais adiante, "não, sexta": é um item só, na sexta. Se um pedido foi cancelado depois ("deixa pra lá"), não crie o item.
+2. Pedido espalhado em várias partes é um item só: junte o dia, o horário e os detalhes ("leva a escada" vai na observação da visita).
+3. Pedidos diferentes são itens separados. O mesmo pedido repetido é um item só.
+4. Não invente prazos, horários, nomes nem tarefas. Se o dia ou o horário não foi dito, deixe vazio: a pessoa completa na revisão.
+5. Resolva "hoje", "amanhã" e os dias da semana a partir do dia de envio daquela parte.
+6. Horário dito sem manhã ou tarde: use o do horário comercial (de 7h a 18h; "às três" = 15:00).
 Responda em JSON com:
-- "resumo": o texto pronto para copiar e enviar pelo WhatsApp. ${ata ? `É uma reunião ou conversa longa: NÃO faça um resumo em tópicos soltos; ${this.MODELO_ATA(date)}
-    O documento deve ser longo e completo: cada assunto com seu parágrafo de explicação e todos os pontos ditos (normalmente de 4 a 8 seções e várias linhas por seção). Um resumo curto está errado.` : `Em poucas linhas, o que ${de || 'a pessoa'} pediu ou informou, com prazos quando ditos, um tópico "• " por pedido.`}
+- "resumo": ${voz ? 'vazio.' : `o texto pronto para copiar e enviar pelo WhatsApp, já com as correções. ${ata ? `É uma reunião ou conversa longa: NÃO faça um resumo em tópicos soltos; ${this.MODELO_ATA(date)}
+    O documento deve ser longo e completo: cada assunto com seu parágrafo de explicação e todos os pontos ditos (normalmente de 4 a 8 seções e várias linhas por seção). Um resumo curto está errado.` : `Em poucas linhas, o que ${de || 'a pessoa'} pediu ou informou, com prazos quando ditos, um tópico "• " por pedido.`}`}
 - "itens": cada pedido ou combinado concreto, um por item, com:
-  - "tipo": "tarefa" (algo a fazer), "compromisso" (horário marcado: visita, reunião, entrega), "agenda" (bloco de trabalho com horário definido) ou "imprevisto" (problema relatado que precisa de atenção);
-  - "titulo": curto, no infinitivo (ex.: "Enviar o orçamento ao cliente X");
-  - "data": AAAA-MM-DD resolvendo "hoje", "amanhã", dias da semana etc. a partir da data em que foi recebido; vazio se não foi dita;
+  - "tipo": "tarefa" (algo a fazer, com ou sem horário), "compromisso" (reunião, visita ou entrega marcada com alguém) ou "imprevisto" (problema relatado que precisa de atenção);
+  - "titulo": curto, no infinitivo, sem dia nem horário (ex.: "Enviar o orçamento ao cliente X");
+  - "data": AAAA-MM-DD; vazio se não foi dita;
   - "hora": HH:MM se foi dita; senão vazio;
   - "duracao": minutos, se foi dita; senão 0;
-  - "responsavel": vazio quando o pedido é para quem recebeu o áudio (${eu || 'a pessoa que usa o app'}); o nome de outra pessoa da equipe se o pedido for para ela (equipe: ${equipe.join(', ') || 'não cadastrada'});
-  - "situacao": "futuro" (a fazer) ou "feito" (se o áudio só informa algo que já aconteceu).`);
-    const r = await this.call({ system, timeout: transcript.length > 8000 ? 180000 : 120000, parts: [{ text: `Conteúdo recebido (transcrição automática dos áudios, pode ter erros; mensagem escrita como veio):\n"""\n${transcript.trim()}\n"""${notes.trim() ? `\n\nAnotações de quem recebeu:\n"""\n${notes.trim()}\n"""` : ''}` }],
+  - "responsavel": vazio quando é para ${quem}; o nome de outra pessoa da equipe se o pedido for para ela (equipe: ${equipe.join(', ') || 'não cadastrada'});
+  - "situacao": "futuro" (a fazer) ou "feito" (se só informa algo que já aconteceu);
+${this.ITENS_REGRAS}`);
+    const r = await this.call({ system, timeout: voz ? 45000 : conversa.length > 8000 ? 180000 : 120000, parts: [{ text: `Conversa (os áudios foram transcritos automaticamente e podem ter erros; os textos estão como vieram):\n"""\n${conversa.trim()}\n"""` }],
       schema: { type: 'OBJECT', required: ['resumo', 'itens'], properties: { resumo: { type: 'STRING' }, itens: this.ITENS_SCHEMA } } });
     return { resumo: this.tidy(String(r.resumo || '')), itens: this.itensNorm(r.itens, eu) };
   },

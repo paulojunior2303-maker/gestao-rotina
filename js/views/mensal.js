@@ -68,9 +68,10 @@ const Events = {
           ${r.ata || r.resumo ? `<div class="ata-doc"><p class="ata pre">${U.esc(r.ata || r.resumo)}</p><div class="row-actions wrap"><button class="btn sm" data-copy>${U.icon('check', 14)} Copiar ata</button><button class="btn sm" data-share>${U.icon('upload', 14)} Compartilhar</button></div></div>` : ''}
           <h4>Combinados</h4>${r.combinados ? `<p class="ata pre">${U.esc(r.combinados)}</p>` : '<p class="muted">Nada anotado como combinado.</p>'}
           ${r.transcricao ? `<details class="tx"><summary>Ver transcrição</summary><p class="ata pre small">${U.esc(r.transcricao)}</p></details>` : ''}`
-          : `<p class="muted small mt">${Meetings.passed(e) ? 'Toque em <strong>Registrar reunião</strong> para marcar o que foi tratado e anotar os combinados.' : 'Na hora da reunião, toque em <strong>Iniciar reunião</strong>: grave e acompanhe a transcrição ao vivo, marque a pauta e, no fim, a IA preenche os combinados.'}</p>`}`,
+          : `<p class="muted small mt">${Meetings.passed(e) ? 'Toque em <strong>Registrar reunião</strong> para marcar o que foi tratado e anotar os combinados.' : 'Na hora da reunião, toque em <strong>Iniciar reunião</strong>: grave e acompanhe a transcrição ao vivo, marque a pauta e, no fim, a IA preenche os combinados.'}</p>`}${Pacote.origemHtml(e)}`,
       footer: `<button class="btn ghost" data-ed>${U.icon('edit', 15)} Editar</button><span class="grow"></span><button class="btn ${meet || r ? 'primary' : ''}" data-reg>${r ? `${U.icon('edit', 15)} Editar registro` : Meetings.passed(e) ? `${U.icon('check', 15)} Registrar reunião` : `${U.icon('mic', 15)} Iniciar reunião`}</button>`,
     });
+    if (e.audioId) Pacote.montarOrigem(m, e);
     m.el.querySelector('[data-ed]').onclick = () => { m.close(); Events.form(e); };
     const reg = m.el.querySelector('[data-reg]'); if (reg) reg.onclick = () => { m.close(); Events.register(e); };
     const txt = r && (r.ata || r.resumo);

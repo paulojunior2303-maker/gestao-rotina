@@ -10,7 +10,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await ctx.route('https://generativelanguage.googleapis.com/**', r => {
     const txt = JSON.stringify(r.request().postDataJSON());
     const ok = text => r.fulfill({ json: { candidates: [{ content: { parts: [{ text }] } }] } });
-    if (txt.includes('Transcreva fielmente')) { tr++; return ok(`— Trecho ${tr}: falamos da escala do sábado e da compra de luvas.`); }
+    if (txt.includes('Transcreva fielmente')) { tr++; return ok(`— Trecho ${tr}: falamos da escala do sábado e da compra de luvas. Amanhã às 9h tem visita e às 14h o orçamento.`); }
     if (txt.includes('Tarefa: /recado') && txt.includes('MENSAGEM ESCRITA RECEBIDA')) { ia.msg = txt; return ok(JSON.stringify({ resumo: '• Instalar 2 câmeras na portaria até sexta.\n• Visita técnica quinta às 10h.', itens: [
       { tipo: 'tarefa', titulo: 'Instalar 2 câmeras na portaria', data: amanha, situacao: 'futuro' },
       { tipo: 'compromisso', titulo: 'Visita técnica ao condomínio Jardins', data: amanha, hora: '10:00', situacao: 'futuro' },
@@ -105,7 +105,9 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.screenshot({ path: OUT + '/enxuto-4-detalhe.png', fullPage: true }); await fits('Detalhe');
   await tap('[data-act=gvTasks]');
   s = await st();
-  check(s.tasks.filter(x => x.description && x.description.includes('Combinado da reunião')).length === 2, 'combinados viram tarefas');
+  check(await p.locator('.rl-it').count() === 2 && !s.tasks.some(x => x.audioId), '"Virar tarefas" abre a revisão dos combinados, sem anotar nada');
+  await tap('[data-act=pcTudo]'); s = await st();
+  check(s.tasks.filter(x => x.audioId === g.id).length === 2, 'combinados aprovados viram tarefas');
 
   console.log('\n[3] Descrever depois como feedback');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));   // aviso por cima da barra
@@ -171,21 +173,20 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await gravacoes();
   await p.locator('.gv-card', { hasText: 'Relatório do dia' }).tap(); await W(400);
   check((await p.textContent('.ata.pre')).includes('RELATÓRIO DIÁRIO') && await p.locator('a[href^="https://wa.me/?text=REL"]').count() === 1, 'relatório pronto para enviar pelo WhatsApp ou copiar');
-  check(await p.locator('.rl-it').count() === 6 && await p.locator('.rl-it input:checked').count() === 5, '6 itens identificados; o que já foi feito (menos imprevisto) fica desmarcado');
+  check(await p.locator('.rl-it').count() === 6 && await p.locator('.rl-it:not(.so)').count() === 5, '6 itens identificados; o que já foi feito (menos imprevisto) fica desmarcado');
   const alm = await p.locator('.rl-it', { hasText: 'Organizar o almoxarifado' }).textContent();
-  check((alm.includes(amanha.slice(8, 10) + '/' + amanha.slice(5, 7)) || alm.includes('amanhã')), 'item sem horário mostra o dia para onde vai');
+  check(alm.includes('Não falou o dia') && alm.includes('Caixa de entrada'), 'item sem dia avisa e diz para onde vai, sem inventar');
   await p.screenshot({ path: OUT + '/enxuto-6-relatorio.png', fullPage: true }); await fits('Relatório');
-  await p.locator('.rl-it', { hasText: 'Visita ao cliente Jardins' }).locator('select').selectOption('compromisso'); await W(200);
-  await tap('[data-act=gvItApply]');
+  await tap('[data-act=pcTudo]');
   s = await st();
   const tf = s.tasks.find(x => x.title === 'Trocar a fonte da câmera 12');
   check(tf && tf.dueDate === amanha && tf.responsible === 'Carlos Souza' && tf.status === 'pendente', 'tarefa criada para amanhã, com o responsável');
   check(s.events.some(e => e.title === 'Visita ao cliente Jardins' && e.date === amanha && e.time === '09:00'), 'compromisso no calendário de amanhã às 09:00');
   check(s.tasks.some(x => x.title === 'Revisar o orçamento' && x.dueDate === amanha && x.dueTime === '14:00' && x.dur === 60) && !(s.days[amanha] || []).some(b => b.title === 'Revisar o orçamento'), '"agenda" com horário vira tarefa de amanhã 14:00 (1 h), sem bloco duplicado');
   check(s.occurrences.some(o => o.title === 'Câmera 4 do bloco B parou' && o.status === 'concluida'), 'imprevisto do dia registrado como resolvido');
-  check(s.tasks.some(x => x.title === 'Organizar o almoxarifado' && x.dueDate === amanha), 'pendência sem horário vira tarefa para o próximo dia útil');
+  check(s.tasks.some(x => x.title === 'Organizar o almoxarifado' && !x.dueDate), 'pendência sem dia vai para a Caixa de entrada');
   check(!s.tasks.some(x => x.title === 'Ajustar o NVR do cliente X'), 'o que já foi feito (desmarcado) fica só no relatório');
-  check(await p.locator('.rl-it.done').count() === 5 && await p.locator('[data-act=gvItApply]').count() === 0, 'itens marcados como anotados (não duplica)');
+  check(await p.locator('.rl-it.done').count() === 5 && await p.locator('[data-act=pcTudo]').count() === 0, 'itens marcados como anotados (não duplica)');
   await tap('#bottom-nav a[href="#gravacoes"]');
   check(await p.locator('[data-act=gvOpen]', { hasText: 'Relatório do dia' }).count() === 1, 'o relatório fica em Gravações');
 
@@ -218,7 +219,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(gEu.itens[0].responsavel === '' && gEu.itens[1].responsavel === 'Carlos Souza', 'o que você vai fazer fica sem responsável (é seu); o do Carlos fica com ele');
   await p.evaluate(id => { App.ui.gvId = id; location.hash = '#gravacoes'; App.render(); }, gEu.id); await W(400);
   check((await p.locator('.rl-it', { hasText: 'fornecedor de cabos' }).textContent()).includes('com você'), 'na lista aparece "com você"');
-  await tap('[data-act=gvItApply]');
+  await tap('[data-act=pcTudo]');
   s = await st();
   const tEu = s.tasks.find(x => x.title === 'Ligar para o fornecedor de cabos');
   check(tEu && tEu.responsible === '' && tEu.dueDate === amanha, 'entra na sua agenda de amanhã (tarefa sua, sem delegar)');
@@ -229,11 +230,12 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await gravar();
   check(await p.locator(`${M} .sheet-item`, { hasText: 'Áudio ou texto' }).count() === 1 && await p.locator(`${M} .sheet-item`, { hasText: 'Colar' }).count() === 0, 'Gravar: uma opção só para áudio e texto');
   await tap(`${M} .sheet-item:has-text("Áudio ou texto")`);
-  check(await p.locator(`${M} h2`, { hasText: 'Áudio ou texto' }).count() === 1 && await p.locator(`${M} [name=pdTexto]`).count() === 1, 'abre a tela única "Áudio ou texto"');
+  check(await p.locator(`${M} h2`, { hasText: 'Áudio ou texto' }).count() === 1 && await p.locator(`${M} [data-txt]`).count() === 1, 'abre a tela única "Áudio ou texto"');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator(`${M} [data-add]`).tap()]);
   check(fc.isMultiple() && !(await fc.element().getAttribute('accept')), 'escolher áudios: vários de uma vez, pelo gerenciador de arquivos (sem limitar a câmera/gravador)');
   await fc.setFiles([{ name: 'PTT-20261115-WA0007.opus', mimeType: '', buffer: Buffer.alloc(9000, 7) }, { name: 'AUD-20261115-WA0008.m4a', mimeType: 'audio/mp4', buffer: Buffer.alloc(9000, 8) }, { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(9000, 9) }]); await W(400);
   check(await p.locator(`${M} .pd-list li`).count() === 2 && await p.locator('.toast', { hasText: 'foto.jpg' }).count() === 1, '2 áudios na lista; a foto é recusada com aviso');
+  await tap(`${M} [data-txt]`);
   await p.locator(`${M} [name=pdTexto]`).fill('Bom dia! Preciso que instale 2 câmeras na portaria até sexta. E marca a visita técnica no Jardins quinta às 10h.');
   await p.locator(`${M} [name=pdDe]`).fill('meu chefe');
   await p.screenshot({ path: OUT + '/enxuto-8-pedido.png' }); await fits('Áudio ou texto');
@@ -242,12 +244,12 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const ga = await p.evaluate(() => S.gravacoes.find(x => x.tipo === 'audio'));
   const mimes = await p.evaluate(id => Promise.all([AudioDB.get('partes', [id, 0]), AudioDB.get('partes', [id, 1])]).then(l => l.map(a => a && a.mime)), ga.id);
   check(mimes[0] === 'audio/ogg' && mimes[1] === 'audio/mp4', 'os 2 áudios guardados no aparelho (.opus como ogg, .m4a como mp4)');
-  check(ia.msg.includes('2 ÁUDIOS RECEBIDOS') && ia.msg.includes('MENSAGEM ESCRITA') && ia.msg.includes('de meu chefe') && ia.msg.includes('Áudio 1 (PTT-20261115-WA0007.opus)') && ia.msg.includes('Mensagem escrita:') && ia.msg.includes('Paulo Júnior'), 'a IA analisa tudo de uma vez: os 2 áudios transcritos + a mensagem');
+  check(ia.msg.includes('2 ÁUDIOS RECEBIDOS') && ia.msg.includes('MENSAGEM ESCRITA') && ia.msg.includes('de meu chefe') && ia.msg.includes('[1] ÁUDIO') && ia.msg.includes('[3] TEXTO') && ia.msg.includes('Paulo Júnior'), 'a IA analisa tudo de uma vez: os 2 áudios transcritos + a mensagem');
   check(ga.itens.length === 2 && ga.resumo.includes('portaria'), 'resumo único do pedido com os itens');
   await p.evaluate(id => { App.ui.gvId = id; location.hash = '#gravacoes'; App.render(); }, ga.id); await W(400);
   check(await p.locator('.ps-head h2', { hasText: '2 áudios e mensagem de meu chefe' }).count() === 1 && await p.locator('.gv-part audio').count() === 2, 'tela do pedido: nome claro e os 2 áudios para ouvir');
   await p.screenshot({ path: OUT + '/enxuto-9-pedido-pronto.png', fullPage: true });
-  await tap('[data-act=gvItApply]');
+  await tap('[data-act=pcTudo]');
   s = await st();
   check(s.tasks.some(x => x.title === 'Instalar 2 câmeras na portaria' && x.dueDate === amanha) && s.events.some(e => e.title === 'Visita técnica ao condomínio Jardins' && e.time === '10:00'), 'pedidos anotados na agenda');
 
@@ -266,13 +268,13 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const gc = await p.evaluate(() => S.gravacoes.filter(x => x.tipo === 'audio').sort((a, b) => b.at.localeCompare(a.at))[0]);
   check(gc.partes.length === 2 && gc.itens.length === 3 && ia.recado.includes('2 ÁUDIOS RECEBIDOS'), 'os dois áudios viram um pedido só, analisado de uma vez');
   check(!ia.recado.includes('ATA DE REUNIÃO'), 'recado curto continua em poucas linhas (sem ata)');
-  await p.evaluate(() => IA.recado({ date: U.today(), transcript: 'Bom, pessoal, vamos falar da nova escala e do checklist diário. '.repeat(30) }));
+  await p.evaluate(() => IA.recado({ date: U.today(), conversa: 'Bom, pessoal, vamos falar da nova escala e do checklist diário. '.repeat(30) }));
   check(ia.recado.includes('ATA DE REUNIÃO') && ia.recado.includes('NÃO faça um resumo em tópicos soltos') && ia.recado.includes('Sem outros assuntos'), 'reunião ou áudio longo: sempre vira ata detalhada (seções numeradas, pontos definidos, encerramento)');
   const arrumada = await p.evaluate(() => IA.tidy('ATA DE REUNIÃO\n\n1. Escala\n• Folga fixa\n\n8. Considerações finais:\nTexto final.'));
   check(arrumada.includes('8. Considerações finais:'), 'a arrumação do texto não separa o número do título "8. Considerações finais:"');
   await p.evaluate(() => Gravador.compartilhado({ id: 78, texto: 'Me liga amanhã às 9h para falar do orçamento', arquivos: [] })); await W(700);
   check((await p.inputValue(`${M} [name=pdTexto]`)).includes('Me liga amanhã'), 'texto compartilhado do WhatsApp entra no campo da mensagem');
-  await p.keyboard.press('Escape'); await W();
+  await p.keyboard.press('Escape'); await W(); await tap(`${M} [data-yes]`);
 
   check(!errs.length, 'sem erros no console' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

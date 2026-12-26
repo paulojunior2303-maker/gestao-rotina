@@ -183,6 +183,7 @@ const Tasks = {
         { name: 'repeat', label: 'Repetir', type: 'select', options: Tasks.REPEAT, value: x.repeat || '', half: true },
         { type: 'html', html: '<div class="tk-dias" hidden></div>' },
         { name: 'description', label: 'Observação', type: 'textarea', rows: 2, value: obs, placeholder: 'Opcional' },
+        ...(x.audioId ? [{ type: 'html', html: Pacote.origemHtml(x) }] : []),
         { type: 'html', html: `<p class="muted small tk-form-dica">Sem dia, a tarefa fica na Caixa de entrada.${isNew ? '' : ` Criada em ${U.fmtDateTime(x.createdAt)}${x.completedAt ? ` · concluída em ${U.fmtDateTime(x.completedAt)}` : ''}.`}</p>` },
       ],
       extra: isNew ? [] : [{ label: `${U.icon('trash', 15)} Excluir`, cls: 'ghost danger-text', onClick: (_, m) => { m.close(); Actions.tkDelete({ id: x.id }); } }],
@@ -198,6 +199,7 @@ const Tasks = {
         commit(); UI.toast((isNew ? 'Tarefa criada.' : 'Tarefa atualizada.') + (v.dueDate !== pedido ? ` Fica para ${Capture.dia(v.dueDate)}, o primeiro dia marcado.` : ''));
       },
     });
+    if (x.audioId) Pacote.montarOrigem(m, x);
     // Horários livres do dia escolhido (atualiza quando muda o dia ou a duração; um toque preenche o horário)
     const fm = m.el.querySelector('form'), caixa = m.el.querySelector('.tk-livres');
     const pinta = () => {

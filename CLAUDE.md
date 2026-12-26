@@ -76,12 +76,13 @@ e diga o que mudou e como testar no celular.
   `UI.form` com campos `more: true` em "Mais opções" (`moreOpen`). Testes: `tests/recursos.test.js`.
 - **Relatório do dia por voz** (`tipo: 'relatorio'` na gravação; botão em Gravações): `IA.relatorio` recebe a transcrição
   e o contexto do dia (`Gravador.contextoDia`) e devolve o relatório pronto (WhatsApp/copiar) + `g.itens` (tarefa | imprevisto | compromisso | agenda, com data,
-  hora, duração, responsável e situação feito|pendente|futuro). A pessoa confere/troca o tipo e toca em "Anotar no app" (`Gravador.aplicar`; agenda sem hora vira tarefa;
-  o que já foi feito fica só no relatório, exceto imprevisto). Testes em `tests/enxuto.test.js` [7].
-- **Áudio ou texto** (Gravar → "Áudio ou texto" ou botão em Gravações; nome genérico a pedido do usuário; `tipo: 'audio'`, `g.de`, `origem` audio|texto|misto): tela única `Gravador.pedido`
-  com **vários áudios** (input sem `accept`, para o Android abrir o gerenciador de arquivos; `ehAudio`/`mimeDe`: WhatsApp .opus → `audio/ogg`; até ~19 MB cada) e/ou o texto colado.
-  `importarPedido` guarda cada áudio como uma parte (rótulo "Áudio N", arquivo) e o texto como parte `texto: true` em `textos`; transcrição/novas tentativas iguais às gravações;
-  no fim `IA.recado({ fontes })` analisa tudo junto e devolve resumo + itens (`IA.itensNorm`; pedido para o usuário = `responsavel` vazio). Tela igual à do relatório.
+  hora, duração, responsável e situação feito|pendente|futuro). Os itens passam pela revisão (`Pacote`); o já feito não entra no "Aprovar tudo", exceto imprevisto. Testes em `tests/enxuto.test.js` [7].
+- **Áudio ou texto = pacote em contexto** (`js/pacote.js`, `Pacote`; pedido do usuário; `tipo: 'audio'`, `g.de`, `origem` audio|texto|misto|voz): `Pacote.editor` junta vários áudios e textos **na ordem**
+  (setas; nome do WhatsApp dá ordem e dia do envio, `doNome`/`dias`; input sem `accept`; `ehAudio`/`mimeDe`; até ~19 MB cada). `Gravador.importarPedido({ pecas })` guarda cada um como parte (`quando` = dia do envio).
+  `IA.recado({ conversa })` lê as fontes numeradas como **uma conversa só** (correção vence, espalhado junta, repetido funde). `Pacote.conferir` confere no aparelho: dia/hora que ninguém disse **sai**, trecho que não existe
+  some, contradição vira pergunta. **Nunca** voltar com dia padrão (antes caía no próximo dia útil): sem dia vai para a Caixa de entrada.
+  **Nada entra no app sem revisão** (`Pacote.revisaoHtml`; também no relatório e nos combinados de reunião, `dosCombinados`): aprovar tudo ou um por um, editar, descartar, "Desfazer pacote" (`desfazer`, inclui próximas
+  ocorrências). O que foi criado leva `audioId`/`audioItem`; "De onde saiu" (`origemHtml`/`montarOrigem`) mostra trecho e player. Testes: `tests/pacote.test.js` (IA simulada: não mede a qualidade da IA real).
   **Compartilhar do Android** (WhatsApp → Compartilhar → FlowFire, um ou vários áudios e/ou texto): `CompartilharPlugin.java` (intent-filters SEND/SEND_MULTIPLE `*/*` no
   `AndroidManifest.xml`, porque o WhatsApp manda .opus com tipo desconhecido) lê os arquivos e manda em base64 no evento `recebido` (retido até o app ouvir; reserva `pendentes()`);
   `Gravador.ouvirCompartilhar/compartilhado` abre a tela do pedido já preenchida. Só funciona no APK (testado com build local `assembleDebug`).

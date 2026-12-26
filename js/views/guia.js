@@ -32,13 +32,15 @@ Views.guia = {
       'No fim, toque em <strong>Encerrar gravação</strong> e diga o assunto da reunião ou com quem foi o feedback. Se estiver com pressa, complete depois.',
     ]), true)}
     ${sec('audio', 'upload', 'Áudio ou texto do WhatsApp', li([
-      'Em <strong>Gravações → Áudio ou texto</strong>, escolha um ou vários áudios, cole um texto, ou os dois.',
-      'A IA transcreve, resume e separa o que é tarefa, compromisso ou imprevisto. Você confere e toca em <strong>Anotar no app</strong>.',
-      'No app instalado, você manda direto do WhatsApp: segure o áudio, toque em <strong>Compartilhar</strong> e escolha <strong>FlowFire</strong>.',
+      'Em <strong>Gravações → Áudio ou texto</strong>, junte todos os áudios e textos do pedido, na ordem em que foram mandados. As setas mudam a ordem.',
+      'O app lê tudo como uma conversa só: se disseram "amanhã" e depois "não, sexta", vale sexta. O que não foi dito, ele não inventa: avisa ou pergunta.',
+      'Na revisão, cada item mostra o trecho de onde saiu. Toque em <strong>Aprovar tudo</strong>, ou aprove, edite e descarte um por um. <strong>Nada entra no app antes disso</strong>, e <strong>Desfazer</strong> tira o pacote inteiro.',
+      'Os originais ficam guardados. Na tarefa, <strong>De onde saiu</strong> mostra o trecho e toca o áudio.',
+      'No app instalado, você manda direto do WhatsApp: selecione os áudios, toque em <strong>Compartilhar</strong> e escolha <strong>FlowFire</strong>. Com a janela aberta, o que você compartilhar em seguida entra no mesmo pacote.',
     ]))}
     ${sec('transcricao', 'spark', 'Transcrição e resumo', li([
       'O app corta a gravação em <strong>partes de 10 minutos</strong> e transcreve cada parte assim que ela fecha.',
-      'Com todas as partes prontas, a IA escreve o <strong>resumo</strong> (ata ou registro do feedback, no padrão do seu agente) e lista os <strong>combinados</strong>. Um toque transforma cada combinado em tarefa.',
+      'Com todas as partes prontas, a IA escreve o <strong>resumo</strong> (ata ou registro do feedback, no padrão do seu agente) e lista os <strong>combinados</strong>. <strong>Virar tarefas</strong> abre a revisão dos combinados, e só o que você aprovar vira tarefa.',
       'A IA precisa da sua chave em <strong>Configurações → Outros ajustes → IA</strong>. Enquanto você não cadastra, o app guarda as gravações.',
       'Cadastre <strong>o seu nome</strong> em <strong>Configurações → Você</strong>. Quando você disser "eu vou…", o item entra na <strong>sua agenda</strong>; quando falar de alguém da equipe, o item vai com essa pessoa de responsável.',
     ]))}
