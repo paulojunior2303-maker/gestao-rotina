@@ -141,7 +141,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await W(500); await p.locator('.toast button', { hasText: 'Desfazer' }).tap(); await W(300); check(await p.evaluate(() => !S.occurrences.some(o => /Cliente ligou/.test(o.title))), 'com Desfazer');
   await dig('Reunião de pauta sexta'); await tap(`${M} [data-sotarefa]`); await tap(`${M} [data-save]`); check(await p.evaluate(() => S.tasks.some(x => x.title === 'Reunião de pauta')), 'errou o tipo? um toque na prévia e vai como tarefa');
   check(await p.evaluate(() => ['Preparar a reunião amanhã', 'Marcar consulta sexta', 'Reunião de segunda via', 'Ligar 30 min para o cliente', 'Dentista'].every(t => Capture.ler(t).tipo.kind === 'tarefa')), 'na dúvida, continua tarefa');
-  await p.evaluate(() => { const x = S.tasks.find(y => y.title === 'Reunião de pauta'); Tasks.form(x); }); await W(300); await p.selectOption(`${M} [name=tipo]`, 'compromisso'); await tap(`${M} [data-submit]`);
+  await p.evaluate(() => { const x = S.tasks.find(y => y.title === 'Reunião de pauta'); Tasks.form(x); }); await W(300); await tap(`${M} [data-more-tg]`); await p.selectOption(`${M} [name=tipo]`, 'compromisso'); await tap(`${M} [data-submit]`);
   check(await p.evaluate(() => !S.tasks.some(x => x.title === 'Reunião de pauta') && S.events.some(e => e.title === 'Reunião de pauta' && e.date === '2026-11-13')), 'o tipo também muda na edição');
 
   console.log('\n[7] App fechado no meio da fala');

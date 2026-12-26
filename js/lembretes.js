@@ -24,12 +24,13 @@ const Reminders = {
   /* Lista de avisos futuros (puro: fácil de testar) */
   list(now = Date.now()) {
     const c = this.cfg(); if (!c) return [];
-    const antes = Number(c.antes) || 0, until = now + this.DAYS * 86400000, out = [];
+    const padrao = Number(c.antes) || 0, until = now + this.DAYS * 86400000, out = [];
     const push = a => { if (a.when > now && a.when <= until) out.push(a); };
-    const fmtAntes = antes === 0 ? 'agora' : antes < 60 ? `em ${antes} min` : `em ${antes / 60} h`;
+    const fmt = n => n === 0 ? 'agora' : n < 60 ? `em ${n} min` : n === 1440 ? 'amanhã' : `em ${n / 60} h`;
     const prazo = (kind, x, title, date, time) => {
       const base = this.at(date, time), k = this.key(kind, x, date, time);
-      if (this.ciente(k)) return;
+      if (this.ciente(k) || x.lembrete === 'nao') return;
+      const antes = x.lembrete ? Number(x.lembrete) || 0 : padrao, fmtAntes = fmt(antes);   // a tarefa pode ter o próprio lembrete (Editar, Mais detalhes)
       const lbl = kind === 'tarefa' ? 'Tarefa' : 'Imprevisto';
       push({ k, kind, id: x.id, when: base - antes * 60000, title: kind === 'tarefa' ? `Tarefa ${fmtAntes}` : `${lbl} vence ${fmtAntes}`, body: kind === 'tarefa' ? `${x.title} · às ${time}${x.dur ? ' (' + U.fmtDur(x.dur) + ')' : ''}` : `${x.title} · prazo às ${time}`, type: kind === 'tarefa' ? (x.status === 'andamento' ? 'TAREFA_RUN' : 'TAREFA') : 'AVISO' });
       if (c.repetir) for (let i = 1; i <= this.REPEATS; i++) push({ k, kind, id: x.id, when: base + i * this.REPEAT_MIN * 60000, title: kind === 'tarefa' ? 'Tarefa atrasada' : 'Imprevisto atrasado', body: `${x.title} · ${kind === 'tarefa' ? 'era' : 'venceu'} às ${time}`, type: kind === 'tarefa' ? (x.status === 'andamento' ? 'TAREFA_RUN' : 'TAREFA') : 'AVISO' });
@@ -40,7 +41,7 @@ const Reminders = {
       const k = this.key('evento', e, e.date, e.time);
       if (this.ciente(k)) return;
       const n = (e.pautas || []).length;
-      push({ k, kind: 'evento', id: e.id, when: this.at(e.date, e.time) - antes * 60000, title: antes ? `Compromisso ${fmtAntes}` : 'Compromisso agora', body: `${e.title} · ${e.time}${n ? ` · ${U.plural(n, 'assunto')} na pauta` : ''}`, type: 'AVISO' });
+      push({ k, kind: 'evento', id: e.id, when: this.at(e.date, e.time) - padrao * 60000, title: padrao ? `Compromisso ${fmt(padrao)}` : 'Compromisso agora', body: `${e.title} · ${e.time}${n ? ` · ${U.plural(n, 'assunto')} na pauta` : ''}`, type: 'AVISO' });
     });
     // Resumo no início do expediente, nos dias úteis em que há algo marcado
     if (c.resumo) for (let i = 0; i < 7; i++) {
@@ -123,7 +124,7 @@ const Reminders = {
       return;
     }
     // "Parar de avisar"/"Ciente": silêncio definitivo para esta tarefa neste dia e horário (a chave tem os dois). Não é soneca.
-    // A tarefa continua aberta; se for reagendada, a chave muda e ela volta a avisar.
+    // A tarefa continua aberta; se for adiada, a chave muda e ela volta a avisar.
     if (actionId === 'ciente' || actionId === 'feito') {
       S.meta.ciente = S.meta.ciente || {};
       S.meta.ciente[x.k] = true;

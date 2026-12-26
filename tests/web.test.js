@@ -119,7 +119,7 @@ const assert = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log(
   assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'concluida', 'um clique no círculo conclui uma tarefa que nunca foi começada');
   await p.locator('.toast', { hasText: 'Tarefa concluída' }).last().locator('.link').click(); await p.waitForTimeout(200);
   assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'pendente', '"Desfazer" volta como estava: sem começar');
-  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=andamento]').click(); await p.waitForTimeout(200);
+  await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('.tk-mais').click(); await p.waitForTimeout(300); await p.locator('.sheet-item', { hasText: 'Começar' }).click(); await p.waitForTimeout(200);
   assert((await state()).tasks.find(t => t.title === 'Cobrar relatório do técnico').status === 'andamento', '▶ continua existindo para quem quer começar');
   await go('dashboard'); await p.locator('.task', { hasText: 'Cobrar relatório' }).locator('[data-act=tkSet][data-s=concluida]').click(); await p.waitForTimeout(200); await go('tarefas');
   s = await state();

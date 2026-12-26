@@ -45,7 +45,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => Actions.quickAdd({}));  await W(300);
   await p.locator(`${M} #cap-t`).fill('Visita no cliente às 14h, 60 min'); await W(200);
   await p.tap(`${M} [data-save]`); await W(400);
-  check((await p.locator('.toast').last().textContent()).includes('Bate com') && await p.locator('.toast .toast-chip:has-text("Reorganizar")').count() === 1 && await p.evaluate(() => [...document.querySelectorAll('.toast-chip')].every(c => c.getBoundingClientRect().right <= innerWidth)), 'tarefa com horário que bate com a rotina avisa e oferece "Reorganizar"');
+  check((await p.locator('.toast').last().textContent()).includes('Bate com') && await p.locator('.ag-bate [data-act]').count() >= 1, 'tarefa com horário que bate com a rotina: o aviso diz, e Reorganizar fica nos Horários');
   check(await p.locator('.ag-bate').count() === 1 && await p.locator('.ag-it:has-text("14:00 – 15:00") > .badge:has-text("Conflito")').count() === 1, 'a linha do tempo mostra o aviso e marca a tarefa como Conflito');
   const plano = await p.evaluate(() => Replan.plan(U.today()).map(x => [x.b.title, x.start, x.end]));
   const bateu = plano.filter(([, s, e]) => s < '15:00' && e > '14:00');
@@ -126,7 +126,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(L[0][0] === '08:00' && L[1][0] === '08:00' && L[3][L[3].length - 1] === '17:30' && L[3][0] > '15:00' && L[2][0] === '08:00' && L[2][5] > '15:00', 'horários livres: urgente/alta começam o mais cedo, baixa no fim do dia, média espalhada');
   // Prioridade, horários livres e "Outra data" saíram do "+" (issue #2, Fase 1): as sugestões continuam no formulário de editar
   await p.evaluate(() => { S.tasks.push({ id: 'pf1', title: 'Prioridade no formulário', priority: 'media', status: 'pendente', category: 'administrativo', dueDate: U.addDays(U.today(), 2), dueTime: '', createdAt: '' }); Actions.tkEdit({ id: 'pf1' }); }); await W(300);
-  await p.selectOption(`${M} [name=priority]`, 'baixa'); await W(200);
+  await p.tap(`${M} [data-more-tg]`); await p.selectOption(`${M} [name=priority]`, 'baixa'); await W(200);
   check((await p.locator(`${M} [data-livre]`).first().getAttribute('data-livre')) > '15:00' && (await p.textContent(`${M} .tk-livres`)).includes('fim do dia'), 'ao editar, trocar a prioridade muda os horários sugeridos');
   await p.keyboard.press('Escape'); await W(200);
   // Rápidas (até 15 min) juntas e marca de tarefa grande

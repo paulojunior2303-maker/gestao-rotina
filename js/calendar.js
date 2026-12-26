@@ -78,7 +78,7 @@ const Cal = {
     return (i.estado ? i.estado + ' · ' : '') + base + (i.who ? ` · ${U.esc(i.who)}` : '') + (i.selo ? ` · ${i.selo}` : '');
   },
   /* Botão de concluir/reabrir tarefa direto no calendário */
-  check(i) {   // os mesmos botões da lista de Tarefas: ▶/Pausar/Retomar e, afastado, o círculo que conclui ou reabre
+  check(i) {   // os mesmos botões da lista: Pausar/Retomar e, afastado, o círculo que conclui ou reabre
     const x = S.tasks.find(y => y.id === i.id);
     return x ? Tasks.iniciar(x) + Tasks.botao(x, i.late) : '';
   },

@@ -136,22 +136,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   s = await st();
   const tk = s.tasks.find(x => x.title.startsWith('Enviar orçamento'));
   check(tk && tk.dueDate === '2026-11-12' && tk.dueTime === '15:00' && tk.responsible === 'João' && tk.status === 'pendente', 'tarefa criada com prazo, horário e responsável');
-  // Os botões do aviso não apagam sem querer a data que veio do texto
-  const orc = async () => { const x = (await st()).tasks.find(x => x.title.startsWith('Enviar orçamento')); return x ? `${x.dueDate} ${x.dueTime}`.trim() : 'apagada'; };
-  const aviso = () => p.locator('.toast.com-chips').last();
-  const chip = async n => { await W(500); await aviso().locator('.toast-chip', { hasText: n }).tap(); await W(); };
-  check((await aviso().textContent()).includes('Tarefa salva: amanhã, 12/11, às 15:00') && (await aviso().locator('.toast-chip').allTextContents()).join().startsWith('Hoje,Amanhã,Sem data') && (await aviso().locator('.toast-chip.on').textContent()) === 'Amanhã', 'o aviso diz onde a tarefa foi parar e marca Amanhã');
-  await chip('Amanhã');
-  check(await orc() === '2026-11-12 15:00', 'tocar no botão já marcado não muda nada');
-  await chip('Hoje');
-  check(await orc() === '2026-11-11 15:00' && (await aviso().textContent()).includes('Mudou para hoje, 11/11, às 15:00'), 'Hoje troca só o dia e mantém o horário do texto');
-  await chip('Sem data');
-  check(await orc() === '' && (await aviso().textContent()).includes('Mudou para Sem data (saiu o horário 15:00)'), '"Sem data" avisa que o horário saiu');
-  await W(500); await aviso().locator('.link').tap(); await W();
-  check(await orc() === '2026-11-12 15:00', '"Desfazer" depois do botão devolve o dia e o horário do texto (a tarefa continua)');
-  await p.evaluate(() => { const x = S.tasks.find(t => t.title.startsWith('Enviar orçamento')); Capture.aviso(x.id, { dueDate: x.dueDate, dueTime: x.dueTime }); });   // o aviso de "desfeito" não tem mais botões (rodada de correções)
-  await chip('Sem data'); await chip('Amanhã');
-  check(await orc() === '2026-11-12 15:00', 'de "Sem data" para Amanhã o horário do texto também volta');
+  const aviso = () => p.locator('.toast').last();
+  check((await aviso().textContent()).includes('Tarefa salva: amanhã, 12/11, às 15:00') && await aviso().locator('button').count() === 1, 'o aviso diz onde a tarefa foi parar e tem só Desfazer');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
 
   // ---- Duas tarefas seguidas, sem esperar o aviso sumir. Antes o aviso ficava por cima do "+": o toque caía em "Sem data" e tirava
@@ -161,17 +147,17 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const dedo = async l => { const r = await cx(l); await p.touchscreen.tap(r.l + r.w / 2, r.t + r.h / 2); };
   const salvar = async txt => { await p.locator(`${M} #cap-t`).fill(txt); await dedo(p.locator(`${M} [data-save]`)); };
   const nAntes = (await st()).tasks.length;
-  for (const [larg, hora, bateRotina] of [[393, '20h', false], [394, '10h', true], [360, '20h', false], [361, '10h', true]]) {   // às 10h bate com a rotina: aviso maior, com Reorganizar
+  for (const [larg, hora, bateRotina] of [[393, '20h', false], [394, '10h', true], [360, '20h', false], [361, '10h', true]]) {   // às 10h bate com a rotina: o aviso diz
     await p.setViewportSize({ width: larg, height: larg > 390 ? 873 : 740 }); await go('tarefas');
     await dedo(p.locator('#fab')); await W();
     await salvar(`Primeira ${larg} amanhã às ${hora}`); await W(500);
     const av = await cx(aviso()), bts = await Promise.all((await aviso().locator('button').all()).map(cx));
     check(!bate(av, await cx(p.locator('#fab'))) && !bate(av, await cx(p.locator('.bottom-nav'))) && (await Promise.all((await p.locator('.bottom-nav a, .bottom-nav button, .bottom-nav .bn-ic').all()).map(cx))).every(r => !bate(av, r)), `${larg} px: o aviso não cobre o + nem a barra de baixo`);
-    check(bts.length === (bateRotina ? 5 : 4) && bts.every(r => r.h >= 44 && r.w >= 44 && r.l >= av.l && r.r <= av.r) && bts.every((r, i) => bts.every((q, j) => i === j || !bate(r, q))) && new Set(bts.slice(1, 4).map(r => Math.round(r.t))).size === 1, `${larg} px: Desfazer, Hoje, Amanhã e Sem data com 44 px ou mais, sem se encostar`);
+    check(bts.length === 1 && bts.every(r => r.h >= 44 && r.w >= 44 && r.l >= av.l && r.r <= av.r) && av.h <= 50 && (await aviso().textContent()).includes('Bate com a rotina') === bateRotina, `${larg} px: aviso fino, com Desfazer de 44 px`);
     // Rolando até o fim, a última linha da lista fica acima do aviso (dá para concluir)
     await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await W();
     const ult = await cx(p.locator('#view .task:visible').last());
-    check(ult.b <= (await cx(aviso())).t, `${larg} px: a última tarefa da lista não fica presa atrás do aviso`);
+    check(ult.b <= (await cx(p.locator('.bottom-nav'))).t && !bate(ult, av), `${larg} px: a última tarefa da lista não fica presa atrás da barra nem do aviso`);
     await p.evaluate(() => window.scrollTo(0, 0)); await W(400);
     // O "+" logo em seguida
     await dedo(p.locator('#fab')); await W();
@@ -180,7 +166,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
     await salvar(`Outra ${larg}`); await W(500);
     const ts = (await st()).tasks, um = ts.find(x => x.title.startsWith(`Primeira ${larg}`)), dois = ts.find(x => x.title === `Outra ${larg}`);
     check(um && um.dueDate === '2026-11-12' && um.dueTime === hora.replace('h', ':00') && dois && dois.dueDate === '', `${larg} px: as duas foram salvas e a data da primeira não mudou`);
-    check(await p.locator('.toast.com-chips').count() === 1 && (await aviso().textContent()).includes('Sem data'), `${larg} px: fica só o aviso da última (não empilha por cima da lista)`);
+    check(await p.locator('.toast').count() === 1 && (await aviso().textContent()).includes('Sem data'), `${larg} px: fica só o aviso da última (não empilha por cima da lista)`);
     await dedo(aviso().locator('.link')); await W();
     check((await st()).tasks.every(x => x.title !== `Outra ${larg}`) && (await st()).tasks.some(x => x.title.startsWith(`Primeira ${larg}`)), `${larg} px: Desfazer tira só a segunda`);
     await p.evaluate(w => { document.querySelectorAll('.toast').forEach(t => t.remove()); S.tasks = S.tasks.filter(x => !x.title.startsWith(`Primeira ${w}`)); commit(); }, larg);
@@ -215,14 +201,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   const rev = async () => (await st()).tasks.find(x => x.title === 'Revisar contrato');
   check(await p.locator(M).count() === 0 && (await rev()).dueDate === '' && (await rev()).dueTime === '' && !(await rev()).dur, 'abriu, digitou, salvou: vai para "Sem data", sem cobrar nada');
   check((await aviso().textContent()).includes('Tarefa salva: Sem data'), 'o aviso diz "Sem data"');
-  // Toque duplo no Salvar: o segundo toque não pode cair num botão do aviso
-  await p.evaluate(() => { document.querySelectorAll('.toast').forEach(t => t.remove()); const x = S.tasks.find(t => t.title === 'Revisar contrato'); Capture.aviso(x.id, { dueDate: '', dueTime: '' }); document.querySelector('.toast-chip').click(); document.querySelector('.toast .link').click(); });
-  check((await rev()) && (await rev()).dueDate === '', 'toque duplo no Salvar não aciona os botões do aviso');
-  await chip('Hoje');
-  check((await rev()).dueDate === today && !(await rev()).dueTime, 'um toque em Hoje põe a tarefa em hoje, sem horário');
-  await W(500); await aviso().locator('.link').tap(); await W();
-  check((await rev()).dueDate === '' && await p.locator('.toast .link').count() === 0, '"Desfazer mudança de dia" volta para Sem data, sem outro Desfazer sem nome');
-  await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Revisar contrato'); Capture.aviso(x.id, { dueDate: '', dueTime: '' }); });
+  await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Revisar contrato'); Capture.aviso(x.id); });
   await W(500); await aviso().locator('.link').tap(); await W();
   check(!(await rev()), '"Desfazer" logo depois de salvar tira a tarefa');
   // Aparece na lista de Tarefas, em "Sem data"; editar não obriga dia nem horário e não inventa um
@@ -232,14 +211,14 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
   await p.locator('.task', { hasText: 'Revisar contrato' }).locator('.tk-body').tap(); await W(400);
   check(await p.inputValue(`${M} [name=dueDate]`) === '' && await p.locator(`${M} .tk-livres`).isHidden(), 'editar tarefa sem data: o dia abre vazio');
-  await p.selectOption(`${M} [name=priority]`, 'alta'); await p.fill(`${M} [name=description]`, 'Pedir prazo'); await p.tap(`${M} [data-submit]`); await W();
+  await p.selectOption(`${M} [name=priority]`, 'alta'); await p.tap(`${M} [data-more-tg]`); await p.fill(`${M} [name=description]`, 'Pedir prazo'); await p.tap(`${M} [data-submit]`); await W();
   check((await rev()).dueDate === '' && !(await rev()).dur && (await rev()).priority === 'alta' && (await rev()).description === 'Pedir prazo', 'salvar a edição sem dia nem horário funciona');
   // Horários livres (saíram do "+") continuam no formulário de editar
   await p.evaluate(() => { const x = S.tasks.find(t => t.title === 'Revisar contrato'); Tasks.form(x); }); await W(400);
   await p.fill(`${M} [name=dueDate]`, today); await p.locator(`${M} [name=dueDate]`).dispatchEvent('change'); await W(150);
   const livres = await p.locator(`${M} [data-livre]`).allTextContents();
   check(livres.length > 0 && !livres.some(h => h.startsWith('16:15')), `mostra horários livres e não oferece o horário já ocupado (${livres.join(', ')})`);
-  await p.locator(`${M} [data-livre]`).first().tap(); await W(150);
+  await p.tap(`${M} [data-more-tg]`); await p.locator(`${M} [data-livre]`).first().tap(); await W(150);
   check((await p.inputValue(`${M} [name=dueTime]`)) === livres[0].replace('•', '').trim(), 'tocar num horário livre preenche o horário');
   await p.fill(`${M} [name=dueDate]`, ''); await p.locator(`${M} [name=dueDate]`).dispatchEvent('change');
   check(await p.inputValue(`${M} [name=dueTime]`) === '', 'apagou o dia: o horário sai junto, à vista');
@@ -262,7 +241,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // Fase 3 (issue #2): antes o imprevisto em andamento impedia começar ("Resolva primeiro o imprevisto"); agora só avisa
   const ocRun = await p.evaluate(() => (S.occurrences.find(o => o.status === 'andamento') || {}).title || '');
   check(ocRun && await p.locator('.oc-card.run').count() === 1, 'imprevisto em andamento aparece em destaque no topo de Hoje');
-  await p.tap('.task:has-text("Relatório atrasado") .tk-ini'); await W();
+  await p.evaluate(() => Actions.tkSet({ id: S.tasks.find(x => x.title.includes('Relatório atrasado')).id, s: 'andamento' })); await W();
   check((await st()).tasks.find(x => x.id === 'atr1').status === 'andamento' && await p.locator('.task.andamento:has-text("Relatório atrasado")').count() === 1, 'com imprevisto em andamento, ▶ em Hoje começa a tarefa e ela fica destacada');
   check((await p.locator('.toast').last().textContent()).includes(`O imprevisto “${ocRun}” continua aberto`), '…e o aviso curto só lembra do imprevisto');
   await p.tap('.task:has-text("Relatório atrasado") .tk-ck'); await W();
@@ -270,12 +249,11 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check(s.tasks.find(x => x.id === 'atr1').status === 'concluida' && s.occurrences.some(o => o.status === 'andamento'), 'círculo em Hoje conclui a tarefa com o imprevisto ainda aberto');
   await p.tap('.oc-card [data-act=occStatus][data-s=concluida]'); await W();
   check(!(await p.textContent('.hj')).includes('Relatório atrasado'), 'tarefa atrasada concluída sai de hoje');
-  // Outro dia: a tarefa aparece no Mês, com ▶ e círculo afastados
+  // Outro dia: a tarefa aparece no Mês
   await p.evaluate(() => { const x = S.tasks.find(t => t.title.includes('Ligar para fornecedor')); x.dueDate = '2026-11-12'; commit(); Agenda.abrir('2026-11-12'); }); await W();
   const calTxt = await p.textContent('.calx-day');
   check(calTxt.includes('Ligar para fornecedor') && !calTxt.includes('Organizar o almoxarifado'), 'Mês mostra a tarefa no dia dela, e nada sem data');
-  const area = await p.locator('.calx-it:has-text("Ligar para fornecedor")').evaluate(e => { const c = e.querySelector('.tk-ck').getBoundingClientRect(), i = e.querySelector('.tk-ini').getBoundingClientRect(); return Math.round((c.left - 10) - (i.right + 4)); });
-  check(area >= 6, `Mês tem o ▶ para começar, com espaço vazio (${area} px) entre as áreas de toque dele e do círculo`);
+  check(await p.locator('.calx-day .tk-ini').count() === 0 && await p.locator('.calx-it:has-text("Ligar para fornecedor") .tk-ck').count() === 1, 'no Mês, só o círculo de concluir: começar fica em Hoje e no detalhe');
   await p.tap('.calx-it:has-text("Ligar para fornecedor") .tk-ck'); await W();   // Fase 3: antes precisava do ▶ primeiro
   check((await st()).tasks.find(x => x.title.includes('Ligar para fornecedor')).status === 'concluida' && await p.locator(`${M}`).count() === 0, 'um toque no círculo do Mês conclui sem começar antes e sem abrir o formulário');
   await p.evaluate(() => { const x = S.tasks.find(t => t.title.includes('Ligar para fornecedor')); x.dueDate = U.today(); App.ui.tkAba = 'lista'; commit(); Agenda.abrir(); }); await W();
@@ -292,7 +270,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await p.textContent(`${M} .cap-lido`)).includes('amanhã, quinta-feira, 12 de novembro'), 'a data escrita vale mais que o dia escolhido');
   await p.locator(`${M} #cap-t`).fill('Conferir NVR às 9h'); await p.tap(`${M} [data-save]`); await W();
   const nvr = (await st()).tasks.find(x => x.title === 'Conferir NVR');
-  check(nvr.dueDate === '2026-11-16' && nvr.dueTime === '09:00' && (await aviso().textContent()).includes('segunda, 16/11, às 09:00') && await aviso().locator('.toast-chip.on').count() === 0, 'salva naquele dia, com o horário do texto');
+  check(nvr.dueDate === '2026-11-16' && nvr.dueTime === '09:00' && (await aviso().textContent()).includes('segunda, 16/11, às 09:00'), 'salva naquele dia, com o horário do texto');
   await p.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove()));
 
   // ---- Cabe em 393 px

@@ -78,8 +78,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   check((await tarefa('Relatório de ontem')).status === 'concluida' && !(await titulos('.hj-lista .tk-title')).includes('Relatório de ontem'), 'atrasada conclui com um toque e sai da lista');
   await p.locator('.toast .link').last().tap(); await W();
   check((await tarefa('Relatório de ontem')).status === 'pendente' && (await titulos('.hj-lista .tk-title')).includes('Relatório de ontem'), 'Desfazer traz de volta');
-  await p.locator('.hj-lista .task', { hasText: 'Organizar a van' }).locator('.tk-ini').tap(); await W();
-  await p.locator('.hj-lista .task', { hasText: 'Buscar cabos' }).locator('.tk-ini').tap(); await W();
+  await p.locator('.hj-lista .task', { hasText: 'Organizar a van' }).locator('.tk-mais').tap(); await W(); await p.locator('.sheet-item', { hasText: 'Começar' }).tap(); await W();
+  await p.locator('.hj-lista .task', { hasText: 'Buscar cabos' }).locator('.tk-mais').tap(); await W(); await p.locator('.sheet-item', { hasText: 'Começar' }).tap(); await W();
   check((await titulos('.hj-lista .task.andamento .tk-title')).join() === 'Organizar a van,Buscar cabos' && (await titulos('.hj-lista > .task .tk-title')).slice(0, 2).join('|') === 'Reunião de operação|Organizar a van', 'as duas ficam destacadas; a sem horário vai para a altura de agora');
   await limpaAvisos();
   await p.locator('.hj-lista .task', { hasText: 'Organizar a van' }).locator('.tk-pausa').tap(); await W();

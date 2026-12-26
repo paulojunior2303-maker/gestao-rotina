@@ -78,7 +78,7 @@ Views.dashboard = {
   },
   linha(i) {
     const cls = `${i.agora ? 'agora' : ''} ${i.prox ? 'prox' : ''}`, x = i.x;
-    if (i.tipo === 'tarefa') return Tasks.linha(x, { hoje: true, tag: x.status === 'concluida' ? '' : this.tag(i), cls, foco: i.foco });
+    if (i.tipo === 'tarefa') return Tasks.linha(x, { hoje: true, tag: x.status === 'concluida' ? '' : this.tag(i), cls, foco: i.foco, ini: i.agora || i.prox || i.foco });
     const linha = (ic, titulo, sub, act, fim = '') => `<div class="task hj-ev t-${i.tipo} ${cls}">${ic}<div class="tk-body" role="button" tabindex="0" data-act="${act}" data-id="${x.id}"><div class="hj-tag">${this.tag(i)}</div><div class="tk-title">${U.esc(titulo)}${H.demo(x)}</div>${sub ? `<div class="tk-meta">${sub}</div>` : ''}</div>${fim}</div>`;
     const ic = nome => `<span class="hj-ic">${U.icon(nome, 17)}</span>`;
     if (i.tipo === 'intervalo') return linha(ic('pause'), x.title, '', 'agEdit');

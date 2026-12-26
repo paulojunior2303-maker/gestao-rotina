@@ -71,7 +71,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await tap(`${M} [data-save]`);
   s = await st(); const rt = s.tasks.find(x => x.title.startsWith('Conferir backup'));
   check(rt && rt.repeat === 'semanal' && rt.dueDate === '2026-11-16', 'tarefa salva com repetição semanal');
-  check(await p.locator('.toast .link', { hasText: 'Desfazer' }).count() === 1 && await p.locator('.toast-chip').count() === 0, 'tarefa que se repete: só "Desfazer" (trocar o dia mudaria todas as próximas)');
+  check(await p.locator('.toast .link', { hasText: 'Desfazer' }).count() === 1, 'tarefa que se repete: o mesmo aviso, só com Desfazer');
   await go('tarefas');
   check((await p.locator('.task', { hasText: 'Conferir backup' }).textContent()).includes('toda segunda'), 'a lista mostra que ela se repete');
   await p.locator('.task', { hasText: 'Conferir backup' }).locator('[data-act=tkSet][data-s=concluida]').tap(); await W();   // Fase 3: conclui direto (antes precisava começar)
@@ -93,11 +93,12 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[8] Formulários mais curtos');
   await go('tarefas'); await p.evaluate(() => Tasks.form(null)); await W();
   const vis = async n => p.locator(`${M} [name=${n}]`).isVisible();
-  check(await vis('title') && await vis('dueDate') && await vis('dueTime') && await vis('dur') && await vis('responsible') && await vis('priority') && await vis('repeat') && await vis('description'), 'tarefa nova: tudo numa tela só (sem "Mais opções")');
-  check(await p.locator(`${M} [data-more-tg]`).count() === 0 && await p.locator(`${M} [name=category]`).count() === 0 && await p.locator(`${M} [name=status]`).count() === 0 && await p.locator(`${M} [name=startDate]`).count() === 0, 'sem categoria, status e data de início no formulário');
+  check(await vis('title') && await vis('dueDate') && await vis('dueTime') && await vis('priority') && !(await vis('dur')) && !(await vis('responsible')) && !(await vis('repeat')) && !(await vis('description')) && !(await vis('lembrete')) && !(await vis('category')), 'à vista só título, quando (dia e horário num campo) e prioridade');
+  await shot('8-form-curto'); await tap(`${M} [data-more-tg]`);
+  check(await vis('dur') && await vis('responsible') && await vis('repeat') && await vis('description') && await vis('lembrete') && await vis('category') && await p.locator(`${M} [name=status]`).count() === 0 && await p.locator(`${M} [name=startDate]`).count() === 0, 'Mais detalhes: duração, lembrete, repetir, categoria, quem faz e observação; sem status nem data de início');
   const cols = await p.evaluate(() => getComputedStyle(document.querySelector('.modal-wrap.open .form-grid')).gridTemplateColumns.split(' ').length);
   check(cols === 2, 'dois campos por linha também no celular');
-  await shot('8-form-curto'); await fits('Formulário de tarefa');
+  await shot('8-form-detalhes'); await fits('Formulário de tarefa');
   await p.locator(`${M} [name=title]`).fill('Tarefa com descrição'); await p.locator(`${M} [name=description]`).fill('Detalhe importante');
   await tap(`${M} [data-submit]`);
   // Antes o formulário recusava salvar sem horário; dia e horário deixaram de ser obrigatórios (issue #2, Fase 1)

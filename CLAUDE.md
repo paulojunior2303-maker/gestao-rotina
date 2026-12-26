@@ -58,24 +58,23 @@ e diga o que mudou e como testar no celular.
   - Áudio gravado na folha fica com `g.pilha` (não é lido nem listado) até mandar; app fechado no meio → `recuperar` solta. **Fechar a folha com algo guarda em Gravações** e lê, sem perguntar (nada entra sem revisão).
   - Compartilhar do Android cai na pilha (`Capture.receber`), somando na folha aberta. Sem chave ou sem internet: um aviso só, no topo (`IA.aviso`); "Configurar agora" guarda o que foi escrito (`guardarRascunho`) ou empilhado.
   - O botão **Imprevisto** de Hoje abre a mesma folha no modo imprevisto, como antes.
-- **Aviso depois de salvar** (`Capture.aviso`, `UI.toast(msg, tipo, ação, chips)`): diz onde a tarefa foi parar, "Desfazer" e **Hoje · Amanhã · Sem data** (um toque). Hoje/Amanhã trocam só o dia e mantêm o horário;
-  "Sem data" tira os dois, e "Desfazer" (ou os outros botões) devolve o que veio do texto. Os botões ignoram toques nos primeiros 450 ms (toque duplo no Salvar). Tarefa que se repete só tem "Desfazer".
-  Se bater com a rotina, ganha "Reorganizar".
-  **No celular o aviso fica ao lado do "+"** (`#toast-root` com margem direita de 84 px, acima da barra e do botão Gravar) e nunca por cima dele; com o "+" aberto (`:has(#cap-t)`) sobe para o topo;
-  uma tarefa salva logo em seguida troca o aviso da anterior, sem empilhar. O fim das telas tem espaço para a última linha rolar acima do aviso. Testes: `tests/captura.test.js` ("duas tarefas seguidas").
+- **Avisos finos (auditoria; não voltar atrás)** (`UI.toast(msg, tipo, ação)`): uma faixa de até 2 linhas **no topo, por cima da barra do título**, some em ~3 s (só texto com mais de 90 letras, como o do imprevisto, fica 7 s).
+  Nunca cobre botão da lista, a barra de baixo ou o "+"; só o botão do aviso recebe toque. Mostra "Desfazer"; o nome inteiro (`label: 'Desfazer conclusão'`) fica no `aria-label`. **Sem botões extras**: `Capture.aviso` é igual para toda tarefa criada
+  (onde foi parar + Desfazer); mudar o dia é na própria linha. Se bate com a rotina, o texto diz, e Reorganizar fica nos Horários. Testes: `tests/avisos.test.js`, `tests/captura.test.js`.
 - **Tarefa e agenda são uma coisa só (pedido do usuário, v1.1.23)**: no "+" a **Tarefa** é o padrão; o antigo "Na agenda" virou
   tarefa com `dueDate` + `dueTime` + `dur` (minutos, opcional; `Cal.fimTarefa`). Não criar bloco em `S.days` a partir do "+" nem do relatório/áudio (`Gravador.aplicar`
   e `IA.itensNorm` convertem `tipo: 'agenda'` em tarefa). `Cal.itemsOn(hoje)` também traz as tarefas **atrasadas** (`semData: 'atrasada'`). As **sem data** nunca entram no dia
   (pedido do usuário: poluíam): ficam só na Caixa de entrada. "Intervalo agora" (flexível) fica no topo da linha do tempo (`.ag-btns`).
   Blocos da rotina (`S.days`) continuam: vêm da rotina padrão e o `Actions.agNew` segue existindo (formulário completo), mas sem botão no "+".
 - **Dia e horário são opcionais na tarefa** (issue #2, Fase 1; antes eram obrigatórios, e isso fez o usuário parar de anotar): sem dia, a tarefa fica em "Sem data".
-  No `Tasks.form`, abrir uma tarefa sem data não inventa um dia; apagar o dia tira o horário, e pôr horário sem dia marca hoje (tudo à vista). Com dia, mostra os horários livres (`.tk-livres`):
+  No `Tasks.form`, abrir uma tarefa sem data não inventa um dia; apagar o dia tira o horário, e pôr horário sem dia marca hoje (tudo à vista). Com dia, "Mais detalhes" mostra os horários livres (`.tk-livres`):
   `Agenda.livres(dia, dur)` sugere até 6 (livres de tarefas, compromissos, intervalo e horário fixo; primeiro os sem rotina, depois os que caem sobre uma atividade da rotina, marcados com "•").
   Tarefa com horário e sem duração ganha 30 min.
-- **Formulários enxutos (pedido do usuário)**: tudo numa tela só, sem "Mais detalhes"/"Mais opções". Imprevisto no "+" (`Capture`): tempo agora, Quem resolve, Prioridade (`#cap-oprio`) e Observação (`#cap-obs`).
+- **Formulários enxutos (pedido do usuário)**: Imprevisto no "+" (`Capture`): tempo agora, Quem resolve, Prioridade (`#cap-oprio`) e Observação (`#cap-obs`).
   `Occ.form` (Registrar/Editar imprevisto) também é uma tela só, dois campos por linha, sem status (botões Iniciar/Resolver/Reabrir do cartão).
-  `Tasks.form` (Editar tarefa): Prioridade, Duração, Dia, Horário, Quem faz, Repetir e Observação, dois por linha também no celular (`.form-grid:has(.tk-form-dica)`); **sem** categoria,
-  status e data de início (ficam como estão; status pelos botões da lista). Ao editar, `description` + `notes` antigas viram um campo só ("Observação").
+  `Tasks.form` (Editar tarefa, auditoria): à vista só título, **Quando** (dia e horário num campo só, `.tk-quando`) e Prioridade. Em **"Mais detalhes"** (recolhido, com uma linha do que já tem, `Tasks.detalhes`): Duração, Lembrete, horários livres,
+  Repetir, Categoria (a única classificação do app; não existe Etiqueta), Quem faz, Tipo, Observação e "De onde saiu". Tem "Começar"; Excluir fica no ⋯. Sem status nem data de início. `description` + `notes` antigas viram um campo só.
+  **Lembrete por tarefa** (`x.lembrete`: vazio = padrão das Configurações, minutos antes, ou `nao`; `Reminders.list`): só toca com dia e horário, e o formulário diz isso.
 - **Anotação rápida** (`js/captura.js`, `Capture`): um campo de texto único.
   `Capture.parse` lê, sem internet, data/horário/duração/nome da equipe. Número de ordem não é dia (`Capture.diaSemana`: "segunda via", "quarta câmera"). Imprevisto com tempo
   (`Capture.encaixarAgora`) entra na agenda **agora** e empurra o resto (a atividade em andamento continua depois), com "Desfazer". Testes: `tests/captura.test.js`.
@@ -118,7 +117,7 @@ e diga o que mudou e como testar no celular.
 - **Calendário** (`js/calendar.js`, `Cal`) fica em Tarefas → Mês, só o mês inteiro: **pontinhos até 3 itens e o número a partir de 4** (sem rótulos cortados nem legenda; vermelho = atrasada ou imprevisto).
   Testes: `tests/agenda-mes.test.js`; arrastar para trocar de mês, "Hoje". Reuniões têm cor própria (`--t-reuniao`). Gravações não entram: ficam só em Gravações.
 - **Intervalo de almoço**: `settings.breakMode` = flexivel (padrão; "+" → "Intervalo agora" na Agenda, empurra o resto) | fixo (bloco da rotina) | nenhum.
-- **Tarefas**: botões na linha (círculo conclui/reabre à esquerda; ▶ Começar, Pausar ou Retomar à direita; ⋯ Editar, Pausar ou reagendar e Excluir); não há seletor de status na lista.
+- **Tarefas**: botões na linha (círculo conclui/reabre à esquerda; Pausar ou Retomar à direita; **▶ Começar só em Hoje**, na de agora, na próxima e nas em foco, `Tasks.iniciar(x, ini)`; nas outras, ⋯ ou o detalhe); não há seletor de status na lista.
   **Só duas fileiras de controle** (auditoria; não voltar atrás): Lista | Mês + busca (`.tk-topo`; buscar no Mês leva à Lista) e Abertas · Concluídas · Arquivadas + botão de filtro (`.tk-fila`).
   `Tasks.filtros()` é uma folha: Ordem (Por dia | Por prioridade), Categoria, Prioridade e, recolhido em "Mais filtros", Quando/De/Até. Fechou, sumiu; o que está valendo fica escrito em `.tk-valendo`.
 - **Revisão de design (v1.1.22, aprovada pelo usuário)**: semana do calendário começa no **domingo** (`Cal.inicioSemana`; `U.weekStart` continua segunda para dados antigos);
@@ -131,19 +130,19 @@ e diga o que mudou e como testar no celular.
   (`tkSet`), grupos por quando (`.tk-grp`: em Tarefas: caixa de entrada, amanhã, próximos 7 dias, mais adiante), prioridade só alta/urgente em palavra (`.tk-prio`, na linha de baixo do título), abas sublinhadas
   (`.tk-abas`, ainda `.stat-chip`); **sem travas** (issue #2, Fase 3, pedido do usuário; **não** pôr de volta):
   o círculo (`Tasks.botao`) **conclui com um toque, mesmo sem começar**, e reabre a concluída/cancelada; sempre com "Desfazer" (`Tasks.mudar` → `{ prox, desfazer }`).
-  ▶ é opcional (`Tasks.iniciar`: `.tk-ini` ▶, `.tk-pausa` Pausar, `.tk-retoma` **Retomar**), na outra ponta da linha; no Calendário e na Agenda fica ao lado do círculo com espaço vazio
-  entre as áreas de toque (os testes conferem). Pode haver **várias tarefas em execução** e **imprevisto aberto não impede nada**: ao começar, só o aviso curto (`Tasks.avisoComecar`).
+  ▶ é opcional (`Tasks.iniciar`: `.tk-ini` ▶, `.tk-pausa` Pausar, `.tk-retoma` **Retomar**), na outra ponta da linha. Pode haver **várias tarefas em execução** e **imprevisto aberto não impede nada**: ao começar, só o aviso curto (`Tasks.avisoComecar`).
   `task.pausada` (marca posta/tirada só em `Tasks.setStatus`; por isso **nunca** trocar `status` de tarefa direto) faz a lista mostrar "pausada" + "Retomar"; pausada não é recolhida nas de prioridade baixa.
   **Estados** (`Tasks.estado`, igual em todas as telas): em execução = ▶ no círculo (✓ é só de concluída; o toque conclui do mesmo jeito) e "em execução há 12 min"; pausada = sempre escrito "pausada · 12 min feitos", inclusive no cartão Próxima.
   O tempo é **de cada tarefa** (`x.iniciada` + `x.tempo` em ms, postos só em `Tasks.setStatus`; `Tasks.foto` para o Desfazer). **Não somar entre tarefas**: as simultâneas dobrariam. Sem `iniciada`, não inventar. Testes: `tests/estados.test.js`.
-  **"Pausar ou reagendar"** no ⋯ (`Tasks.reagendar`: só pausar, daqui a 1 h/2 h, fim do expediente, outro horário hoje, amanhã, próximo dia útil, segunda ou outra data;
-  sempre volta para pendente, com "Desfazer"). **Pausar à vista** (`Tasks.pausaBtn` → `tkPausar`): botão "⏸ Pausar" na tarefa em execução (na lista do Início e na Agenda só o ícone);
-  um toque pausa e o aviso oferece "Reagendar"). **Não há mais "Cancelar"** na interface (pedido do usuário: a tarefa nunca some); as canceladas antigas ficam em "Todas" e reabrem pelo botão. Calendário e Agenda usam os mesmos
+  **Adiar é o único verbo** (auditoria; "Reagendar" saiu): deslizar a linha com dia para a **esquerda** adia 1 dia (`tkAdiar1`; a atrasada vai para amanhã); ⋯ → "Adiar para…" (`Tasks.adiar`) só tem opções **depois** do dia e horário em que a tarefa está
+  (`Tasks.baseAdiar`), sempre com dia e data; para antecipar, Editar. Repetida adiada guarda `x.serie` (o dia da vez) para as próximas não saírem do ritmo. **Arquivar e Prioridade estão sempre no ⋯.**
+  **Prioridade no cartão**: segurar o dedo na linha (`[data-segura]`, 500 ms) abre as quatro (`Tasks.prioridade`). Testes: `tests/adiar.test.js`. **Pausar à vista** (`tkPausar`): botão "⏸ Pausar" na tarefa em execução;
+  um toque pausa e o aviso oferece "Adiar". **Não há mais "Cancelar"** na interface (pedido do usuário: a tarefa nunca some); as canceladas antigas ficam em "Todas" e reabrem pelo botão. Calendário e Agenda usam os mesmos
   botões (`Cal.check` → `Tasks.iniciar` + `Tasks.botao`). Avisos do Android: `TAREFA` tem "Concluir" (`feito`, conclui direto; na que se repete, só a ocorrência atual), "Começar" (`comecar`) e "Parar de avisar"
-  (`ciente`: silêncio definitivo daquele dia e horário, não é soneca; reagendou, volta a avisar); `TAREFA_RUN` (em execução) tem "Concluir" e "Parar de avisar". O ⋯ (`tkMore`) tem Pausar ou reagendar, Editar e Excluir.
+  (`ciente`: silêncio definitivo daquele dia e horário, não é soneca; adiou, volta a avisar); `TAREFA_RUN` (em execução) tem "Concluir" e "Parar de avisar".
   **Tarefa em execução destacada** (`.task.andamento`, `.calx-it.run`, `.blk-it.run`; `run` em `Cal.itemsOn`): fundo roxo, faixa à esquerda, "em execução" com ponto pulsando (`.run-dot`)
   também na lista de Hoje e no Mês. **Tarefa esperando começar** (pedido do usuário): cartão discreto no mesmo estilo
-  (`.task.pendente`: superfície, borda, faixa à esquerda na cor da prioridade via `--fx`/classe `p-<prioridade>`, atrasada com fundo avermelhado, ▶ pequeno à direita com fundo roxo-claro). (2) Topo da tela inicial: ver "abas Hoje | Mês". Calendário sem caixinhas. (3) Roxo só onde importa: lista do dia em grafite, `.calx-agora` (atividade da
+  (`.task.pendente`: superfície, borda, faixa à esquerda na cor da prioridade via `--fx`/classe `p-<prioridade>`, atrasada com fundo avermelhado). (2) Topo da tela inicial: ver "abas Hoje | Mês". Calendário sem caixinhas. (3) Roxo só onde importa: lista do dia em grafite, `.calx-agora` (atividade da
   rotina em andamento) em destaque, vermelho só no atrasado; `Cal.check` usa o mesmo círculo. (4) Agenda proporcional: `min-height` de 1 px/min (54–220 px), tempo livre
   `.ag-livre`, linha da hora atual `.ag-agora`, itens sem horário no grupo `.ag-semhora`, tarefa com horário tracejada; concluir a rotina também é círculo. (5) Computador:
   abertas em três colunas (`.tk-cols`: Caixa de entrada · Próximos dias · Mais adiante; refaz ao cruzar 901 px). (6) Telas vazias com a voz do app (`H.vazio`): Tarefas, Imprevistos, Gravações, Agenda.
@@ -190,14 +189,14 @@ e diga o que mudou e como testar no celular.
   na visão por dia as de prioridade **baixa** ficam recolhidas (`.tk-simples`, `tkSimples`, `App.ui.tkSimples`) quando o grupo tem outras mais importantes (não em Atrasadas/Em execução).
   (4) Troca **"Por dia / Por prioridade"** (na folha de filtros; `.tk-visao`, `tkVisao`, guardada em `localStorage['ff-tk-visao']`, sempre com try: no link do claude.ai o LocalStorage é bloqueado):
   grupos Urgente · Alta · Média · Baixa, cada tarefa com o dia ("hoje", "amanhã"…); sem colunas no computador. (5) `Agenda.livres(..., { prio })`: urgente = os mais cedo
-  (mesmo sobre a rotina), alta = os livres mais cedo, média = espalhados, baixa = fim do expediente; no `Tasks.form` a Prioridade fica antes do horário e refaz as
+  (mesmo sobre a rotina), alta = os livres mais cedo, média = espalhados, baixa = fim do expediente; no `Tasks.form`, trocar a Prioridade refaz as
   sugestões (`Tasks.livresDica`). (3) **Rápidas** (`Tasks.rapida`: pendente, até 15 min, média/baixa, de hoje, sem horário) ficam juntas no fim de "Sem horário", com a marca "rápida", e **tarefa grande** (`Tasks.grande`: 1 h ou mais e alta/urgente) ganha a marca `.tk-grande` na lista.
   Testes no fim de `tests/melhorias.test.js`.
 - **Marcar reunião/compromisso/feedback sem gravar**: escrevendo no "+" (`Capture.tipo`); os formulários completos (`Events.form`, `FB.form`) abrem ao editar.
 - **Gravação com tela bloqueada (Android)**: `GravacaoService.java` (serviço em primeiro plano tipo microfone + wake lock parcial, aviso fixo "FlowFire está gravando"),
   ligado por `Sistema.gravando({ ligada })` a partir de `Recorder.keepScreen` (vale para o `Gravador` e o `Recorder`). Só liga com a permissão do microfone já dada.
 - **Tarefa com horário x rotina**: tarefa aberta com `dueTime` + `dur` ocupa o horário (`Cal.ocupados`, `Cal.batem`): a Agenda mostra "Conflito" e o aviso `.ag-bate`,
-  o aviso do "+" oferece "Reorganizar", e `Replan.plan` trata essas tarefas como horário fixo (a rotina desvia). Testes: `tests/melhorias.test.js`.
+  o aviso do "+" diz que bate, e `Replan.plan` trata essas tarefas como horário fixo (a rotina desvia). Testes: `tests/melhorias.test.js`.
 - **Rodada de correções da simulação** (lista aprovada pelo usuário; sobre o PR #10):
   - **Leitor de datas** (`Capture.parse` → `Capture.ler`): **nunca interpretar em silêncio**. A prévia mostra o dia por extenso, começo e fim, duração assumida, repetição e o nome que vai ficar (a expressão de data sai do nome);
     o que parece data e não foi entendido aparece destacado (`nao`), inclusive o "quando" vago ("quando der", "depois do almoço"). Horário que já passou vai para amanhã com aviso e "Hoje mesmo"; mesmo com "hoje" escrito (pedido do usuário); só "ontem" escrito fica no passado, com aviso. Dia da semana igual a hoje = hoje, com o botão da próxima semana.

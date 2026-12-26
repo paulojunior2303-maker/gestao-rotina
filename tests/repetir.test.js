@@ -59,7 +59,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   // Formulário de editar: dias da semana
   await p.evaluate(() => Tasks.form(S.tasks.find(x => x.id === 'sx'))); await W();
   check(!(await p.locator(`${M} .rep-dias`).isVisible()), 'editar: os dias só aparecem quando a escolha é essa');
-  await p.selectOption(`${M} [name=repeat]`, 'dias'); await W(100); await dia(2); await dia(5); await p.tap(`${M} [data-submit]`); await W();
+  await p.tap(`${M} [data-more-tg]`); await p.selectOption(`${M} [name=repeat]`, 'dias'); await W(100); await dia(2); await dia(5); await p.tap(`${M} [data-submit]`); await W();
   check(await p.evaluate(() => { const x = S.tasks.find(y => y.id === 'sx'); return [x.repeat, x.repeatDias.join(), x.dueDate].join('|'); }) === 'dias|2|2026-11-17' && (await txt('#toast-root')).includes('terça, 17/11'), `editar grava os dias e leva para o primeiro deles, avisando: ${await txt('#toast-root')}`);
   check(await p.evaluate(() => Tasks.setStatus(S.tasks.find(y => y.id === 'sx'), 'concluida').dueDate) === '2026-11-24', 'ao concluir, a próxima cai na terça seguinte');
 

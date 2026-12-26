@@ -463,7 +463,7 @@ const Capture = {
     const x = { id: U.uid(), createdAt: new Date().toISOString(), completedAt: null, title: r.titulo, category: 'administrativo', priority: 'media', status: 'pendente', startDate: t, notes: '', description: r.obs, ...r.x };
     S.tasks.push(x);
     commit();
-    Capture.aviso(x.id, { dueDate: x.dueDate, dueTime: x.dueTime });
+    Capture.aviso(x.id);
   },
 
   /* Texto que o app reconheceu como reunião, compromisso, imprevisto ou feedback */
@@ -495,25 +495,12 @@ const Capture = {
     else S.occurrences.push({ ...base, createdAt: now, scheduled: null, description: obs, priority: o.priority || 'alta', status: 'pendente', date: t, time: U.nowTime(), dueDate: dia > t ? dia : '', dueTime: '', responsible: quem, notes: '' });
   },
 
-  /* Aviso depois de salvar: diz onde a tarefa foi parar, "Desfazer" e Hoje · Amanhã · Sem data (um toque, sem janela).
-     Os botões nunca perdem o que foi escrito: Hoje e Amanhã trocam só o dia e mantêm o horário; "Sem data" tira os dois,
-     mas "Desfazer mudança de dia" (e os outros dois botões) trazem de volta. orig = dia e horário com que a tarefa foi salva.
-     Tarefa que se repete não ganha os botões: trocar o dia mudaria todas as próximas. */
-  aviso(id, orig, mudou) {
-    const achar = () => S.tasks.find(y => y.id === id);
-    const x = achar(); if (!x) return;
-    const t = U.today();
-    const mover = (dueDate, dueTime, m) => { const y = achar(); if (!y) return; y.dueDate = dueDate; y.dueTime = dueTime; commit(); Capture.aviso(id, orig, m); };
-    const nb = x.dueDate >= t && x.dueTime && x.dur ? Cal.batem(x.dueDate, { start: x.dueTime, end: Cal.fimTarefa(x) }).length : 0;
-    const chips = x.repeat ? [] : [['Hoje', t], ['Amanhã', U.addDays(t, 1)], ['Sem data', '']].map(([label, d]) => ({ label, on: x.dueDate === d, onClick: () => mover(d, d ? orig.dueTime : '', true) }));
-    // Tarefa com horário que bate com a rotina: continua avisando e oferecendo reorganizar
-    if (nb) chips.push({ label: 'Reorganizar', onClick: () => { Agenda.abrir(x.dueDate); setTimeout(() => Replan.open(x.dueDate), 200); } });
-    const msg = `${mudou ? 'Mudou para' : 'Tarefa salva:'} ${Capture.onde(x)}${mudou && !x.dueDate && orig.dueTime ? ` (saiu o horário ${orig.dueTime})` : ''}${x.repeat ? ` · ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : ''}.${OPEN(x.status) && x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin() ? ' Esse horário já passou.' : ''}${nb ? ` Bate com ${U.plural(nb, 'atividade', 'atividades')} da rotina.` : ''}`;
-    UI.toast(msg, nb ? 'warn' : 'ok', mudou ? { label: 'Desfazer mudança de dia', feito: `Desfeito: “${x.title}” voltou para ${Capture.onde(orig)}.`, onClick: () => { const y = achar(); if (y) { Object.assign(y, { dueDate: orig.dueDate, dueTime: orig.dueTime }); commit(); } } }
-      : { label: 'Desfazer criação', feito: `Desfeito: “${x.title}” não foi salva.`, onClick: () => {
-      const i = S.tasks.findIndex(y => y.id === id); if (i < 0) return;
-      S.tasks.splice(i, 1); commit();
-    } }, chips);
+  /* Aviso depois de salvar: igual para toda tarefa criada. Diz onde ela foi parar e tem só "Desfazer" (mudar o dia: na própria linha) */
+  aviso(id) {
+    const achar = () => S.tasks.find(y => y.id === id), x = achar(); if (!x) return;
+    const t = U.today(), nb = x.dueDate >= t && x.dueTime && x.dur ? Cal.batem(x.dueDate, { start: x.dueTime, end: Cal.fimTarefa(x) }).length : 0;
+    UI.toast(`Tarefa salva: ${Capture.onde(x)}${x.repeat ? ` · ${Tasks.repeatLabel(x.repeat, x.repeatDias).toLowerCase()}` : ''}.${x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin() ? ' Esse horário já passou.' : ''}${nb ? ' Bate com a rotina.' : ''}`, nb ? 'warn' : 'ok',
+      { label: 'Desfazer criação', feito: `Desfeito: “${x.title}” não foi salva.`, onClick: () => { const i = S.tasks.findIndex(y => y.id === id); if (i >= 0) { S.tasks.splice(i, 1); commit(); } } });
   },
 
   /* Como o dia fica se algo ocupar das "s" às "e" (minutos): só calcula. Entram as atividades da rotina e as tarefas com horário que ainda

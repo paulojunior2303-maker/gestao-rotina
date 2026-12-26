@@ -15,7 +15,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   });
   const ck = (id, onde = '#view') => p.locator(`${onde} .tk-ck[data-id=${id}]`).first().evaluate(e => ({ svg: e.innerHTML, bg: getComputedStyle(e).backgroundColor + getComputedStyle(e).backgroundImage, rot: e.getAttribute('aria-label') }));
   await ir('dashboard');
-  await p.click('.tk-ini[data-id=c]'); await W();
+  await p.evaluate(() => Actions.tkSet({ id: 'c', s: 'andamento' })); await W();
   const play = 'M7 4v16l13-8z', certo = await p.evaluate(() => U.icon('check', 1).match(/ d="([^"]+)/)[1]);
   const run = await ck('c');
   check(run.svg.includes(play) && !run.svg.includes(certo) && /rgba\(0, 0, 0, 0\)none/.test(run.bg), 'em execução: ▶ no círculo, sem ✓ e sem preenchimento de concluída');

@@ -140,7 +140,7 @@ const Store = {
   /* Segurança: dados que vêm de fora (backup, código de transferência, nuvem) não podem trazer HTML escondido
      nos campos "de máquina" (ids, cores, datas, status…), que vão direto para atributos da página.
      Textos livres (título, observação…) não mudam aqui: eles já são escapados na hora de mostrar. */
-  CAMPOS_MAQUINA: /^(id|\w+Id|color|date|dueDate|startDate|time|dueTime|start|end|status|priority|category|tipo|repeat|theme|breakMode|origem|tom|situacao|kind|data|hora|repete|outraData|quando|dia)$/,
+  CAMPOS_MAQUINA: /^(id|\w+Id|color|date|dueDate|serie|lembrete|startDate|time|dueTime|start|end|status|priority|category|tipo|repeat|theme|breakMode|origem|tom|situacao|kind|data|hora|repete|outraData|quando|dia)$/,
   sanear(s) {
     const ruim = /[^\p{L}\p{N}_#:.\-+ ]/gu;
     const limpa = v => v.replace(ruim, '').slice(0, 80);

@@ -88,7 +88,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   let s = await p.evaluate(() => S.tasks.filter(x => x.audioId));
   check(s.length === 2 && s.some(x => x.dueDate === '2026-11-13' && x.description === 'Levar a escada grande') && s.some(x => x.title === 'Comprar luvas nitrílicas' && x.dueDate === '2026-11-12'), 'aprovar tudo cria os dois, como na revisão');
   await W(500);   // proteção contra toque duplo
-  await p.locator('.toast button', { hasText: 'Desfazer pacote' }).tap(); await W();
+  await p.locator('.toast button', { hasText: 'Desfazer' }).tap(); await W();
   check(await p.evaluate(() => S.tasks.filter(x => x.audioId).length) === 0 && await p.locator('[data-act=pcTudo]').count() === 1, 'Desfazer pacote tira tudo e os itens voltam para a revisão');
   await mais(); await it('visita no Jardins').locator('[data-act=pcAprovar]').tap(); await W();
   check(await p.evaluate(() => S.tasks.filter(x => x.audioId).length) === 1 && await p.locator('.rl-it.done').count() === 1, 'dá para aprovar um por um');
@@ -101,6 +101,7 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   console.log('\n[4] A tarefa sabe de onde saiu');
   await mais(); await tap('[data-act=pcTudo]'); await mais();
   await p.evaluate(() => Actions.tkEdit ? Actions.tkEdit({ id: S.tasks.find(x => x.title.includes('visita')).id }) : Tasks.form(S.tasks.find(x => x.title.includes('visita')))); await W(500);
+  await tap(`${M} [data-more-tg]`);
   check(await p.locator(`${M} .tk-origem audio`).count() === 2 && (await p.locator(`${M} .tk-origem`).innerText()).includes('Vai na sexta'), 'editar tarefa: ouve os áudios de onde ela saiu e lê os trechos');
   await p.locator(`${M} .tk-origem`).scrollIntoViewIfNeeded(); await p.screenshot({ path: OUT + '/pacote-3-origem.png' }); await fits('Origem');
   await tap(`${M} [data-submit]`);

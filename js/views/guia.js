@@ -66,8 +66,9 @@ Views.guia = {
       'Em <strong>Mês</strong> você planeja os próximos dias: pontinhos para até 3 itens, o número quando há mais; vermelho é atrasada ou imprevisto. Toque num dia para ver o que há nele e abrir a <strong>Rotina do dia</strong>.',
       'A busca procura em todas as tarefas, também nas de hoje e nas concluídas. O botão de filtro, ao lado de Arquivadas, muda a ordem (por dia ou por prioridade) e escolhe categoria, prioridade e datas.',
       'Terminou? Toque no <strong>círculo</strong>: a tarefa é concluída, mesmo sem ter sido começada. Errou? <strong>Desfazer</strong>. As concluídas hoje ficam no fim de Hoje; as de outros dias, em Tarefas → Concluídas.',
-      'O ▶ é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>.',
-      'O ⋯ edita, reagenda ou exclui. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você reagendar, ela volta a avisar.',
+      '<strong>Começar</strong> é opcional e mostra o que você está fazendo agora; pode haver mais de uma ao mesmo tempo. O ▶ aparece em Hoje na próxima e nas que estão em foco; nas outras, está no ⋯. <strong>Pausar</strong> para, e a tarefa pausada mostra <strong>Retomar</strong>.',
+      'Para <strong>adiar um dia</strong>, deslize a tarefa para a esquerda. Outro dia ou horário: ⋯ → <strong>Adiar para…</strong>. Para trocar a <strong>prioridade</strong>, segure o dedo na linha.',
+      'Toque na tarefa para editar. Repetir, lembrete, duração, categoria e observação ficam em <strong>Mais detalhes</strong>. O lembrete toca a partir do horário da tarefa. No aviso do celular, <strong>Parar de avisar</strong> cala de vez aquela tarefa naquele dia e horário; se você adiar, ela volta a avisar.',
       'Uma tarefa que se repete tem um selo com o ritmo (todo dia, seg e qua, toda sexta) e aparece como <strong>prevista</strong> nos próximos dias, na Lista (uma linha por tarefa, com os dias) e no Mês. Só a da vez se conclui: ao concluir, a próxima entra na lista.',
     ]))}
     ${sec('mais', 'more', 'Mais e Configurações', li([
