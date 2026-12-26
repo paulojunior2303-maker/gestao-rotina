@@ -35,6 +35,15 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
 
+            <!-- Captura pelo WhatsApp via Dito (js/externa.js): o site passa o texto do link para o app instalado.
+                 Só preenche o "+"; nada é salvo sem a pessoa tocar em Salvar. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="flowfire" android:host="capturar" />
+            </intent-filter>
+
         </activity>
 
         <!-- Mantém a gravação com a tela bloqueada (aviso fixo "Gravando") -->

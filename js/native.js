@@ -39,8 +39,10 @@ const Native = {
     CapApp.addListener('resume', () => { if (!document.querySelector('.modal-wrap')) App.render(); Reminders.schedule(); Copias.diaria(); Drive.auto(); Fire.retomar(); Widget.agendar(); });
     // Widget: ao sair do app, entrega o que faltava; o toque nele abre o dia (com o app aberto ou fechado)
     CapApp.addListener('pause', () => Widget.descarregar());
-    CapApp.addListener('appUrlOpen', e => Widget.abrir(e && e.url));
+    CapApp.addListener('appUrlOpen', e => this.abrirUrl(e && e.url));
   },
+  /* flowfire://capturar?… (js/externa.js) ou o toque num widget */
+  abrirUrl(url) { if (!Externa.abrir(url)) Widget.abrir(url); },
 
   blobToBase64(blob) {
     return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });

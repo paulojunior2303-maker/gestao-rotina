@@ -69,6 +69,8 @@ Views.config = {
     ${Reminders.section(dob)}
 
     ${gcal}
+
+    ${Cloud.available() ? '' : Externa.section(dob)}
     </div>
 
     <section class="cfg-outros cfg" id="cfg-outros"><h2>Outros ajustes</h2>

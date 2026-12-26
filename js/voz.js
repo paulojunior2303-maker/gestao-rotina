@@ -46,12 +46,12 @@ const Voz = {
       titulo('Entendendo');
       h = `<p class="vz-esp"><span class="spinner"></span> ${g.partes.every(p => p.st === 'ok') ? 'Separando dia, horário e detalhes…' : 'Transcrevendo…'}</p><p class="muted small">Se fechar, continua sozinho e aparece em Gravações.</p>`;
     } else if (g.vazia) {
-      titulo('Não ouvi nada');
-      h = '<p>Não reconheci nenhuma fala neste áudio. Tente mais perto do microfone.</p><button class="btn primary" data-vz="denovo">Gravar de novo</button><button class="btn ghost" data-vz="fechar">Guardar assim mesmo</button>';
+      titulo(g.partes.some(p => p.foto) ? 'Nada para anotar' : 'Não ouvi nada');
+      h = !g.voz ? '<p>Não achei fala nem texto que desse para anotar.</p><button class="btn ghost" data-vz="ver">Ver os originais</button><button class="btn ghost" data-vz="fechar">Guardar assim mesmo</button>' : '<p>Não reconheci nenhuma fala neste áudio. Tente mais perto do microfone.</p><button class="btn primary" data-vz="denovo">Gravar de novo</button><button class="btn ghost" data-vz="fechar">Guardar assim mesmo</button>';
     } else {
       titulo('Confira antes de salvar');
       const so = Gravador.pedido(g) || (g.itens || []).length;   // ata sem combinados: não há o que revisar aqui
-      h = `${g.voz ? Gravador.tipoHtml(g) : ''}<div class="vz-rev">${so ? Pacote.revisaoHtml(g) : '<p class="muted small">Está pronto. Nenhum combinado para anotar.</p>'}</div>${Gravador.pedido(g) && g.partes.length === 1 && !Pacote.aprovados(g).length ? `<button class="btn ghost" data-vz="denovo">${U.icon('mic', 16)} Falar de novo</button>` : ''}<button class="btn ghost" data-vz="ver">${g.tipo === 'relatorio' ? 'Ver o relatório' : g.resumo ? 'Ver o resumo e os originais' : 'Ver os originais'}</button>`;
+      h = `${g.voz ? Gravador.tipoHtml(g) : ''}${g.veio ? `<p class="cap-veio">${U.icon('chat', 15)} <span>${U.esc(Externa.frase(g.veio))}.</span></p>` : ''}<div class="vz-rev">${so ? Pacote.revisaoHtml(g) : '<p class="muted small">Está pronto. Nenhum combinado para anotar.</p>'}</div>${Gravador.pedido(g) && g.partes.length === 1 && !Pacote.aprovados(g).length ? `<button class="btn ghost" data-vz="denovo">${U.icon('mic', 16)} Falar de novo</button>` : ''}<button class="btn ghost" data-vz="ver">${g.tipo === 'relatorio' ? 'Ver o relatório' : g.resumo ? 'Ver o resumo e os originais' : 'Ver os originais'}</button>`;
     }
     if (this.j.h !== h) { this.j.h = h; box.innerHTML = h; }
   },

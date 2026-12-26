@@ -107,7 +107,7 @@ Object.assign(FB, {
         ${f.resumo ? `<div class="ata-doc"><p class="ata pre">${U.esc(f.resumo)}</p><div class="row-actions wrap"><button class="btn sm" data-copy>${U.icon('check', 14)} Copiar</button><button class="btn sm" data-share>${U.icon('upload', 14)} Compartilhar</button></div></div>` : '<p class="muted">Sem registro escrito.</p>'}
         ${f.acordos ? `<h4>Acordos</h4><p class="ata pre">${U.esc(f.acordos)}</p>` : ''}
         ${f.notas ? `<h4>Anotações</h4><p class="pre small">${U.esc(f.notas)}</p>` : ''}
-        ${f.transcricao ? `<details class="tx"><summary>Ver transcrição</summary><p class="ata pre small">${U.esc(f.transcricao)}</p></details>` : ''}`,
+        ${f.transcricao ? `<details class="tx"><summary>Ver transcrição</summary><p class="ata pre small">${U.esc(f.transcricao)}</p></details>` : ''}${Externa.origemHtml(f.veio)}`,
       footer: `<button class="btn ghost danger-text" data-del>${U.icon('trash', 15)} Excluir</button><span class="grow"></span><button class="btn primary" data-ed>${U.icon('edit', 15)} Editar</button>`,
     });
     m.el.querySelector('[data-ed]').onclick = () => { m.close(); FB.form(f); };

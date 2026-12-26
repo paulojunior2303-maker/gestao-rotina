@@ -238,8 +238,8 @@ const check = (c, m) => { if (!c) throw new Error('FALHOU: ' + m); console.log('
   await tap('#fab');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator(`${M} [data-add]`).tap()]);
   check(fc.isMultiple() && !(await fc.element().getAttribute('accept')), 'escolher áudios: vários de uma vez, pelo gerenciador de arquivos (sem limitar a câmera/gravador)');
-  await fc.setFiles([{ name: 'PTT-20261115-WA0007.opus', mimeType: '', buffer: Buffer.alloc(9000, 7) }, { name: 'AUD-20261115-WA0008.m4a', mimeType: 'audio/mp4', buffer: Buffer.alloc(9000, 8) }, { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(9000, 9) }]); await W(400);
-  check(await p.locator(`${M} .pl-list li`).count() === 2 && await p.locator('.toast', { hasText: 'foto.jpg' }).count() === 1, '2 áudios na lista; a foto é recusada com aviso');
+  await fc.setFiles([{ name: 'PTT-20261115-WA0007.opus', mimeType: '', buffer: Buffer.alloc(9000, 7) }, { name: 'AUD-20261115-WA0008.m4a', mimeType: 'audio/mp4', buffer: Buffer.alloc(9000, 8) }, { name: 'planilha.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.alloc(9000, 9) }]); await W(400);
+  check(await p.locator(`${M} .pl-list li`).count() === 2 && await p.locator('.toast', { hasText: 'planilha.xlsx' }).count() === 1, '2 áudios na lista; a planilha é recusada com aviso');
   await p.locator(`${M} #cap-t`).fill('Bom dia! Preciso que instale 2 câmeras na portaria até sexta. E marca a visita técnica no Jardins quinta às 10h.');
   await p.screenshot({ path: OUT + '/enxuto-8-pedido.png' }); await fits('Áudio ou texto');
   await tap(`${M} [data-save]`); await p.waitForSelector(`${M} .rl-it`); await tap(`${M} [data-vz=ver]`);

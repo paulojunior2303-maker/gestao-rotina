@@ -13,7 +13,7 @@ const Guide = {
   html() {
     const l = (ic, t, x) => `<li>${U.icon(ic, 18)}<span><strong>${t}</strong>${x}</span></li>`;
     return `<ul class="como">
-      ${l('plus', 'Capturar', 'Toque no + e escreva, fale ou anexe. Pode juntar vários áudios e textos: o app lê como uma conversa só, separa tarefa, reunião, imprevisto e feedback, e nada entra sem você aprovar. Do WhatsApp, use Compartilhar → FlowFire.')}
+      ${l('plus', 'Capturar', 'Toque no + e escreva, fale ou anexe. Pode juntar vários áudios e textos: o app lê como uma conversa só, separa tarefa, reunião, imprevisto e feedback, e nada entra sem você aprovar. Do WhatsApp, use Compartilhar → FlowFire, ou mande ao Dito “anota no FlowFire: …” e toque no link que ele devolver.')}
       ${l('calendar', 'Hoje', 'O dia numa lista só, com as atrasadas no topo. O círculo conclui. Horários mostra os vãos livres, o intervalo e Ajustar horários.')}
       ${l('tasks', 'Tarefas', 'O que não é de hoje. O que ainda não tem dia fica na Caixa de entrada: deslize para a direita e vai para hoje, para a esquerda e vai para amanhã.')}
       ${l('right', 'Adiar', 'Deslize a tarefa para a esquerda e ela passa para o dia seguinte. Outro dia: ⋯ → Adiar para…')}
