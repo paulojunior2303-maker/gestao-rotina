@@ -13,6 +13,23 @@ const Voz = {
     this.janela(g.id); return true;
   },
 
+  /* Sem a chave da IA: avisa ANTES de pedir o microfone. Não bloqueia; fechar volta para o "+" com o que estava escrito */
+  antes({ dia = '', texto = '' } = {}) {
+    let foi = false;
+    const m = UI.modal({ title: 'Falar o pedido', onClose: () => { if (!foi) Capture.open({ k: dia || undefined, texto }); },
+      body: `<div class="vz">${IA.avisoChave('Pode falar: o áudio fica guardado em Gravações.', this.CONFIG)}
+        ${texto.trim() ? `<p class="muted small">Junto com o que você escreveu: “${U.esc(texto.trim())}”</p>` : ''}
+        <button class="btn primary vz-pronto" data-vz="gravar">${U.icon('mic', 20)} Falar e guardar</button><button class="btn ghost" data-vz="voltar">Voltar e escrever</button></div>` });
+    m.setFooter(''); m.el.classList.add('vz-modal');
+    m.el.addEventListener('click', async e => {
+      const b = e.target.closest('[data-vz]'); if (!b) return;
+      if (b.dataset.vz === 'voltar') m.close(true);
+      if (b.dataset.vz === 'chave') { foi = true; const g = Capture.guardarRascunho(texto.trim()); m.close(true); Actions.cfgJump({ id: 'ia' }); if (g) UI.toast('O que você escreveu está guardado: volta quando você tocar no +.'); }
+      if (b.dataset.vz === 'gravar') { b.disabled = true; foi = await this.gravar({ dia, texto }); if (foi) m.close(true); else b.disabled = false; }   // sem microfone: continua aqui
+    });
+  },
+  CONFIG: '<button type="button" class="link" data-vz="chave">Configurar agora</button>',
+
   janela(id) {
     if (this.j) { if (this.j.id === id) return; this.j.m.close(); }
     const m = UI.modal({
@@ -58,7 +75,7 @@ const Voz = {
     let h;
     if (viva) {
       titulo('Falar o pedido');
-      h = `${IA.avisoChave('Pode falar: o áudio fica guardado em Gravações.')}<div class="gv-big"><span class="gv-dot lg"></span><span class="gv-clock">${Gravador.fmt(Gravador.elapsed())}</span></div>
+      h = `${IA.avisoChave('Pode falar: o áudio fica guardado em Gravações.', this.CONFIG)}<div class="gv-big"><span class="gv-dot lg"></span><span class="gv-clock">${Gravador.fmt(Gravador.elapsed())}</span></div>
         <p>Pode falar. Ex.: <strong>“marca dentista amanhã às dez”</strong>. Dá para dizer duração, repetição e detalhes, e mais de um pedido.</p>
         ${g.notas ? `<p class="muted small">Junto com o que você escreveu: “${U.esc(g.notas)}”</p>` : ''}
         ${AudioDB.persistente() ? '' : '<p class="c-yellow small">Este navegador não deixa guardar o áudio: não feche o app até terminar.</p>'}
@@ -93,10 +110,9 @@ const Voz = {
   /* Reserva sem IA: o leitor de datas do "+" lê a transcrição */
   local(fs) {
     const tudo = fs.map(f => f.texto.replace(/^— /gm, '')).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-    // "… observação: levar a escada": o que vem depois é a observação, não o nome
-    const ob = /^(.{3,}?)[\s,.;]+(?:com a |e a |na )?observaç(?:ão|ões)\s*[:,.]?\s+(.{2,})$/i.exec(tudo), txt = ob ? ob[1] : tudo, p = Capture.parse(Pacote.digitos(txt), fs[0].dia);
+    const { txt, obs } = Capture.obs(tudo), p = Capture.parse(Pacote.digitos(txt), fs[0].dia);
     const tit = (p.titulo || txt).replace(/[\s.,;]+$/, ''), curto = tit.length > 90 ? tit.slice(0, 88).trim() + '…' : tit;
-    return [{ id: U.uid(), tipo: 'tarefa', titulo: curto[0].toUpperCase() + curto.slice(1), data: p.repeat ? '' : p.date || '', hora: p.time || '', duracao: p.dur || 0, responsavel: p.who || '', situacao: 'futuro', observacao: [tit.length > 90 ? txt : '', ob ? ob[2] : ''].filter(Boolean).join(' '),
+    return [{ id: U.uid(), tipo: 'tarefa', titulo: curto[0].toUpperCase() + curto.slice(1), data: p.repeat ? '' : p.date || '', hora: p.time || '', duracao: p.dur || 0, responsavel: p.who || '', situacao: 'futuro', observacao: [tit.length > 90 ? txt : '', obs].filter(Boolean).join(' '),
       repete: p.repeat || '', dias: p.repeatDias || [], trechos: [{ fonte: fs[0].n, texto: tudo.slice(0, 240) }], pergunta: 'A IA não respondeu; li do jeito simples. Confira.' }];
   },
   /* Falou só o horário: vale a regra do "+" (hoje; se já passou, amanhã), sempre dito na prévia. Com um dia escolhido no Mês, é nele */

@@ -257,9 +257,14 @@ const Capture = {
     return `${dia}, ${U.fmtShort(x.dueDate)}${x.dueTime ? `, às ${x.dueTime}` : ''}`;
   },
 
+  /* Texto do "+" guardado no aparelho enquanto a pessoa vai cadastrar a chave da IA: volta na próxima vez que o "+" abrir. Ler apaga */
+  RASC: 'ff-cap-rascunho' + CANAL_SUF,
+  guardarRascunho(t) { try { if (t) localStorage.setItem(this.RASC, t); return !!t; } catch (e) { return false; } },
+  rascunho() { try { const t = localStorage.getItem(this.RASC) || ''; localStorage.removeItem(this.RASC); return t; } catch (e) { return ''; } },
   /* Abre a anotação rápida. type: 'imprevisto' abre direto no imprevisto; sem type é tarefa. k: dia escolhido no Calendário/Agenda */
   open({ type, k, texto = '' } = {}) {
     const t = U.today(); k = k || t;
+    if (!texto && type !== 'imprevisto') texto = Capture.rascunho();
     const st = { type: type === 'imprevisto' ? 'imprevisto' : 'tarefa', dur: 30, det: false, who: '', oprio: 'urgente', obs: '', outro: false, rep: null, reps: false, touched: {} };
     const btn = (attr, v, label, on) => `<button type="button" class="cap-chip ${on ? 'on' : ''}" data-${attr}="${v}" aria-pressed="${on}">${label}</button>`;
 
@@ -345,7 +350,7 @@ const Capture = {
     });
     m.el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.hasAttribute('data-voz')) { const texto = ta.value; b.disabled = true; Voz.gravar({ dia: k, texto }).then(ok => { if (ok) m.close(); else b.disabled = false; }); return; }
+      if (b.hasAttribute('data-voz')) { const texto = ta.value; if (!IA.ready()) { m.close(true); Voz.antes({ dia: k, texto }); return; } b.disabled = true; Voz.gravar({ dia: k, texto }).then(ok => { if (ok) m.close(); else b.disabled = false; }); return; }
       if (b.hasAttribute('data-pacote')) { const texto = ta.value.trim(); m.close(); Gravador.pedido({ texto }); return; }
       if (b.hasAttribute('data-outro')) { st.outro = !st.outro; paint(); $('[data-outro]').focus({ preventScroll: true }); return; }
       if (b.dataset.type && Capture.OUTROS[b.dataset.type]) { const txt = ta.value.trim(), p = Capture.parse(txt, t); m.close(); Capture.OUTROS[b.dataset.type](k, txt, p); return; }

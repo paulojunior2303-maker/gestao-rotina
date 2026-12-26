@@ -77,7 +77,7 @@ e diga o que mudou e como testar no celular.
 - **Relatório do dia por voz** (`tipo: 'relatorio'` na gravação; botão em Gravações): `IA.relatorio` recebe a transcrição
   e o contexto do dia (`Gravador.contextoDia`) e devolve o relatório pronto (WhatsApp/copiar) + `g.itens` (tarefa | imprevisto | compromisso | agenda, com data,
   hora, duração, responsável e situação feito|pendente|futuro). Os itens passam pela revisão (`Pacote`); o já feito não entra no "Aprovar tudo", exceto imprevisto. Testes em `tests/enxuto.test.js` [7].
-- **Sem chave da IA, avisar antes (pedido do usuário)**: `IA.avisoChave` é a primeira coisa em `Pacote.editor` e na gravação de `Voz`. Nunca bloqueia: monta, "Guardar pacote" e lê quando a chave existir.
+- **Sem chave da IA, avisar antes (pedido do usuário)**: `IA.avisoChave` é a primeira coisa em `Pacote.editor` e na gravação de `Voz`. No "+", "Falar o pedido" sem chave abre antes `Voz.antes` (nem pede o microfone); "Configurar agora" guarda o que foi escrito (`Capture.guardarRascunho`) ou falado. Nunca bloqueia: monta, "Guardar pacote" e lê quando a chave existir.
   Na interface a seção se chama **"Leitura por IA (Gemini)"** e a tela, **"Montar pacote"**.
 - **Áudio ou texto = pacote em contexto** (`js/pacote.js`, `Pacote`; pedido do usuário; `tipo: 'audio'`, `g.de`, `origem` audio|texto|misto|voz): `Pacote.editor` junta vários áudios e textos **na ordem**
   (setas; nome do WhatsApp dá ordem e dia do envio, `doNome`/`dias`; input sem `accept`; `ehAudio`/`mimeDe`; até ~19 MB cada). `Gravador.importarPedido({ pecas })` guarda cada um como parte (`quando` = dia do envio).
