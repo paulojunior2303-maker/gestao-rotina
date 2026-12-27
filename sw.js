@@ -1,5 +1,5 @@
 /* Service worker: permite uso offline quando o app é servido via http(s) */
-const CACHE = 'gestao-rotina-v11';
+const CACHE = 'gestao-rotina-v12';
 /* Arquivos guardados para usar sem internet. Precisa bater com os <script> do index.html (tests/iphone.test.js confere). */
 const FILES = [
   './', './index.html', './css/styles.css', './fonts/geist.woff2', './fonts/bricolage-grotesque.woff2', './icon.svg',
@@ -11,9 +11,10 @@ const FILES = [
 /* Um arquivo que falhe não impede os outros de ficarem guardados */
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(FILES.map(f => c.add(f))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
-/* Rede primeiro (sempre a versão mais nova), cache como reserva offline */
+/* Rede primeiro (sempre a versão mais nova), cache como reserva offline.
+   Respostas das contas do Google (Gmail, Calendar, Drive, Firestore) ficam de fora: são dados da pessoa, e uma cópia velha passaria por nova sem internet */
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || e.request.headers.has('authorization') || /\.googleapis\.com$/.test(new URL(e.request.url).hostname)) return;
   e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request)));
 });
 /* Toque no aviso (lembretes no navegador): volta para o app */
