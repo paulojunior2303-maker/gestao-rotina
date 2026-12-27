@@ -5087,10 +5087,12 @@ const Gmail = {
 
   /* ---------- Revisão ---------- */
   /* Linha em Hoje enquanto houver proposta; sem nenhuma, só aparece se faltar um toque (e um pedido do Google por vez) */
+  /* Autorização vencida: em Hoje (sem nada para conferir) ou no alto da revisão */
+  pedeToque: () => `<div class="gc-aviso">${U.icon('mail', 16)}<span>O Google pede um toque para continuar lendo o Gmail.</span><button class="btn sm ghost" data-act="gmSync">Continuar</button></div>`,
   linhaHoje() {
     const n = this.pendentes().length;
     if (n) return `<button class="cx-linha" data-act="gmVer">${U.icon('mail', 18)}<span><strong>${U.plural(n, 'e-mail pede', 'e-mails pedem')} ação</strong><small>Confira antes de entrar na agenda</small></span>${U.icon('right', 16)}</button>`;
-    return this.state === 'needs-auth' && !GCal.aviso() ? `<div class="gc-aviso">${U.icon('mail', 16)}<span>O Google pede um toque para continuar lendo o Gmail.</span><button class="btn sm ghost" data-act="gmSync">Continuar</button></div>` : '';
+    return this.state === 'needs-auth' && !GCal.aviso() ? this.pedeToque() : '';
   },
   janela(tudo) {
     if (this.m) this.m.close();
@@ -5106,7 +5108,7 @@ const Gmail = {
       if (this.decidido(i)) return i.fora ? Pacote.itemHtml(i, g) : '';   // decidido em outro aparelho: aqui não há o que mostrar
       const onde = this.jaTem(i); return onde ? `<li class="rl-it off"><div class="rl-main"><span>${U.esc(i.titulo)}</span><small>já está ${onde}</small></div><div class="rl-ac"><button class="btn sm ghost" data-act="gmMostrar" data-it="${i.id}" aria-label="Mostrar mesmo assim: ${U.esc(i.titulo)}">Mostrar</button></div></li>` : '';
     }).filter(Boolean);
-    const h = `${p.length ? `<p class="muted small">Nada foi anotado ainda. Confira e aprove um por um.</p>${lista(p.sort((a, b) => (a.data || '9').localeCompare(b.data || '9') || b.mail.em - a.mail.em).map(i => Pacote.itemHtml(i, g)))}` : '<p class="muted small">Nenhum e-mail pede ação agora.</p>'}
+    const h = `${this.state === 'needs-auth' ? this.pedeToque() : ''}${p.length ? `<p class="muted small">Só entra o que você aprovar.</p>${lista(p.sort((a, b) => (a.data || '9').localeCompare(b.data || '9') || b.mail.em - a.mail.em).map(i => Pacote.itemHtml(i, g)))}` : '<p class="muted small">Nenhum e-mail pede ação agora.</p>'}
       ${viu.length ? `<details class="gm-viu" ${m.tudo ? 'open' : ''}><summary>Já resolvidos (${viu.length})</summary>${lista(viu)}</details>` : ''}`;
     if (m.h === h) return;
     const abertos = new Set([...box.querySelectorAll('details[open][data-k]')].map(d => d.dataset.k)); m.h = h; box.innerHTML = h;
@@ -5126,7 +5128,7 @@ const Gmail = {
   /* ---------- Configurações ---------- */
   setState(s) {
     this.state = s;
-    const el = document.getElementById('gm-st'); if (el) el.innerHTML = this.statusHtml();
+    const el = document.getElementById('gm-st'); if (el) el.innerHTML = this.statusHtml(); this.paint();
     if (s !== 'syncing' && App.route === 'config' && GCal.livre()) App.render();
   },
   texto() {
@@ -5228,7 +5230,7 @@ Object.assign(Actions, {
   gmSimLigar() { GmailSimulado.set({ dia: U.today(), mais: 0, semNet: false, vencida: false }); Gmail.setInfo({ sim: true }); return Gmail.ligar(); },
   async gmSimMais() { GmailSimulado.set({ mais: (GmailSimulado.st().mais || 0) + 1 }); await Gmail.sync({ interactive: true }); App.render(); },
   async gmSimNet() { const v = !GmailSimulado.st().semNet; GmailSimulado.set({ semNet: v }); await Gmail.sync({ interactive: true }); App.render(); },
-  async gmSimVence() { GmailSimulado.set({ vencida: true }); await Gmail.sync(); App.render(); UI.toast('Autorização vencida (simulado). Veja como fica em Hoje.'); },
+  async gmSimVence() { GmailSimulado.set({ vencida: true }); await Gmail.sync(); App.render(); UI.toast('Autorização vencida (simulado).'); },
 });
 
 </script>
