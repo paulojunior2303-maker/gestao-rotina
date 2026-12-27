@@ -14,6 +14,8 @@ html = html.replace('href="icon.svg"', f'href="data:image/svg+xml;base64,{icon}"
 # Ícone do iPhone (Adicionar à Tela de Início). Site de teste: cópia em teste/icon-180.png (tools/publicar-teste.sh); os outros: endereço completo do site oficial
 if not TESTE:
     html = html.replace('href="icon-180.png"', 'href="https://paulojunior2303-maker.github.io/gestao-rotina/icon-180.png"')
+if TESTE:   # caixa de e-mails inventados, para testar o Gmail sem conta; não entra no app oficial
+    html = html.replace('<script src="js/gmail.js"></script>', '<script src="js/gmail.js"></script>\n  <script src="js/gmail-simulado.js"></script>')
 def inline(m):
     js = (root / m.group(1)).read_text(encoding='utf-8').replace('</script', '<\\/script')
     return f'<script>/* {m.group(1)} */\n{js}\n</script>'

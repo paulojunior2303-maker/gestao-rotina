@@ -73,7 +73,7 @@ let apkTeste = '';
     check(await ate(() => !nota(7301) && !servico()) && titulo(7302) === 'Gravação salva', 'Encerrar: a notificação de gravando some e fica o aviso "Gravação salva"');
     const total = segundos(texto(7302)); abrir(); a = await chegou(id);
     check(!a.gravando && a.status !== 'gravando' && a.real > 30 && Math.abs(a.real - a.dur) <= 2 && Math.abs(a.real - total) <= 2, `o áudio chegou ao app inteiro e toca (${total} s na notificação; ${JSON.stringify(a)})`);
-    check(!nota(7302) && !tam(), 'aviso dispensado ao abrir; a cópia do Android só saiu depois de guardada');
+    check(await ate(() => !nota(7302) && !tam()), 'aviso dispensado ao abrir; a cópia do Android só saiu depois de guardada');
   });
 
   await parte('[4] O Android mata o app no meio', async () => {

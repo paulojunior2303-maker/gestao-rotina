@@ -1,5 +1,5 @@
 'use strict';
-/* Autorização do Google, usada pelo Drive (js/drive.js) e pelo Google Calendar (js/gcal.js). Cada um pede só as próprias permissões.
+/* Autorização do Google, usada pelo Drive (js/drive.js), pelo Google Calendar (js/gcal.js) e pelo Gmail (js/gmail.js). Cada um pede só as próprias permissões.
    Android: GooglePlugin.java (conta do aparelho, renova sozinho). Site: Google Identity Services (o token dura ~1 h e só se renova com um toque).
    Quem usa define: SERVICO (nome para as mensagens), ESCOPOS, TOKEN_KEY e dicaEmail(). */
 const GoogleAuth = {
