@@ -5,6 +5,9 @@ rules_version = '2';
 //    - o gestor (dono) cria a equipe e vê todos os membros e pacotes de missões;
 //    - entrar exige o código de convite do link; cada membro só lê e grava o próprio resumo;
 //    - pacotes de missões: só o gestor cria, para um membro da equipe; o membro só lê os dele e marca "aceito".
+// 3) Caixa postal do Dito: canais/{canal}/caixas/{caixa} (js/caixa.js, docs/captura-externa.md)
+//    - o dono cria, liga, desliga e troca a chave; só ele lê a caixa e as mensagens;
+//    - quem tem a chave (o Dito, sem login) só DEIXA pedaços de mensagem, com a caixa ligada: não lê, não lista, não altera, não apaga.
 service cloud.firestore {
   match /databases/{database}/documents {
     function logado() { return request.auth != null; }
@@ -42,6 +45,32 @@ service cloud.firestore {
         allow update: if logado() && resource.data.para == request.auth.uid && membro()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aceitoEm']);
         allow delete: if gestor();
+      }
+    }
+
+    match /canais/{canal}/caixas/{cx} {
+      function caixa() { return get(/databases/$(database)/documents/canais/$(canal)/caixas/$(cx)).data; }
+      function minha() { return logado() && caixa().dono == request.auth.uid; }
+      function valida(d) {
+        return d.keys().hasOnly(['dono', 'chave', 'ligada', 'criadaEm']) && d.dono == request.auth.uid
+          && d.chave is string && d.chave.size() >= 40 && d.chave.size() <= 128 && d.ligada is bool;
+      }
+      // Um pedaço de mensagem: o nome do documento sai do id e do número do pedaço, então o mesmo pedaço não entra duas vezes
+      function pedaco(d, m) {
+        return d.keys().hasOnly(['chave', 'id', 'n', 'de', 'dados']) && d.keys().hasAll(['chave', 'id', 'n', 'de', 'dados'])
+          && d.id is string && d.id.matches('^[A-Za-z0-9_-]{1,64}$')
+          && d.n is int && d.de is int && d.n >= 0 && d.n < d.de && d.de <= 40 && m == d.id + '.' + string(d.n)
+          && d.dados is string && d.dados.size() > 0 && d.dados.size() <= 900000;
+      }
+
+      allow create: if logado() && canal in ['oficial', 'teste'] && valida(request.resource.data);
+      allow read, delete: if logado() && resource.data.dono == request.auth.uid;
+      allow update: if logado() && resource.data.dono == request.auth.uid && valida(request.resource.data);
+
+      match /mensagens/{m} {
+        allow create: if pedaco(request.resource.data, m) && caixa().ligada == true && request.resource.data.chave == caixa().chave;
+        allow read, delete: if minha();
+        allow update: if minha() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dev', 'devEm']);   // qual aparelho está recolhendo
       }
     }
   }

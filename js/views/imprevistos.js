@@ -68,7 +68,7 @@ const Occ = {
         <div class="oc-info" data-act="occEdit" data-id="${o.id}">
           <span class="oc-tag">${run ? '<i class="run-dot"></i>resolvendo agora' : 'imprevisto'}</span>
           <strong>${U.esc(o.title)}${H.demo(o)}</strong>
-          <small>${o.createdAt ? 'registrado ' + ha(o.createdAt) : U.fmtShort(o.date) + (o.time ? ' ' + o.time : '')}${o.responsible ? ' · ' + U.esc(o.responsible) : ''}${sch ? ` · ${sch.start} – ${sch.end}${run && o.scheduled.date === U.today() ? prazo(sch) : ''}` : ''}</small>
+          <small>${o.createdAt ? 'registrado ' + ha(o.createdAt) : U.fmtShort(o.date) + (o.time ? ' ' + o.time : '')}${o.responsible ? ' · ' + U.esc(o.responsible) : ''}${o.veio ? ' · via Dito' : ''}${sch ? ` · ${sch.start} – ${sch.end}${run && o.scheduled.date === U.today() ? prazo(sch) : ''}` : ''}</small>
         </div>
         <div class="oc-acoes">${run
           ? `<button class="oc-btn ghost" data-act="occStatus" data-id="${o.id}" data-s="pendente" aria-label="Pausar"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg></button><button class="oc-btn ok" data-act="occStatus" data-id="${o.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>`
@@ -112,10 +112,11 @@ const Occ = {
       { name: 'time', label: 'Horário', type: 'time', value: o.time, half: true },
       { name: 'description', label: 'Observação', type: 'textarea', rows: 2, value: obs, placeholder: 'Opcional' },
       { type: 'html', html: '<span class="tk-form-dica" hidden></span>' },
+      ...(o.veio ? [{ type: 'html', html: Pacote.origemHtml(o) }] : []),
     ];
     if (!isNew && OPEN(o.status)) fields.push({ name: 'tipo', label: 'Tipo', type: 'select', options: Capture.TIPOS, value: 'imprevisto', half: true });
     if (isNew) fields.push({ name: 'schedule', label: 'Encaixar na agenda depois de salvar', type: 'checkbox', value: scheduleAfter });
-    UI.form({
+    const m = UI.form({
       title: isNew ? 'Registrar imprevisto' : 'Editar imprevisto',
       fields,
       onSubmit(v) {
@@ -131,6 +132,7 @@ const Occ = {
         if (schedule) setTimeout(() => Agenda.scheduleDialog(target), 200);
       },
     });
+    if (o.veio && o.audioId) Pacote.montarOrigem(m, o);
   },
   syncBlock(o) {
     if (!o.scheduled) return;

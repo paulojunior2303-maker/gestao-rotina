@@ -32,6 +32,8 @@ const App = {
 
   parseHash() {
     const h = location.hash.replace(/^#\/?/, '');
+    // Captura que veio do WhatsApp pelo Dito (js/externa.js): sai do endereço na hora, para não repetir ao recarregar nem ficar no histórico
+    if (Externa.abrir(location.hash)) { try { history.replaceState(null, '', '#dashboard'); } catch (e) { /* endereço fica como está */ } this.route = 'dashboard'; this.params = {}; this.ui.gvId = null; return; }
     const [path, qs] = h.split('?');
     // Endereços antigos (agenda, semanal/mensal, reuniões, feedbacks…) caem na tela mais próxima. Agenda: a linha do tempo de Hoje, aberta
     if (['agenda', 'semanal', 'mensal'].includes(path)) {
@@ -223,7 +225,7 @@ const App = {
     if (Native.available()) {
       Reminders.initNative(); Updater.check(); Widget.agendar();
       const { App: CapApp } = Native.P();
-      if (CapApp && CapApp.getLaunchUrl) CapApp.getLaunchUrl().then(r => Widget.abrir(r && r.url)).catch(() => {});
+      if (CapApp && CapApp.getLaunchUrl) CapApp.getLaunchUrl().then(r => Native.abrirUrl(r && r.url)).catch(() => {});
     } else Reminders.webLoop();
     Drive.auto();
     Fire.init();

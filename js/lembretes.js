@@ -207,9 +207,9 @@ Object.assign(Reminders, {
     try { const p = await LN.checkPermissions(); rows.push([p.display === 'granted', 'Notificações permitidas', 'Notificações bloqueadas', 'lemPerm', 'Permitir']); } catch (e) { /* sem plugin */ }
     try { const x = await LN.checkExactNotificationSetting(); rows.push([x.exact_alarm === 'granted', 'Alarmes no horário exato', 'Alarmes exatos desligados: o aviso pode atrasar', 'lemExact', 'Ligar']); } catch (e) { /* Android antigo */ }
     let xiaomi = false;
-    try { const s = await Sis.status(); xiaomi = /xiaomi|redmi|poco/.test(s.fabricante); rows.push([s.bateriaLiberada, 'Bateria sem restrição', 'Economia de bateria pode bloquear os avisos', 'lemOpen', 'Liberar', 'bateria']); } catch (e) { /* sem plugin */ }
+    try { const s = await Sis.status(); xiaomi = /xiaomi|redmi|poco/.test(s.fabricante); rows.push([s.bateriaLiberada, 'Bateria sem restrição', 'Economia de bateria pode bloquear os avisos e parar uma gravação', 'lemOpen', 'Liberar', 'bateria']); } catch (e) { /* sem plugin */ }
     box.innerHTML = rows.map(([ok, yes, no, act, lbl, tela]) => `<div class="lem-row ${ok ? 'ok' : 'warn'}">${U.icon(ok ? 'check' : 'alert', 16)}<span>${ok ? yes : no}</span>${ok ? '' : `<button class="btn sm" data-act="${act}" ${tela ? `data-tela="${tela}"` : ''}>${lbl}</button>`}</div>`).join('')
-      + (xiaomi ? `<div class="lem-row info">${U.icon('info', 16)}<span>Celular Xiaomi: ative a <strong>Inicialização automática</strong> do FlowFire, senão o sistema impede os avisos com o app fechado.</span><button class="btn sm" data-act="lemOpen" data-tela="autostart">Abrir</button></div>` : '');
+      + (xiaomi ? `<div class="lem-row info">${U.icon('info', 16)}<span>Celular Xiaomi: ative a <strong>Inicialização automática</strong> do FlowFire, senão o sistema impede os avisos com o app fechado. Para gravar fora do app, deixe também a bateria <strong>Sem restrições</strong>.</span><button class="btn sm" data-act="lemOpen" data-tela="autostart">Abrir</button></div>` : '');
   },
 });
 

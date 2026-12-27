@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PrinterPlugin.class);
         registerPlugin(SistemaPlugin.class);
+        registerPlugin(GravacaoPlugin.class);
         registerPlugin(GooglePlugin.class);
         registerPlugin(CompartilharPlugin.class);
         registerPlugin(WidgetPlugin.class);

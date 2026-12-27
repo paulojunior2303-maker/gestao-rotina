@@ -47,7 +47,7 @@ e diga o que mudou e como testar no celular.
   - A **Agenda não é mais tela**: `#agenda`/`#semanal`/`#mensal` e os widgets abrem Hoje em Horários. Para abrir um dia, use sempre `Agenda.abrir(k)` (hoje → Hoje; outro dia → Tarefas → Mês).
   - Selo só no botão Hoje, e só quando a pessoa está em **outra** tela (`App.badge`: atrasadas + imprevistos abertos). Trocar de aba não tem animação (parecia lentidão). O "+" é o próprio `#fab`, no terceiro lugar da barra (`.bn-vao`). No computador, tudo no menu lateral; Tarefas em três colunas.
 - **Configurações num lugar só (auditoria; não voltar atrás)**: as telas Mais e Guia de uso acabaram (`#mais` e `#guia` abrem Configurações). Uma lista de linhas **todas recolhidas** (`dob`), cada uma com o estado atual,
-  que abrem no lugar (`cfgAbre`, `App.ui.cfgOpen`; não redesenha a tela): **Geral** (nome, tema, empresa), **Cópia de segurança** (`#cfg-dados`), **Lembretes**, **Google Calendar**; depois "Outros ajustes" (IA, Jornada, Rotina, Categorias, Prioridades, Equipe) e **Como funciona**.
+  que abrem no lugar (`cfgAbre`, `App.ui.cfgOpen`; não redesenha a tela): **Geral** (nome, tema, empresa), **Cópia de segurança** (`#cfg-dados`), **Lembretes**, **Google Calendar**, **Captura pelo WhatsApp (Dito)**; depois "Outros ajustes" (IA, Jornada, Rotina, Categorias, Prioridades, Equipe) e **Como funciona**.
   - Cópia de segurança é uma decisão só: **Automática**, na conta Google (Conta FlowFire, `#cfg-conta`), ou **Manual** (`#cfg-manual`: arquivo e Drive, `#cfg-drive`). Mais "Voltar atrás" (cópias do aparelho), código em texto, exemplos e apagar tudo.
   - `cfgJump({ id })` abre a linha certa e vai até a parte (conta e drive moram em `dados`). Caminhos escritos na tela: "Configurações → Leitura por IA (Gemini)", sem citar "Outros ajustes".
   - **Como funciona** (`Guide.html`): uma página curta (até 10 itens). Mudou um gesto ou nome? Atualizar ali. O resto do ensino é a frase das telas vazias (`H.vazio`). Testes: `tests/ajustes.test.js`.
@@ -103,6 +103,21 @@ e diga o que mudou e como testar no celular.
   Na pilha mista, a parte gravada pela pessoa vai marcada (`p.meu`) para a IA não achar que é recado de outro. Já resolvidos ficam recolhidos em Gravações (`.gv-vozes`). Testes: `tests/voz.test.js`.
 - **Nome de quem usa o app** (`settings.usuario`; cartão "Como você se chama?" no fim de Hoje enquanto estiver vazio e Configurações → Geral): vai na saudação e em `IA.system`
   (quem fala na primeira pessoa nas gravações é essa pessoa). No relatório do dia, item do próprio usuário fica com `responsavel` vazio (agenda/tarefa dele); de outra pessoa, com o nome dela.
+- **Captura pelo WhatsApp via Dito** (`js/externa.js`, `Externa`; contrato em `docs/captura-externa.md`, exemplo em `exemplos/`): a pessoa manda ao Dito e ele devolve um **link** (`#capturar&t=…&id=…&em=…` no site,
+  `flowfire://capturar?…` no app) ou um **arquivo** JSON (`"flowfire": "captura"`, com texto, áudio e foto em base64), aberto por Anexar ou Compartilhar.
+  **Abrir nunca grava** (qualquer um monta um link): `Capture.externa` só preenche a folha do "+" (um texto) ou a pilha (o resto); quem salva é a pessoa. Não afrouxar.
+  `veio` = `{ via, id, em, texto }` na tarefa/compromisso/imprevisto/feedback e na gravação: selo "via Dito", origem com o texto original (`Pacote.origemHtml`) e trava de repetida pelo `id` (`Externa.achar`).
+  "Amanhã" conta do dia do envio (`Externa.ref` → `Capture.ler(…, ref)`). Tudo é lido como fala da própria pessoa (`meu`, `proprio` em `IA.recado`).
+  Interruptor `settings.capturaExterna` (sem valor = ligada; Configurações → Captura pelo WhatsApp (Dito)). Sem API paga e sem servidor. Testes: `tests/externa.test.js`.
+- **Caixa postal do Dito no Firebase** (`js/caixa.js`, `Caixa`; decisão do usuário em 26/12/2026; contrato em `docs/captura-externa.md`, remetente em `exemplos/mandar-caixa.mjs`): o Dito deixa a captura (mesmo JSON do arquivo, em pedaços)
+  em `canais/{canal}/caixas/{caixa}/mensagens/{id}.{n}` por REST, sem login, com uma chave longa; o app recolhe ao abrir e enquanto aberto (não com o app fechado). Só Firestore, plano grátis: Storage e Functions exigem o plano pago. **Não afrouxar**:
+  - `firestore.rules` parte 3: quem tem a chave só **cria**, com a caixa ligada; só o dono lê e apaga. As regras são publicadas pelo usuário no console do Firebase, nunca por aqui.
+  - A **chave** nunca entra em `S` (iria para o backup), no LocalStorage, na tela, num link ou no repositório; só em `Caixa.cx`, na memória, e em "Copiar os dados para o Dito".
+  - Ordem do `recolher`: reservar (transação, um aparelho só) → guardar no aparelho → apagar da nuvem. Gravação `cx-<id>`; o mesmo `id` não volta, nem depois de excluído (`jaVeio`).
+  - **Nada entra calado**: vira gravação com itens para aprovar (texto curto é lido sem IA, `Caixa.lerSimples`), com uma linha em Hoje (`Caixa.linhaHoje`) enquanto houver o que revisar. Defeituosa não é apagada sozinha.
+  - Desligar (`cxOn`) recusa novas e segura as pendentes; sem internet vale na hora neste aparelho (`ff-caixa-quer`) e sobe depois. `Caixa.simular` só existe no teste.
+  Testes: `tests/caixa.test.js` (nuvem simulada) e `tests/regras/caixa.test.mjs` (regras e biblioteca reais, à parte do `run.sh`).
+- **Foto na pilha** (`Gravador.ehFoto`, parte com `foto: true`, `IA.lerFoto`): Anexar, Compartilhar e a captura do Dito aceitam foto; fica guardada com os áudios e a IA copia o que está escrito nela.
 - **Reunião, feedback e relatório entram pelo "+" → Falar, sem escolher tipo** (`IA.recado` com `voz` devolve `natureza` e `pessoa`; só vale para uma gravação falada sozinha, nunca para pilha, áudio recebido, `g.decidido` ou item já aprovado).
   `Voz.entender` → `Gravador.resumir` troca `g.tipo` e refaz pelo caminho certo (ata/feedback/relatório). O tipo deduzido fica com `g.palpite`: `vincular` **não registra** reunião nem feedback até a pessoa confirmar
   ("Lido como… Está certo / Mudar", `Gravador.tipoHtml`/`confirmar`; aprovar um item também confirma). `Gravador.descrever` ("Tipo e detalhes") troca entre os quatro tipos. `Gravador.pedido(g)` = falado e ainda lido como pedido.
@@ -198,8 +213,14 @@ e diga o que mudou e como testar no celular.
   sugestões (`Tasks.livresDica`). (3) **Rápidas** (`Tasks.rapida`: pendente, até 15 min, média/baixa, de hoje, sem horário) ficam juntas no fim de "Sem horário", com a marca "rápida", e **tarefa grande** (`Tasks.grande`: 1 h ou mais e alta/urgente) ganha a marca `.tk-grande` na lista.
   Testes no fim de `tests/melhorias.test.js`.
 - **Marcar reunião/compromisso/feedback sem gravar**: escrevendo no "+" (`Capture.tipo`); os formulários completos (`Events.form`, `FB.form`) abrem ao editar.
-- **Gravação com tela bloqueada (Android)**: `GravacaoService.java` (serviço em primeiro plano tipo microfone + wake lock parcial, aviso fixo "FlowFire está gravando"),
-  ligado por `Sistema.gravando({ ligada })` a partir de `Recorder.keepScreen` (vale para o `Gravador` e o `Recorder`). Só liga com a permissão do microfone já dada.
+- **Gravação fora do app (Android; pedido do usuário, depois de a notificação ficar presa no 1.1.38; não voltar atrás)**: no APK quem grava é o **serviço** (`GravacaoService.java`), não a tela.
+  Sair do app, trocar de app, apagar a tela ou tirar dos recentes não para; a notificação tem o tempo e **Pausar, Continuar e Encerrar**, e o toque abre `flowfire://gravacao` (`Gravador.abrirUrl`).
+  - **A notificação nunca mente**: é desenhada só pelo serviço, a partir do estado real; some com ele. Causa antiga: a tela era destruída (com ela o microfone) e o serviço ficava. Microfone tomado por ligação ou outro app: ela diz (`mudo`).
+  - **O áudio nunca se perde**: `GravacaoArquivo.java` escreve AAC em blocos (ADTS) em `no_backup/gravacoes`, que se lê mesmo cortado no meio. `Gravador.trazer` busca em partes de 10 min para o IndexedDB e **só depois** manda `apagar`.
+    Android matou o app: aviso "A gravação parou" (o serviço religa só para isso; o microfone não volta sozinho, o Android proíbe) e, ao abrir, `Gravador.sincronizar` recolhe o que havia (`g.parouAs`).
+  - A tela só acompanha (evento `estado`, `Gravador.acompanhar`) e, aberta de novo, reassume a gravação (`assumir`). `g.nativa` marca essas gravações. "Voltar" gravando só minimiza (`js/native.js`). Limite de 8 h.
+  - No navegador continua o `MediaRecorder` da página, também com Pausar. Os formulários antigos de reunião e feedback (`Recorder`, IA ao vivo) ainda gravam na tela: `Sistema.gravando` liga o serviço no modo `TELA`, sem botões, que termina com a tela.
+  - Testes: `tests/gravacao-fundo.test.js` (serviço simulado) e `tests/android/gravacao.js` (emulador, botões de verdade, processo morto no meio).
 - **Tarefa com horário x rotina**: tarefa aberta com `dueTime` + `dur` ocupa o horário (`Cal.ocupados`, `Cal.batem`): a Agenda mostra "Conflito" e o aviso `.ag-bate`,
   o aviso do "+" diz que bate, e `Replan.plan` trata essas tarefas como horário fixo (a rotina desvia). Testes: `tests/melhorias.test.js`.
 - **Rodada de correções da simulação** (lista aprovada pelo usuário; sobre o PR #10):

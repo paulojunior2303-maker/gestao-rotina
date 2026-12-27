@@ -111,7 +111,7 @@ const check = (c, m) => { if (c) { pass++; console.log('  ok -', m); } else { fa
   // Instalação nova: só uma atividade de exemplo na rotina; "Limpar rotina" deixa em branco
   await go('config');
   check((await st()).routine.length === 1, 'instalação nova: rotina com uma atividade de exemplo só');
-  check(await p.locator('.cfg-lista > .cfg-dob').count() === 4 && await p.locator('#cfg-outros .cfg-dob').count() === 7 && await p.locator('.cfg-dob-c:visible').count() === 0, 'Configurações: 4 linhas principais e 7 em "Outros ajustes", todas recolhidas');
+  check(await p.locator('.cfg-lista > .cfg-dob').count() === 5 && await p.locator('#cfg-outros .cfg-dob').count() === 7 && await p.locator('.cfg-dob-c:visible').count() === 0, 'Configurações: 5 linhas principais e 7 em "Outros ajustes", todas recolhidas');
   await tap('#cfg-rotina [data-act=cfgAbre]');
   check(await p.locator('#cfg-rotina table').isVisible() && await p.locator('.cfg-dob-c:visible').count() === 1, 'tocar na linha abre só aquele ajuste');
   await tap('[data-act=rtClear]'); await tap(`${M} [data-yes]`);

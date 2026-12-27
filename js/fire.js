@@ -99,6 +99,15 @@ const Fire = {
         del: p => F.deleteDoc(F.doc(db, ...p)),
         onQuery: (p, w, cb, err) => F.onSnapshot(w ? F.query(F.collection(db, ...p), F.where(w[0], '==', w[1])) : F.collection(db, ...p),
           snap => { const out = []; snap.forEach(x => out.push({ id: x.id, ...x.data() })); cb(out); }, err),
+        // Caixa postal (js/caixa.js): só o que o servidor confirmou (a lista da memória pode vir vazia). O campo "id" da mensagem vira id_
+        ouvir: (p, w, cb, err) => F.onSnapshot(w ? F.query(F.collection(db, ...p), F.where(w[0], '==', w[1])) : F.collection(db, ...p), { includeMetadataChanges: true },
+          snap => { if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return; const out = []; snap.forEach(x => out.push({ ...x.data(), id_: x.data().id, id: x.id })); cb(out); }, err),
+        // Um aparelho por vez: true se a mensagem ficou reservada para este (dev)
+        reservar: (p, dev, prazo) => F.runTransaction(db, async t => {
+          const r = F.doc(db, ...p), x = await t.get(r); if (!x.exists()) return false;
+          const d = x.data(); if (d.dev && d.dev !== dev && Date.now() - (d.devEm || 0) < prazo) return false;
+          t.update(r, { dev, devEm: Date.now() }); return true;
+        }),
       },
     };
     return this.api;
@@ -254,7 +263,7 @@ const Fire = {
       : 'Conta ligada, mas não consegui ler o Google Drive agora. Se você usou o app em outro aparelho, entre na conta nele também.', leu ? 'ok' : 'warn');
   },
   /* Fica ouvindo a nuvem; o que mudou aqui enquanto conectava sobe agora */
-  ligar() { this.listen(); this.setState('on'); if (this.pendente) this.schedule(); },
+  ligar() { this.listen(); this.setState('on'); Caixa.ligar(); if (this.pendente) this.schedule(); },
   ask(remoteAt) {
     const localAt = (S.meta && S.meta.updatedAt) || 0, fmt = t => t ? new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'sem data';
     return new Promise(res => {
@@ -276,6 +285,7 @@ const Fire = {
     });
   },
   detach() {
+    Caixa.parar();
     if (this.unsub) { try { this.unsub(); } catch (e) { /* ok */ } }
     this.unsub = null; this.ger++; this.enviando = null; this.denovo = false; this.last = {}; this.voo = {};
     clearTimeout(this.timer); clearTimeout(this.tentarEm); clearTimeout(this.lentoEm); this.lento = false;
@@ -326,7 +336,7 @@ const Fire = {
       if (!this._authUnsub) { this.setState('loading'); await this.start(); }
       else if (!this.user) return;
       else if (!this.unsub) await this.attach();
-      else await this.push();
+      else { Caixa.retomar(); await this.push(); }
     } catch (e) { this.fail(e); }
   },
   listen() {
