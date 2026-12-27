@@ -1646,6 +1646,17 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 .cx-sim { margin-top: 14px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); }
 .cx-sim p { margin: 0 0 8px; }
 
+/* Gmail (js/gmail.js): propostas a partir dos e-mails */
+.gm-de { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.gm-de small .ic { vertical-align: -2px; color: var(--accent); }
+.gm-de summary, .gm-viu > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--accent); }
+.gm-de p { margin: 0 0 6px; }
+.gm-de .pre { max-height: 260px; overflow: auto; padding: 10px 12px; border-radius: 11px; background: var(--surface-2); }
+.gm-de .link { display: inline-flex; align-items: center; min-height: 44px; }
+.gm-regras { margin: 0 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.gm-fonte { margin-top: 14px; }
+.gm-rev .rl-ac .btn.sm { min-height: 44px; }
+
 </style>
 </head>
 <body>
@@ -1761,6 +1772,7 @@ const U = (() => {
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     flag: '<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14.5h4"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4.5 4"/>',
@@ -3533,7 +3545,7 @@ const IAUI = {
 </script>
   <script>/* js/google.js */
 'use strict';
-/* Autorização do Google, usada pelo Drive (js/drive.js) e pelo Google Calendar (js/gcal.js). Cada um pede só as próprias permissões.
+/* Autorização do Google, usada pelo Drive (js/drive.js), pelo Google Calendar (js/gcal.js) e pelo Gmail (js/gmail.js). Cada um pede só as próprias permissões.
    Android: GooglePlugin.java (conta do aparelho, renova sozinho). Site: Google Identity Services (o token dura ~1 h e só se renova com um toque).
    Quem usa define: SERVICO (nome para as mensagens), ESCOPOS, TOKEN_KEY e dicaEmail(). */
 const GoogleAuth = {
@@ -4717,6 +4729,509 @@ Object.assign(Actions, {
 });
 
 </script>
+  <script>/* js/emails.js */
+'use strict';
+/* Leitor de e-mails: decide, no próprio aparelho e sem IA, quais e-mails viram ação (boleto, prazo, entrega, confirmação, convite com data).
+   Só contas e texto: quem busca no Google, guarda e mostra é o Gmail (js/gmail.js).
+   Regras: na dúvida entre "é ação" e "é propaganda", fica de fora; dia que não está escrito nunca é inventado (vai em "pergunta");
+   cada item leva o trecho do e-mail de onde saiu. E-mail é texto de estranhos: nada daqui vira HTML nem link. */
+const Emails = {
+  MAX_LER: 8000, MAX_GUARDA: 1500,
+
+  /* ---------- Do formato da API do Gmail para { id, thread, em, de, assunto, texto, ics, lista } ---------- */
+  bytes(d) { const b = atob(String(d || '').replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; },
+  cab(p, nome) { return ((p.headers || []).find(h => String(h.name).toLowerCase() === nome) || {}).value || ''; },
+  corpo(p) {
+    const c = (/charset="?([\w.:-]+)/i.exec(this.cab(p, 'content-type')) || [])[1] || 'utf-8', u = this.bytes((p.body || {}).data);
+    try { return new TextDecoder(c).decode(u); } catch (e) { return new TextDecoder().decode(u); }
+  },
+  /* anexo(id): busca um .ics que o Gmail manda à parte */
+  async abrir(m, anexo) {
+    const p = m.payload || {}, partes = [], anda = x => { partes.push(x); (x.parts || []).forEach(anda); }; anda(p);
+    const texto = tipo => partes.filter(x => x.mimeType === tipo && !x.filename && (x.body || {}).data).map(x => this.corpo(x)).join('\n');
+    const puro = texto('text/plain').trim(), html = texto('text/html');
+    const ic = partes.find(x => /^(text\/calendar|application\/ics)$/.test(x.mimeType || '') || /\.ics$/i.test(x.filename || ''));
+    let ics = ''; if (ic) ics = (ic.body || {}).data ? this.corpo(ic) : ic.body && ic.body.attachmentId ? this.corpo({ ...ic, body: await anexo(ic.body.attachmentId) }) : '';
+    return { id: String(m.id), thread: String(m.threadId || m.id), em: Number(m.internalDate) || 0, de: this.remetente(this.cab(p, 'from')), assunto: this.linha(this.cab(p, 'subject')),
+      texto: this.limpo(html && puro.length < 40 ? this.doHtml(html) : puro), ics, lista: !!(this.cab(p, 'list-unsubscribe') || this.cab(p, 'list-id')) };
+  },
+  linha(s) { return String(s || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ').replace(/\s+/g, ' ').trim(); },
+  remetente(s) {
+    s = this.linha(s); const m = /^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/.exec(s), end = (m ? m[2] : s).toLowerCase();
+    return { nome: ((m && m[1].replace(/^["']|["']$/g, '').trim()) || end.split('@')[0]).slice(0, 80), end: end.slice(0, 120) };
+  },
+  /* DOMParser não carrega imagem nem roda script: o HTML do e-mail só vira texto */
+  doHtml(h) {
+    const d = new DOMParser().parseFromString(h, 'text/html');
+    d.querySelectorAll('style, script, head, title, [hidden]').forEach(e => e.remove());
+    d.querySelectorAll('br, p, div, tr, li, h1, h2, h3, h4, table').forEach(e => e.append('\n'));
+    d.querySelectorAll('td, th').forEach(e => e.append(' '));
+    return (d.body && d.body.textContent) || '';
+  },
+  /* Sem caracteres invisíveis e sem a conversa antiga citada embaixo da resposta */
+  limpo(t) {
+    t = String(t || '').normalize('NFC').replace(/\r/g, '').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad\u034f]/g, '').replace(/[\t\u00a0]/g, ' ');
+    const corte = t.search(/^\s*Em .{5,120}\n?.{0,80} escreveu:\s*$/m); if (corte > 0) t = t.slice(0, corte);
+    return t.split('\n').map(l => l.replace(/ +/g, ' ').trim()).filter((l, i, a) => !l.startsWith('>') && (l || a[i - 1])).join('\n').trim().slice(0, this.MAX_LER);
+  },
+
+  /* ---------- Datas ---------- */
+  norm(s) { return String(s || '').split('').map(c => Capture.norm(c)[0] || ' ').join(''); },   // letra a letra: a posição continua a mesma do original
+  MES: { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 },
+  valida(y, m, d) { return m >= 1 && m <= 12 && d >= 1 && d <= new Date(y, m, 0).getDate() ? `${y}-${U.pad(m)}-${U.pad(d)}` : ''; },
+  /* Todas as datas escritas numa linha (já em letras simples): [{ data, i, f }]. base = dia em que o e-mail chegou */
+  datas(n, base) {
+    const out = [], poe = (m, data) => { if (data && !out.some(o => m.index < o.f && m.index + m[0].length > o.i)) out.push({ data, i: m.index, f: m.index + m[0].length }); };
+    const ano = (y, mo, d) => {
+      if (y) return this.valida(+y < 100 ? 2000 + +y : +y, mo, d);
+      const a = +base.slice(0, 4), k = this.valida(a, mo, d) || this.valida(a + 1, mo, d);
+      return k && U.diffDays(k, base) > 60 ? this.valida(a + 1, mo, d) : k;   // "vence 05/01", num e-mail de dezembro, é o do ano que vem
+    };
+    for (const m of n.matchAll(/(?<![\d/.,-])(\d{4})-(\d{2})-(\d{2})(?!\d)/g)) poe(m, this.valida(+m[1], +m[2], +m[3]));
+    for (const m of n.matchAll(/(?<![\d/.,-])(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?![\d/])/g)) poe(m, ano(m[4], +m[3], +m[1]));
+    for (const m of n.matchAll(/(?<![\d/.,-])(\d{1,2})\/(\d{1,2})(?![\d/])/g)) poe(m, ano('', +m[2], +m[1]));
+    for (const m of n.matchAll(/(?<![\d/.,-])(\d{1,2})[ºo°]? ?(?:de |\/|-)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?:eiro|ereiro|co|il|o|ho|osto|embro|ubro)?\b\.?(?:,? ?(?:de |\/|-)?(20\d{2}))?/g)) poe(m, ano(m[3], this.MES[m[2]], +m[1]));
+    for (const m of n.matchAll(/\b(depois de amanha|amanha|hoje)\b/g)) poe(m, U.addDays(base, { hoje: 0, amanha: 1 }[m[1]] ?? 2));
+    for (const m of n.matchAll(/\b(?:em|daqui a|dentro de) (?:ate )?(\d{1,2}) dias?( uteis| util)?\b/g)) { let k = base; if (m[2]) for (let i = 0; i < +m[1]; i++) { do k = U.addDays(k, 1); while ([0, 6].includes(U.weekday(k))); } else k = U.addDays(base, +m[1]); poe(m, k); }
+    for (const m of n.matchAll(/\b(?:(?:n[ao]|ate(?: [ao])?|nest[ae]|ness[ae]|est[ae]|para|pra|proxim[ao]) )?(segunda|terca|quarta|quinta|sexta|sabado|domingo)(-feira| feira)?\b(?! via)/g)) {
+      if (!m[2] && !/ /.test(m[0])) continue;   // "segunda" sozinha costuma ser número de ordem
+      let k = U.addDays(base, 1); while (U.weekday(k) !== Capture.WD.indexOf(m[1])) k = U.addDays(k, 1); poe(m, k);
+    }
+    return out.sort((a, b) => a.i - b.i);
+  },
+  hora(n) { const m = /(?<![\d:/.,])([01]?\d|2[0-3])(?::([0-5]\d)(?::00)?(?![\d:])| ?h(?:rs?|s|oras?)?(?: ?([0-5]\d))?\b)/.exec(n); return m ? { hora: `${U.pad(+m[1])}:${m[2] || m[3] || '00'}`, i: m.index } : null; },
+  /* A data mais perto de uma das palavras: na mesma linha ou, quando a palavra é um rótulo ("Vencimento"), numa das duas linhas seguintes */
+  perto(ls, re, base, vale = () => true) {
+    for (let i = 0; i < ls.length; i++) {
+      const m = re.exec(ls[i].n); if (!m || !vale(ls[i].n)) continue;
+      const aqui = this.datas(ls[i].n, base);
+      if (aqui.length) { const p = m.index + m[0].length, d = aqui.slice().sort((a, b) => (a.f <= m.index ? 1000 : 0) + Math.abs(a.i - p) - (b.f <= m.index ? 1000 : 0) - Math.abs(b.i - p))[0]; return { data: d.data, linha: i, trecho: ls[i].o, n: ls[i].n }; }
+      if (ls[i].n.length > 60) continue;
+      for (let j = i + 1; j <= i + 2 && j < ls.length && ls[j].n.length <= 60; j++) { const d = this.datas(ls[j].n, base)[0]; if (d) return { data: d.data, linha: j, trecho: ls.slice(i, j + 1).map(l => l.o).join(' '), n: ls[j].n }; }
+    }
+    return null;
+  },
+
+  /* ---------- Convite (.ics) ---------- */
+  convite(ics) {
+    const l = String(ics).replace(/\r/g, '').replace(/\n[ \t]/g, '').split('\n'), ev = l.slice(l.indexOf('BEGIN:VEVENT') + 1, l.indexOf('END:VEVENT'));
+    if (!l.includes('BEGIN:VEVENT')) return null;
+    const campo = (x, nome) => { const s = x.find(y => y.startsWith(nome + ':') || y.startsWith(nome + ';')); if (!s) return null; const m = /^[^:"]*(?:"[^"]*"[^:"]*)*:/.exec(s); return m ? { par: m[0], v: s.slice(m[0].length) } : null; };
+    const tx = c => c ? this.linha(c.v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1')) : '';
+    const quando = c => {
+      const m = c && /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{2}(Z)?)?$/.exec(c.v.trim()); if (!m) return null;
+      if (!m[4]) return { data: `${m[1]}-${m[2]}-${m[3]}`, hora: '' };
+      const parede = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]), tz = (/TZID="?([^":;]+)/.exec(c.par) || [])[1]; let t = parede, certo = true;
+      if (!m[6]) {   // horário no fuso do convite: descobre a diferença para o horário universal
+        try { const f = new Intl.DateTimeFormat('en-US', { timeZone: tz || undefined, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+          for (let i = 0; i < 2; i++) { const p = Object.fromEntries(f.formatToParts(new Date(t)).map(x => [x.type, +x.value])); t += parede - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute); }
+        } catch (e) { certo = false; t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime(); }
+      }
+      const d = new Date(t); return { data: U.key(d), hora: `${U.pad(d.getHours())}:${U.pad(d.getMinutes())}`, t, certo };
+    };
+    const ini = quando(campo(ev, 'DTSTART')), fim = quando(campo(ev, 'DTEND')); if (!ini) return null;
+    return { metodo: tx(campo(l, 'METHOD')).toUpperCase(), cancelado: /^CANCEL/.test(tx(campo(ev, 'STATUS')).toUpperCase()), uid: tx(campo(ev, 'UID')), titulo: tx(campo(ev, 'SUMMARY')), local: tx(campo(ev, 'LOCATION')).slice(0, 200), ...ini,
+      dur: ini.t && fim && fim.t > ini.t ? Math.min(1440, Math.round((fim.t - ini.t) / 60000)) : 0, repete: !!campo(ev, 'RRULE') };
+  },
+
+  /* ---------- O que é ação ---------- */
+  PROMO: /\b\d{1,2} ?% (?:off|de desconto)|\b(?:cupom|cupons|ofertas?|promocao|promocoes|promocional|black friday|frete gratis|cashback|ultimas (?:horas|unidades)|aproveite|imperdivel|liquidacao|sorteio|newsletter|compre (?:ja|agora)|assine (?:ja|agora))\b/,
+  SENHA: /\bcodigo de (?:verificacao|seguranca|acesso|confirmacao)|\b(?:redefin|recuper|alter|troc)\w* (?:d?[ae] |sua |de )*senha|\bconfirme (?:o )?seu (?:e-?mail|endereco|cadastro)|\bnovo (?:login|acesso|dispositivo)|\balerta de seguranca/,
+  CONTA: /\b(boleto|fatura|mensalidade|parcela|conta de (?:luz|agua|energia|gas|telefone|internet)|iptu|ipva|cobranca|aluguel|condominio|anuidade|licenciamento|das mei|guia de pagamento)\b/,
+  VENCE: /\b(?:venc\w*|pag(?:ar|ue|amento|avel) ate|data limite|a pagar ate)\b/,
+  PAGO: /\b(?:recebemos (?:o )?(?:seu )?pagamento|pagamento (?:foi )?(?:confirmado|recebido|aprovado|efetuado|realizado|agendado)|comprovante|recibo|debito automatico|fatura paga|foi pag[oa])\b/,
+  PACOTE: /\b(?:entrega|encomenda|pedido|pacote|remessa|retirada)\b/,
+  CHEGA: /\b(?:previs\w+|chega\w*|sera entregue|entrega (?:prevista|estimada|agendada|programada|ate|em|no dia)|receb(?:a|era) (?:em|ate|no|hoje|amanha)|retir(?:e|ar|ada))\b/,
+  ENTREGUE: /\b(?:foi entregue|entrega realizada|pedido entregue|entregue (?:com sucesso|em|a)|ja foi retirad[oa])\b/,
+  MARCADO: /\b(?:consulta|exame|agendamento|agendad[oa]|horario marcado|marcad[oa] para|reserva|check-?in|voo|embarque|visita|vistoria|reuniao|entrevista|audiencia|sessao|atendimento|videochamada|call)\b/,
+  CONFIRMAR: /\bconfirm(?:e|ar|em) (?:a |o |sua |seu |se )*(?:presenca|participacao|recebimento|disponibilidade|horario|agendamento|consulta|visita|entrega|vai|pode|podera)|\baguard(?:o|amos) (?:a )?(?:sua )?confirmacao|\bprecis(?:o|amos) (?:da|de) (?:sua )?confirmacao|\bpode(?:ria)? confirmar\b/,
+  PRAZO: /\b(?:prazo|data limite|expira\w*|vence\w*|encerra\w*|termina\w*|(?:respond|envi|entreg|mand|devolv|assin|preench|regulariz|renov)\w* (?:\S+ ){0,8}ate)\b/,
+  PEDE: /\b(?:preciso|precisamos|poderia|pode me|podem|consegue|consegues|por favor|favor|nao esquec\w+|lembre|envie|mande|entregue|responda)\b/,
+
+  /* { id, thread, … } → proposta, { cancela: uid } (convite cancelado) ou null (não é ação). marcado = a pessoa pôs o marcador FlowFire no e-mail */
+  ler(m, { marcado = false } = {}) {
+    const chegou = m.em ? U.key(new Date(m.em)) : U.today(), t = U.today(), robo = m.lista || /(?:no-?reply|nao-?responda|donotreply|mailer|newsletter|marketing|notific)/.test(m.de.end);
+    const assunto = this.linha(m.assunto).replace(/^(?:(?:re|res|enc|fwd?|fw)\s*:\s*)+/i, '').replace(/^(?:\[[^\]]{1,30}\]\s*)+(?=\S)/, '').replace(/[\p{Extended_Pictographic}\ufe0f]/gu, '').replace(/\s+/g, ' ').trim();
+    const nome = (s, max = 90) => { s = s || 'E-mail sem assunto'; s = s.length > max ? s.slice(0, max - 1).trim() + '…' : s; return s[0].toUpperCase() + s.slice(1); };
+    const ass = this.norm(assunto), ls = [assunto, ...m.texto.split('\n').flatMap(l => l.split(/(?<=[.!?;])\s+(?=[\p{Lu}\d])/u))].map(o => o.trim()).filter(Boolean).map(o => ({ o, n: this.norm(o) }));
+    const tudo = ls.map(l => l.n).join('\n'), cond = n => /\b(?:caso|se) (?:voce )?(?:ja|tenha)\b|\bdesconsidere\b/.test(n), diz = re => ls.some(l => re.test(l.n) && !cond(l.n));
+    const item = (tipo, titulo, o = {}) => ({ tipo: 'tarefa', data: '', hora: '', duracao: 0, observacao: '', pergunta: '', ...o, especie: tipo, titulo: nome(titulo), trecho: this.linha(o.trecho || assunto || m.texto).slice(0, 240) });
+    const fecha = i => i && ({ ...i, mail: { id: m.id, thread: m.thread, em: m.em, de: m.de, assunto: m.assunto.slice(0, 200), texto: m.texto.slice(0, this.MAX_GUARDA) } });
+    const futuro = d => d && d.data >= t;
+
+    // 1. Convite de verdade (arquivo de calendário). Resposta de quem foi convidado não é ação
+    const c = m.ics && this.convite(m.ics);
+    if (c) {
+      if (c.metodo === 'CANCEL' || c.cancelado) return { cancela: c.uid };
+      if (c.metodo === 'REPLY' || c.metodo === 'COUNTER' || !futuro(c)) return null;
+      return fecha(item('convite', c.titulo || assunto, { tipo: 'compromisso', data: c.data, hora: c.hora, duracao: c.dur, uid: c.uid, observacao: c.local ? `Local: ${c.local}` : '', trecho: assunto,
+        pergunta: [c.certo === false ? 'Não reconheci o fuso do convite: confira o horário.' : '', c.repete ? 'Este convite se repete: aqui entra só esta data.' : ''].filter(Boolean).join(' ') }));
+    }
+    const solto = () => marcado ? (() => { const d = this.perto(ls, /./, chegou); return fecha(item('marcado', assunto, { data: futuro(d) ? d.data : '', trecho: d && d.trecho, pergunta: futuro(d) ? '' : 'Não achei um dia neste e-mail.' })); })() : null;
+    if (this.SENHA.test(ass) || (robo && this.PROMO.test(ass))) return solto();
+
+    // 2. Conta a pagar
+    const conta = this.CONTA.exec(ass) || this.CONTA.exec(tudo);
+    if (conta && !diz(this.PAGO)) {
+      const d = this.perto(ls, this.VENCE, chegou, n => !cond(n)), v = /r\$ ?(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/.exec(tudo);
+      const noAssunto = this.CONTA.test(ass);
+      if ((d && d.data >= U.addDays(t, -30)) || (!d && noAssunto && (v || /\b(?:anexo|disponivel|chegou|segue)\b/.test(tudo)))) return fecha(item('conta', `Pagar ${conta[1] === 'das mei' ? 'DAS MEI' : /^ip/.test(conta[1]) ? conta[1].toUpperCase() : this.comAcento(ls, conta[1])}: ${m.de.nome}`, {
+        data: d ? d.data : '', valor: v ? v[1] : '', observacao: v ? `Valor: R$ ${v[1]}` : '', trecho: d && d.trecho, pergunta: d ? '' : 'Não achei o vencimento no e-mail.' }));
+    }
+    const promo = robo && this.PROMO.test(tudo);
+
+    // 3. Entrega ou retirada
+    if (this.PACOTE.test(tudo) && !diz(this.ENTREGUE) && !promo) {
+      const d = this.perto(ls, this.CHEGA, chegou), saiu = /\bsaiu para (?:a )?entrega\b/.test(tudo) && chegou === t, ret = d && /\bretir/.test(this.norm(d.trecho));
+      if (futuro(d) || saiu) return fecha(item('entrega', `${ret ? 'Retirar pedido' : 'Receber entrega'}: ${m.de.nome}`, { data: saiu && !futuro(d) ? t : d.data, trecho: futuro(d) ? d.trecho : (ls.find(l => /saiu para/.test(l.n)) || {}).o }));
+    }
+    if (promo) return solto();
+
+    // 4. Horário marcado (consulta, visita, reunião…): precisa do dia e da hora escritos juntos
+    const pede = this.CONFIRMAR.test(tudo), firme = !m.lista || /\b(?:agendad|marcad|confirmad|sua (?:consulta|reserva|visita|entrevista)|seu (?:exame|voo|horario|agendamento|atendimento))/.test(tudo);
+    if (this.MARCADO.test(tudo) && firme && !/\bcancelad[oa]\b/.test(ass)) {
+      for (let i = 0; i < ls.length; i++) {
+        const d = this.datas(ls[i].n, chegou).find(futuro); if (!d) continue;
+        const h = this.hora(ls[i].n.slice(d.f)) || (ls[i + 1] && ls[i + 1].n.length <= 60 && this.hora(ls[i + 1].n)); if (!h) continue;
+        const viz = ls.slice(Math.max(0, i - 2), i + 2).map(l => l.n).join('\n'); if (!this.MARCADO.test(viz) && !this.MARCADO.test(ass)) continue;
+        if (/\bate(?: [ao]s?)?(?: dia)? ?$/.test(ls[i].n.slice(0, d.i))) continue;   // "até sexta às 18h" é prazo
+        return fecha(item('horario', assunto, { tipo: 'compromisso', data: d.data, hora: h.hora, trecho: ls[i].o + (this.hora(ls[i].n.slice(d.f)) ? '' : ' ' + ls[i + 1].o), pergunta: pede ? 'O e-mail pede para você confirmar.' : '' }));
+      }
+    }
+    // 5. Pedem uma confirmação
+    if (pede && !m.lista) { const l = ls.find(x => this.CONFIRMAR.test(x.n)), d = this.datas(l.n, chegou).find(futuro); return fecha(item('confirmar', `Confirmar: ${assunto}`, { data: d ? d.data : '', trecho: l.o, pergunta: d ? '' : 'O e-mail não diz até quando.' })); }
+
+    // 6. Prazo escrito, ou pedido de uma pessoa com dia
+    let d = this.perto(ls, m.lista ? /\b(?:prazo|data limite|expira\w*|vence\w*)\b/ : this.PRAZO, chegou, n => !cond(n));
+    if (!futuro(d) && !robo) { const l = ls.find(x => (this.PEDE.test(x.n) || /\bate (?:o |a )?(?:dia )?$/.test(x.n.slice(0, (this.datas(x.n, chegou)[0] || { i: 0 }).i))) && this.datas(x.n, chegou).some(futuro)); d = l ? { data: this.datas(l.n, chegou).find(futuro).data, trecho: l.o, n: l.n } : null; }
+    if (futuro(d)) { const h = this.hora(d.n); return fecha(item('prazo', assunto, { data: d.data, trecho: d.trecho, observacao: h && h.hora !== '23:59' ? `Horário escrito no e-mail: ${h.hora}` : '' })); }
+    return solto();
+  },
+  /* A palavra como está escrita no e-mail ("cobrança", não "cobranca") */
+  comAcento(ls, p) { for (const l of ls) { const i = l.n.indexOf(p); if (i >= 0) return l.o.slice(i, i + p.length).toLowerCase(); } return p; },
+};
+
+</script>
+  <script>/* js/gmail.js */
+'use strict';
+/* Gmail, só leitura: os e-mails recentes que viram ação aparecem para revisar, um a um. O resto fica no Gmail, sem lista nem contagem aqui.
+   - Permissão gmail.readonly: não envia, não apaga, não marca como lido. A ligação vale por aparelho (localStorage), como a do Google Calendar.
+   - Quem decide o que é ação é js/emails.js, neste aparelho e SEM IA: o conteúdo dos e-mails não vai para o Gemini, a conta, o backup nem as cópias.
+     As propostas ficam em ITENS (localStorage). Só o que a pessoa aprova entra em S, com a origem: remetente, assunto e o número do e-mail (link para o original).
+   - NADA entra em Hoje, Tarefas ou calendário sem aprovação. A revisão usa as mesmas peças do Pacote (Gmail.g() faz as vezes da gravação).
+   - Já decidido não volta, em aparelho nenhum: aprovar e descartar guardam só um número embaralhado (gm-…) em S.meta.apagados, que a conta já soma
+     entre aparelhos e esquece em 60 dias. Quem manda é essa lista: o que a tela mostra sai dela.
+   - Site de teste: js/gmail-simulado.js (só no build --teste) troca o Google por uma caixa de e-mails inventados. */
+const Gmail = {
+  ...GoogleAuth,
+  SERVICO: 'Gmail',
+  ESCOPOS: ['https://www.googleapis.com/auth/gmail.readonly'],
+  API: 'https://gmail.googleapis.com/gmail/v1/users/me',
+  KEY: 'ff-gmail' + CANAL_SUF,
+  TOKEN_KEY: 'ff-gmail-token' + CANAL_SUF,
+  ITENS: 'ff-gmail-itens' + CANAL_SUF,
+  MARCADOR: 'FlowFire',
+  FONTES: { entrada: 'Caixa de entrada, últimos 7 dias', marcador: 'Só o que eu marcar com “FlowFire”' },
+  MAX: 200,            // e-mails por leitura
+  GUARDA: 30,          // dias que uma proposta e os números já lidos ficam guardados
+  REGRA: 1,            // mudou o leitor (js/emails.js)? Aumente: relê os e-mails recentes
+  state: 'off',        // off | syncing | ok | needs-auth | offline | error
+  erro: '', rodando: null, timer: null, falhas: 0, ultima: 0, m: null,
+
+  supported() { return Drive.supported(); },
+  info() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
+  setInfo(o) { try { localStorage.setItem(this.KEY, JSON.stringify({ ...this.info(), ...o })); } catch (e) { /* sem armazenamento */ } },
+  ligado() { return this.supported() && !!this.info().on; },
+  fonte() { return this.FONTES[this.info().fonte] ? this.info().fonte : 'entrada'; },
+  dicaEmail() { return this.info().email || (Fire.user && Fire.user.email) || ''; },
+
+  /* ---------- Propostas guardadas neste aparelho ---------- */
+  dados() { if (!this._d) { try { this._d = JSON.parse(localStorage.getItem(this.ITENS)); } catch (e) { /* recomeça */ } if (!this._d || !Array.isArray(this._d.itens)) this._d = { itens: [], vistos: {} }; } return this._d; },
+  guardar() { try { localStorage.setItem(this.ITENS, JSON.stringify(this.dados())); } catch (e) { /* memória cheia: o espaço é dos dados do app; relê na próxima vez */ } },
+  lapides() { return (S.meta || {}).apagados || {}; },
+  decidido(i) { const a = this.lapides(); return !i.volta && i.chaves.some(k => a[k]); },
+  decidir(l) { const a = (S.meta = S.meta || {}).apagados = this.lapides(), t = Date.now(); l.forEach(i => { delete i.volta; i.chaves.forEach(k => { a[k] = t; }); }); },
+  /* Desfeito aqui: volta para a revisão mesmo que outro aparelho ainda some o número antigo */
+  devolver(l) { const a = this.lapides(); l.forEach(i => { i.volta = true; i.chaves.forEach(k => { delete a[k]; }); }); },
+  /* Já está no app ou no Google Calendar que ele mostra? Mesmo dia, mesma hora (ou nenhuma) e nome parecido */
+  jaTem(i) {
+    if (!i.data || i.meu || i.volta) return '';
+    const pal = s => new Set(Capture.norm(s).split(/[^a-z0-9]+/).filter(w => w.length > 3 && !/^(?:para|pagar|receber|entrega|retirar|pedido|confirmar|fatura|boleto|reuniao|consulta|sobre|com)$/.test(w))), meu = pal(i.titulo);
+    const parece = (nome, hora) => { if (i.hora && hora && i.hora !== hora) return false; const o = pal(nome); if (!meu.size || !o.size) return Capture.norm(nome).trim() === Capture.norm(i.titulo).trim(); const c = [...meu].filter(w => o.has(w)).length; return c / Math.min(meu.size, o.size) >= (i.hora && i.hora === hora ? 0.5 : 0.75); };
+    const g = GCal.noDia(i.data).find(e => (i.uid && e.id.replace(/^g\d+-/, '') === i.uid.replace(/@google\.com$/, '')) || parece(e.titulo, e.time)); if (g) return 'no Google Calendar';
+    if (S.events.some(e => e.date === i.data && parece(e.title, e.time))) return 'no calendário';
+    return S.tasks.some(x => x.dueDate === i.data && x.status !== 'cancelada' && parece(x.title, x.dueTime)) ? 'em Tarefas' : '';
+  },
+  /* Entrega e compromisso de um dia que já passou não são mais ação; conta e prazo continuam, como atrasados */
+  passou(i) { return i.data && i.data < U.today() && (i.especie === 'entrega' || i.tipo === 'compromisso') && !i.meu; },
+  pendentes() { return !this.ligado() ? [] : this.dados().itens.filter(i => !this.decidido(i) && !this.passou(i) && !this.jaTem(i)); },
+  /* O que o Pacote precisa para revisar: a lista com a situação de cada item. aplicado/fora só valem se ainda estiverem na lista de decididos */
+  g() {
+    const itens = this.dados().itens;
+    itens.forEach(i => { if (!this.decidido(i)) { delete i.aplicado; delete i.fora; } });
+    return { id: 'gmail', mail: true, origem: 'texto', date: U.today(), time: U.nowTime(), partes: [], itens };
+  },
+  veio(i) { return { via: 'gmail', id: i.mail.id, item: i.id, em: i.mail.em ? new Date(i.mail.em).toISOString() : '', de: i.mail.de.nome, assunto: i.mail.assunto }; },
+  mudou() { this.guardar(); this.paint(); },
+
+  /* ---------- API ---------- */
+  semNet() { const e = new Error('Sem internet. O que já foi lido continua aqui; os novos chegam quando ela voltar.'); e.offline = true; return e; },
+  async api(path) {
+    let r;
+    try { r = await this.pedir(this.API + path); } catch (e) { throw e.needsAuth ? e : this.semNet(); }
+    if (r.ok) return r.json();
+    const d = (await r.json().catch(() => ({}))).error || {}, motivo = ((d.errors || [])[0] || {}).reason || '';
+    const e = new Error(motivo === 'accessNotConfigured' || /has not been used|is disabled/i.test(d.message || '') ? 'A Gmail API não está ativada no projeto do Google Cloud.'
+      : r.status === 429 || /rateLimit|quota/i.test(motivo) ? 'O Google pediu para esperar um pouco. Tenta de novo sozinho.'
+      : r.status === 403 ? 'O Google não deu permissão para ler os e-mails. Desligue e ligue de novo, com a caixa marcada.' : 'Gmail: ' + (d.message || r.status));
+    e.status = r.status; throw e;
+  },
+  busca() { return this.fonte() === 'marcador' ? `label:${this.MARCADOR} newer_than:${this.GUARDA}d` : 'in:inbox newer_than:7d -category:promotions -category:social -category:forums'; },
+
+  /* ---------- Ler ---------- */
+  sync({ interactive = false } = {}) {
+    if (!this.ligado()) return Promise.resolve();
+    if (this.rodando) return this.rodando;
+    clearTimeout(this.timer); this.ultima = Date.now();
+    return this.rodando = this.rodar(interactive).finally(() => { this.rodando = null; });
+  },
+  async rodar(interactive) {
+    const vez = this.info().vez, vale = () => this.ligado() && this.info().vez === vez;   // desligou ou trocou de fonte no meio: não guarda nada
+    this.setState('syncing');
+    try {
+      if (navigator.onLine === false) throw this.semNet();
+      await this.getToken(interactive);
+      const eu = String((await this.api('/profile')).emailAddress || ''); if (!vale()) return;
+      if (this.info().email && this.info().email !== eu) this._d = { itens: [], vistos: {} };   // outra conta Google
+      this.setInfo({ email: eu });
+      const antes = new Set(this.pendentes().map(i => i.id));
+      const cheio = await this.ler(vale); if (!vale()) return;
+      this.erro = ''; this.falhas = 0; this.setInfo({ em: Date.now(), cheio });
+      this.guardar(); this.setState('ok'); this.paint();
+      const novos = this.pendentes().filter(i => !antes.has(i.id)).length;
+      if (App.route === 'dashboard' && GCal.livre()) App.render();
+      if (interactive) UI.toast(novos ? `${U.plural(novos, 'e-mail pede', 'e-mails pedem')} uma ação sua.` : 'Nenhum e-mail novo pede ação.', 'ok', novos ? { label: 'Conferir', onClick: () => this.janela() } : undefined);
+    } catch (e) {
+      if (!vale()) return;
+      this.guardar(); this.erro = e.message; this.setState(e.needsAuth ? 'needs-auth' : e.offline ? 'offline' : 'error');
+      if (App.route === 'dashboard' && GCal.livre()) App.render();
+      if (interactive) UI.toast(e.message, 'error');
+      if (!e.needsAuth) this.timer = setTimeout(() => this.auto(true), Math.min(600000, 60000 * 2 ** this.falhas++));
+    }
+  },
+  /* Só os e-mails que ainda não foram lidos. true = havia mais do que cabe numa leitura */
+  async ler(vale) {
+    const d = this.dados(), limite = Date.now() - this.GUARDA * 86400000;
+    if (d.regra !== this.REGRA) { d.vistos = {}; d.regra = this.REGRA; }
+    for (const [id, em] of Object.entries(d.vistos)) if (em < limite) delete d.vistos[id];
+    d.itens = d.itens.filter(i => i.mail.em > limite);
+    const ids = []; let pg = '';
+    do { const r = await this.api(`/messages?maxResults=100&q=${encodeURIComponent(this.busca())}${pg ? '&pageToken=' + encodeURIComponent(pg) : ''}`); ids.push(...(r.messages || []).map(m => m.id)); pg = r.nextPageToken; } while (pg && ids.length < this.MAX);
+    const novos = ids.slice(0, this.MAX).filter(id => /^[\w-]+$/.test(id) && !d.vistos[id]), lidos = [];
+    const um = async () => {
+      for (let id; (id = novos.shift());) {
+        const m = await this.api(`/messages/${id}?format=full`).catch(e => { if (e.status === 404) return null; throw e; });
+        d.vistos[id] = Date.now(); if (!m) continue;
+        try { const x = await Emails.abrir(m, a => this.api(`/messages/${id}/attachments/${encodeURIComponent(a)}`)), r = Emails.ler(x, { marcado: this.fonte() === 'marcador' }); if (r) lidos.push({ r, em: x.em }); }
+        catch (e) { if (e.needsAuth || e.offline || e.status) { delete d.vistos[id]; throw e; } console.warn('E-mail ilegível', e.message); }
+      }
+    };
+    try { const l = await Promise.allSettled([um(), um(), um(), um()]), ruim = l.find(x => x.status === 'rejected'); if (ruim) throw ruim.reason; }
+    finally { if (vale()) lidos.sort((a, b) => a.em - b.em).forEach(x => this.entrar(x.r)); }   // caiu no meio: o que já foi lido vale
+    return !!pg || ids.length > this.MAX;
+  },
+  chave(...p) { return 'gm-' + Fire.hash(p.join('|')).replace(':', '-'); },
+  /* Uma proposta por assunto: outra mensagem da mesma conversa, ou o segundo aviso da mesma conta, não vira item novo */
+  entrar(r) {
+    const d = this.dados();
+    if (r.cancela) { d.itens = d.itens.filter(i => i.uid !== r.cancela || this.decidido(i)); return; }
+    const i = { ...r, id: U.uid(), sel: true, situacao: 'futuro', responsavel: '', repete: '', dias: [], trechos: [{ texto: r.trecho, rotulo: '' }] }; delete i.trecho;
+    i.chaves = [this.chave('c', r.mail.thread, r.data)];
+    if (r.especie === 'conta' && r.data && r.valor) i.chaves.push(this.chave('v', r.mail.de.end.split('@')[1], r.data, r.valor));
+    if (r.uid) i.chaves.push(this.chave('u', r.uid, r.data, r.hora));
+    const igual = d.itens.find(o => o.mail.id === r.mail.id || o.chaves.some(k => i.chaves.includes(k)));
+    // Mudou o dia na mesma conversa: vale a mensagem mais nova, a não ser que a pessoa já tenha mexido na proposta
+    const conversa = d.itens.filter(o => o.mail.thread === r.mail.thread && o !== igual), velho = conversa.some(o => o.mail.em > r.mail.em);
+    if (!velho) d.itens = d.itens.filter(o => !conversa.includes(o) || this.decidido(o) || o.meu || o.volta);
+    if (igual || velho || this.decidido(i)) return;
+    if (d.itens.some(o => o.mail.thread === r.mail.thread)) i.pergunta = ['Você já tinha visto um e-mail desta conversa, com outro dia.', i.pergunta].filter(Boolean).join(' ');
+    d.itens.push(i);
+  },
+  /* Ao abrir, ao voltar para o app, quando a internet volta e a cada 10 min com o app aberto */
+  auto(ja) { if (this.ligado() && document.visibilityState === 'visible' && (ja === true || Date.now() - this.ultima > 300000)) this.sync(); },
+  init() {
+    if (!this.supported()) return;
+    this.auto(true);
+    setInterval(() => this.auto(), 600000);
+    document.addEventListener('visibilitychange', () => this.auto());
+    window.addEventListener('online', () => this.auto(this.state === 'offline'));
+  },
+
+  /* ---------- Ligar e desligar ---------- */
+  async ligar() {
+    try { await this.getToken(true); } catch (e) { return UI.toast(e.message, 'error'); }
+    this.setInfo({ on: true, vez: U.uid() });
+    await this.sync({ interactive: true });
+    App.render();
+  },
+  desligar() {
+    const n = this.pendentes().length;
+    UI.confirm(`Desligar o Gmail neste aparelho?<br><br>O app para de ler e apaga daqui ${n ? `${n > 1 ? `as <strong>${n} propostas</strong> que você não aprovou` : 'a <strong>proposta</strong> que você não aprovou'} e ` : ''}o texto dos e-mails. O que você aprovou continua no app, e no Gmail nada muda.`, () => { this.apagar(); UI.toast('Gmail desligado.'); }, { title: 'Desligar o Gmail', okLabel: 'Desligar' });
+  },
+  apagar() {
+    clearTimeout(this.timer); this.esquecerToken();
+    try { localStorage.removeItem(this.KEY); localStorage.removeItem(this.ITENS); } catch (e) { /* ok */ }
+    this._d = null; this.erro = ''; this.falhas = 0; this.ultima = 0; this.state = 'off'; if (this.m) this.m.close(); App.render();
+  },
+  trocarFonte(v) { this.setInfo({ fonte: v, vez: U.uid() }); this.dados().vistos = {}; this.guardar(); const antes = this.rodando; return Promise.resolve(antes).then(() => this.sync()); },
+
+  /* ---------- Revisão ---------- */
+  /* Linha em Hoje enquanto houver proposta; sem nenhuma, só aparece se faltar um toque (e um pedido do Google por vez) */
+  linhaHoje() {
+    const n = this.pendentes().length;
+    if (n) return `<button class="cx-linha" data-act="gmVer">${U.icon('mail', 18)}<span><strong>${U.plural(n, 'e-mail pede', 'e-mails pedem')} ação</strong><small>Confira antes de entrar na agenda</small></span>${U.icon('right', 16)}</button>`;
+    return this.state === 'needs-auth' && !GCal.aviso() ? `<div class="gc-aviso">${U.icon('mail', 16)}<span>O Google pede um toque para continuar lendo o Gmail.</span><button class="btn sm ghost" data-act="gmSync">Continuar</button></div>` : '';
+  },
+  janela(tudo) {
+    if (this.m) this.m.close();
+    const m = UI.modal({ title: 'E-mails que pedem ação', body: '<div class="gm-rev"></div>', onClose: () => { if (this.m === m) this.m = null; } });
+    m.setFooter(''); m.tudo = !!tudo; this.m = m; this.paint();
+  },
+  paint() {
+    const m = this.m; if (!m) return;
+    const g = this.g(), p = this.pendentes(), box = m.el.querySelector('.gm-rev'), lista = l => `<ul class="rl-list">${l.join('')}</ul>`;
+    if (!p.length && !m.tudo) return m.close();   // tudo resolvido
+    const viu = g.itens.filter(i => !p.includes(i)).sort((a, b) => b.mail.em - a.mail.em).map(i => {
+      if (i.aplicado) return this.existe(i) ? Pacote.itemHtml(i, g) : '';
+      if (this.decidido(i)) return i.fora ? Pacote.itemHtml(i, g) : '';   // decidido em outro aparelho: aqui não há o que mostrar
+      const onde = this.jaTem(i); return onde ? `<li class="rl-it off"><div class="rl-main"><span>${U.esc(i.titulo)}</span><small>já está ${onde}</small></div><div class="rl-ac"><button class="btn sm ghost" data-act="gmMostrar" data-it="${i.id}" aria-label="Mostrar mesmo assim: ${U.esc(i.titulo)}">Mostrar</button></div></li>` : '';
+    }).filter(Boolean);
+    const h = `${p.length ? `<p class="muted small">Nada foi anotado ainda. Confira e aprove um por um.</p>${lista(p.sort((a, b) => (a.data || '9').localeCompare(b.data || '9') || b.mail.em - a.mail.em).map(i => Pacote.itemHtml(i, g)))}` : '<p class="muted small">Nenhum e-mail pede ação agora.</p>'}
+      ${viu.length ? `<details class="gm-viu" ${m.tudo ? 'open' : ''}><summary>Já resolvidos (${viu.length})</summary>${lista(viu)}</details>` : ''}`;
+    if (m.h === h) return;
+    const abertos = new Set([...box.querySelectorAll('details[open][data-k]')].map(d => d.dataset.k)); m.h = h; box.innerHTML = h;
+    box.querySelectorAll('details[data-k]').forEach(d => { d.open = abertos.has(d.dataset.k); });
+  },
+  existe(i) { return [S.tasks, S.events, S.occurrences].some(l => l.some(x => x.veio && x.veio.item === i.id)); },
+  link(id) { return /^[\w-]+$/.test(id || '') ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(this.info().email || '')}#all/${id}` : ''; },
+  linkHtml(id) { const u = this.info().sim ? '' : this.link(id); return u ? `<a class="link" target="_blank" rel="noopener" href="${U.esc(u)}">Abrir no Gmail</a>` : ''; },
+  /* Embaixo de cada proposta: quem mandou (com o endereço: é o que denuncia golpe) e o e-mail como chegou */
+  deHtml(i) {
+    const m = i.mail, d = new Date(m.em);
+    return `<div class="gm-de"><small>${U.icon('mail', 13)} Veio do Gmail, de <strong>${U.esc(m.de.nome)}</strong> (${U.esc(m.de.end)}), ${U.key(d) === U.today() ? 'hoje' : U.fmtShort(U.key(d))} às ${U.pad(d.getHours())}:${U.pad(d.getMinutes())}</small>
+      ${i.especie === 'conta' && !i.aplicado ? '<small>Confira se conhece esse endereço antes de pagar.</small>' : ''}
+      <details data-k="${i.id}"><summary>Ver o e-mail</summary><p><strong>${U.esc(m.assunto || 'Sem assunto')}</strong></p><p class="pre">${U.esc(m.texto || '(sem texto)')}${m.texto.length >= Emails.MAX_GUARDA ? '…' : ''}</p>${this.linkHtml(m.id)}</details></div>`;
+  },
+
+  /* ---------- Configurações ---------- */
+  setState(s) {
+    this.state = s;
+    const el = document.getElementById('gm-st'); if (el) el.innerHTML = this.statusHtml();
+    if (s !== 'syncing' && App.route === 'config' && GCal.livre()) App.render();
+  },
+  texto() {
+    const i = this.info();
+    if (this.state === 'syncing') return 'Lendo…';
+    if (this.state === 'needs-auth') return 'O Google pede um toque para continuar: use Ler agora.';
+    if (this.state === 'offline' || this.state === 'error') return this.erro;
+    return i.em ? `Lido em ${U.fmtDateTime(new Date(i.em).toISOString())}${i.cheio ? `. Havia muitos: li os ${this.MAX} mais recentes` : ''}` : 'Ainda não lido';
+  },
+  statusHtml() { return `<span class="dot-${{ error: 'err', ok: 'ok' }[this.state] || 'wait'}"></span> ${U.esc(this.texto())}`; },
+  section(dob) {
+    if (!this.supported()) return '';
+    const on = this.ligado(), n = this.pendentes().length;
+    return dob(!on ? 'Desligado' : `Ligado${n ? `, ${n} para conferir` : ''}`)('gmail', 'Gmail', 'Mostra só os e-mails que pedem uma ação: conta a pagar, prazo, entrega, confirmação e convite com data. O resto continua no Gmail.', (on ? `
+      ${this.info().email ? `<p class="small">${U.esc(this.info().email)}</p>` : ''}
+      <p id="gm-st" role="status">${this.statusHtml()}</p>
+      <div class="row-actions wrap"><button class="btn" data-act="gmSync">${U.icon('undo', 15)} Ler agora</button><button class="btn ghost" data-act="gmVer" data-tudo="1">Ver o que foi lido</button><button class="btn ghost danger-text" data-act="gmDesligar">Desligar</button></div>
+      <div class="field gm-fonte"><label for="gm-fonte">Ler</label><select id="gm-fonte" data-change="gmFonte">${UI.opts(Object.entries(this.FONTES), this.fonte())}</select>
+        <small class="hint">${this.fonte() === 'marcador' ? 'No Gmail, crie um marcador com o nome FlowFire e ponha nos e-mails que quer ver aqui. Todos eles aparecem para revisar.' : 'Promoções, Social e Fóruns ficam de fora.'}</small></div>
+      <p class="muted small">Lê ao abrir o app e enquanto ele estiver aberto. Sem internet, o que já foi lido continua aqui.</p>` : `
+      <ul class="gm-regras small"><li><strong>Só lê.</strong> Não envia, não apaga e não marca como lido.</li><li><strong>Nada entra sozinho.</strong> Você aprova, edita ou descarta cada um.</li>
+        <li><strong>Lido neste aparelho, sem IA.</strong> Para a sua conta FlowFire vai só o que você aprovar, com o remetente e o assunto.</li></ul>
+      <p class="muted small">A permissão do Google vale para o Gmail inteiro, porque não existe uma menor que mostre o texto. O FlowFire busca só a caixa de entrada dos últimos 7 dias, sem Promoções, Social e Fóruns; ligado, dá para limitar a um marcador.</p>
+      <div class="row-actions wrap"><button class="btn primary" data-act="gmLigar">${U.icon('mail', 15)} Ligar ao Gmail</button></div>`)
+      + `<p class="muted small">Desligar apaga daqui o que não foi aprovado. Para tirar também a permissão, abra as <a class="link" target="_blank" rel="noopener" href="https://myaccount.google.com/connections">conexões da sua conta Google</a>: isso desliga junto o Drive e o Google Calendar do FlowFire.</p>${this.simular ? this.simular() : ''}`);
+  },
+};
+
+Object.assign(Actions, {
+  gmLigar() { return Gmail.ligar(); },
+  gmDesligar() { Gmail.desligar(); },
+  gmSync() { return Gmail.sync({ interactive: true }); },
+  gmVer({ tudo }) { Gmail.janela(tudo); },
+  gmFonte(_, el) { const v = el.value; el.blur(); return Gmail.trocarFonte(v).then(() => { if (App.route === 'config') App.render(); }); },
+  gmMostrar({ it }) { const i = Gmail.dados().itens.find(x => x.id === it); if (i) { i.volta = true; Gmail.mudou(); App.render(); } },
+});
+
+</script>
+  <script>/* js/gmail-simulado.js */
+'use strict';
+/* SÓ NO SITE E NO APK DE TESTE (build.py --teste; o app oficial não leva este arquivo): uma caixa de e-mails inventados no lugar do Gmail.
+   Responde no mesmo formato da API do Google; daí em diante o caminho é o mesmo (js/emails.js, js/gmail.js, revisão). Pula a internet, a permissão e a conta. */
+const GmailSimulado = {
+  KEY: 'ff-gmail-sim' + CANAL_SUF,
+  st() { try { return JSON.parse(localStorage.getItem(this.KEY)) || {}; } catch (e) { return {}; } },
+  set(o) { try { localStorage.setItem(this.KEY, JSON.stringify({ ...this.st(), ...o })); } catch (e) { /* sem armazenamento */ } },
+  b64(t) { return btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, '-').replace(/\//g, '_'); },
+  /* Doze e-mails para começar: seis pedem ação, seis não. "Chegar mais um" traz os extras, na ordem */
+  caixa() {
+    const s = this.st(), hoje = s.dia || U.today(), d = n => { const [y, m, x] = U.addDays(hoje, n).split('-'); return `${x}/${m}/${y}`; }, z = n => U.addDays(hoje, n).replace(/-/g, '');
+    const E = (id, de, assunto, texto, o = {}) => ({ id: 'sim' + id, thread: 'simt' + (o.conversa || id), de, assunto, texto, ...o });
+    const base = [
+      E(1, 'Luz Clara Energia <faturas@luzclara.exemplo>', 'Sua fatura chegou', `Olá!\nSua conta de luz já está disponível.\nVencimento\n${d(5)}\nValor: R$ 187,45\nCaso já tenha pago, desconsidere.`, { lista: 1 }),
+      E(2, 'Carla Nunes <carla@cliente.exemplo>', 'Relatório da vistoria', `Bom dia,\nPode me enviar o relatório da vistoria até ${d(2)}?\nObrigada, Carla`),
+      E(3, 'Loja Ferramenta Boa <pedidos@ferramentaboa.exemplo>', 'Seu pedido está a caminho', `Pedido 4471 enviado.\nPrevisão de entrega: ${d(3)}.`, { lista: 1 }),
+      E(4, 'Clínica Bem Estar <agenda@bemestar.exemplo>', 'Consulta agendada', `Sua consulta está agendada para ${d(4)} às 14h30.\nPor favor, confirme sua presença respondendo este e-mail.`),
+      E(5, 'Rafael Lima <rafael@parceiro.exemplo>', 'Convite: Alinhamento da obra', 'Rafael convidou você.', { ics: `BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:sim-5@exemplo\r\nSUMMARY:Alinhamento da obra\r\nLOCATION:Sala 2\r\nDTSTART:${z(1)}T100000\r\nDTEND:${z(1)}T110000\r\nEND:VEVENT\r\nEND:VCALENDAR` }),
+      E(6, 'Marina Prado <marina@fornecedor.exemplo>', 'Orçamento das câmeras', 'Oi! Segue o orçamento que você pediu.\nAguardo sua confirmação para separar o material.'),
+      E(7, 'Super Ofertas <promo@superofertas.exemplo>', 'Só hoje: 40% OFF em tudo', `Aproveite! Cupom válido até ${d(1)}.`, { lista: 1 }),
+      E(8, 'Banco Exemplo <aviso@banco.exemplo>', 'Pagamento confirmado', `Recebemos seu pagamento do boleto com vencimento em ${d(0)}. Obrigado.`),
+      E(9, 'Conta Exemplo <no-reply@conta.exemplo>', 'Código de verificação', `Seu código é 482913. Ele expira hoje às 23h.`),
+      E(10, 'Jornal do Setor <news@jornal.exemplo>', 'As notícias da semana', 'O mercado de segurança eletrônica cresceu. Leia a matéria completa no site.', { lista: 1 }),
+      E(11, 'Loja Ferramenta Boa <pedidos@ferramentaboa.exemplo>', 'Pedido entregue', 'Seu pedido 4390 foi entregue. Avalie sua compra.', { lista: 1 }),
+      E(12, 'Paula Dias <paula@equipe.exemplo>', 'Re: fotos da instalação', 'Recebi, ficou ótimo. Valeu!'),
+    ];
+    const mais = [
+      E(13, 'Luz Clara Energia <faturas@luzclara.exemplo>', 'Lembrete: sua fatura vence em breve', `Vencimento: ${d(5)}. Valor: R$ 187,45.`, { lista: 1 }),   // a mesma conta: não repete
+      E(14, 'Carla Nunes <carla@cliente.exemplo>', 'Re: Relatório da vistoria', `Pode mandar até ${d(6)}, sem pressa.`, { conversa: 2 }),   // mudou o dia na mesma conversa
+      E(15, 'Condomínio Jardim <adm@jardim.exemplo>', 'Boleto do condomínio', `Segue o boleto. Vencimento em ${d(8)}. Valor R$ 640,00.`),
+    ];
+    return [...base, ...mais.slice(0, s.mais || 0)].map((m, n) => ({ ...m, em: Date.now() - (20 - n) * 60000 }));
+  },
+  mais: () => (GmailSimulado.st().mais || 0) < 3,
+  msg(m) {
+    const h = [['From', m.de], ['Subject', m.assunto], ...(m.lista ? [['List-Unsubscribe', '<mailto:sair@exemplo>']] : [])].map(([name, value]) => ({ name, value }));
+    const parte = (mimeType, t) => ({ mimeType, filename: '', headers: [{ name: 'Content-Type', value: mimeType + '; charset="UTF-8"' }], body: { data: this.b64(t) } });
+    return { id: m.id, threadId: m.thread, internalDate: String(m.em), payload: { mimeType: 'multipart/mixed', headers: h, body: {}, parts: [parte('text/plain', m.texto), ...(m.ics ? [parte('text/calendar', m.ics)] : [])] } };
+  },
+  async responder(path) {
+    await new Promise(r => setTimeout(r, 15));
+    const s = this.st(); if (s.semNet) throw Gmail.semNet();
+    if (path === '/profile') return { emailAddress: 'exemplo@gmail.exemplo' };
+    if (path.startsWith('/messages?')) return { messages: Gmail.fonte() === 'marcador' ? [{ id: 'sim12' }] : this.caixa().map(m => ({ id: m.id })) };
+    return this.msg(this.caixa().find(m => path.startsWith(`/messages/${m.id}?`)));
+  },
+};
+(() => {
+  const api = Gmail.api, token = Gmail.getToken, apagar = Gmail.apagar;
+  Gmail.api = function (p) { return this.info().sim ? GmailSimulado.responder(p) : api.call(this, p); };
+  Gmail.getToken = async function (i) { if (!this.info().sim) return token.call(this, i); if (GmailSimulado.st().vencida && !i) throw this.needsAuth(); GmailSimulado.set({ vencida: false }); return 'simulado'; };
+  Gmail.apagar = function () { GmailSimulado.set({ semNet: false, vencida: false }); apagar.call(this); };
+  Gmail.simular = function () {
+    const on = this.info().sim, s = GmailSimulado.st(), b = (a, t) => `<button class="btn sm" data-act="${a}">${t}</button>`;
+    return `<div class="cx-sim"><p class="small"><strong>Simular o Gmail</strong> (só no teste, sem conta: e-mails inventados)</p><div class="row-actions wrap">${on
+      ? `${GmailSimulado.mais() ? b('gmSimMais', 'Chegar mais um e-mail') : ''}${b('gmSimNet', s.semNet ? 'Voltar a internet' : 'Cortar a internet')}${b('gmSimVence', 'Vencer a autorização')}` : this.ligado() ? '<span class="muted small">Desligue o Gmail de verdade para simular.</span>' : b('gmSimLigar', 'Ligar com e-mails inventados')}</div></div>`;
+  };
+})();
+Object.assign(Actions, {
+  gmSimLigar() { GmailSimulado.set({ dia: U.today(), mais: 0, semNet: false, vencida: false }); Gmail.setInfo({ sim: true }); return Gmail.ligar(); },
+  async gmSimMais() { GmailSimulado.set({ mais: (GmailSimulado.st().mais || 0) + 1 }); await Gmail.sync({ interactive: true }); App.render(); },
+  async gmSimNet() { const v = !GmailSimulado.st().semNet; GmailSimulado.set({ semNet: v }); await Gmail.sync({ interactive: true }); App.render(); },
+  async gmSimVence() { GmailSimulado.set({ vencida: true }); await Gmail.sync(); App.render(); UI.toast('Autorização vencida (simulado). Veja como fica em Hoje.'); },
+});
+
+</script>
   <script>/* js/calendar.js */
 'use strict';
 /* Calendário do mês (Tarefas → Mês): planejar os próximos dias.
@@ -5060,7 +5575,7 @@ Views.dashboard = {
     const vazio = !painel && !temLista ? `<div class="vazio-menor">${H.vazio('Nada para hoje.', eu ? `Pode respirar, ${eu}.` : 'Dia livre.', nCaixa ? 'Se quiser adiantar algo, <button class="link" data-act="tkSemData">abra a Caixa de entrada</button> em Tarefas.' : 'Toque em <strong>+</strong> e escreva o que precisa fazer.')}</div>` : '';
     const lista = `${d.atr.length ? `<div class="hj-atr"><div class="tk-grp g-atrasadas">Atrasadas</div>${L(d.atr)}</div>` : ''}${hora}${d.sem.length ? `<div class="tk-grp g-sem">Sem horário</div>${L(d.sem)}` : ''}`;
     const on = !!App.ui.hjFeitas, soFeitas = d.foi.every(i => i.tipo === 'tarefa' || i.tipo === 'rotina');
-    return `<div class="hj">${painel}${Caixa.linhaHoje()}${vazio}${GCal.aviso()}${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}
+    return `<div class="hj">${painel}${Caixa.linhaHoje()}${Gmail.linhaHoje()}${vazio}${GCal.aviso()}${lista ? `<div class="task-list hj-lista">${lista}</div>` : ''}
       ${d.foi.length ? `<div class="hj-dobra"><button class="hj-dobra-b" data-act="hjDobra" data-k="hjFeitas" aria-expanded="${on}">${U.icon('check', 17)}<span><strong>${soFeitas ? 'Concluídas hoje' : 'Concluídas e já passadas'}</strong></span><b class="hj-n">${d.foi.length}</b>${U.icon(on ? 'up' : 'down', 16)}</button>${on ? `<div class="task-list">${L(d.foi)}</div>` : ''}</div>` : ''}
       ${S.occurrences.length ? `<a class="link hj-hist" href="#imprevistos">Histórico de imprevistos (${U.plural(S.occurrences.filter(o => !OPEN(o.status)).length, 'encerrado')})</a>` : ''}</div>`;
   },
@@ -5490,7 +6005,7 @@ const Occ = {
         <div class="oc-info" data-act="occEdit" data-id="${o.id}">
           <span class="oc-tag">${run ? '<i class="run-dot"></i>resolvendo agora' : 'imprevisto'}</span>
           <strong>${U.esc(o.title)}${H.demo(o)}</strong>
-          <small>${o.createdAt ? 'registrado ' + ha(o.createdAt) : U.fmtShort(o.date) + (o.time ? ' ' + o.time : '')}${o.responsible ? ' · ' + U.esc(o.responsible) : ''}${o.veio ? ' · via Dito' : ''}${sch ? ` · ${sch.start} – ${sch.end}${run && o.scheduled.date === U.today() ? prazo(sch) : ''}` : ''}</small>
+          <small>${o.createdAt ? 'registrado ' + ha(o.createdAt) : U.fmtShort(o.date) + (o.time ? ' ' + o.time : '')}${o.responsible ? ' · ' + U.esc(o.responsible) : ''}${o.veio ? ` · ${Externa.via(o.veio)}` : ''}${sch ? ` · ${sch.start} – ${sch.end}${run && o.scheduled.date === U.today() ? prazo(sch) : ''}` : ''}</small>
         </div>
         <div class="oc-acoes">${run
           ? `<button class="oc-btn ghost" data-act="occStatus" data-id="${o.id}" data-s="pendente" aria-label="Pausar"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg></button><button class="oc-btn ok" data-act="occStatus" data-id="${o.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>`
@@ -7027,16 +7542,16 @@ const Pacote = {
     if (i.situacao === 'feito') return [];
     const t = U.today(), x = this.campos(i, g), l = [], am = U.addDays(t, 1);
     if (i.pergunta) l.push({ msg: U.esc(i.pergunta), ops: [...(i.outraData && i.outraData !== i.data ? [[`Mudar para ${Capture.dia(i.outraData)}`, i.outraData]] : []), ...(i.diaIncerto && i.data ? [['Tirar o dia', '']] : [])] });
-    if (!x.dueDate) l.push({ msg: i.hora ? `Falou ${i.hora}, mas não o dia. Que dia?` : i.tipo === 'compromisso' ? 'Não falou o dia. Sem dia, vai como tarefa para a Caixa de entrada.' : 'Não falou o dia: vai para a Caixa de entrada.', ops: [['Hoje', t], ['Amanhã', am]] });
+    if (!x.dueDate) l.push({ msg: i.mail ? 'Sem dia, vai para a Caixa de entrada.' : i.hora ? `Falou ${i.hora}, mas não o dia. Que dia?` : i.tipo === 'compromisso' ? 'Não falou o dia. Sem dia, vai como tarefa para a Caixa de entrada.' : 'Não falou o dia: vai para a Caixa de entrada.', ops: [['Hoje', t], ['Amanhã', am]] });
     else if (x.dueDate < t || (x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin())) l.push({ msg: `${x.dueDate < t ? 'Esse dia' : 'Esse horário'} já passou: entra como atrasada.`, ops: [...(x.dueDate < t ? [['Hoje', t]] : []), ['Amanhã', am]] });
-    else if (i.tipo === 'compromisso' && !x.dueTime) l.push({ msg: 'Não falou o horário.', ops: [] });
+    else if (i.tipo === 'compromisso' && !x.dueTime) l.push({ msg: i.mail ? 'O e-mail não diz o horário.' : 'Não falou o horário.', ops: [] });
     if (i.trechos && !i.trechos.length && !i.meu) l.push({ msg: 'Não achei o trecho exato: confira nos originais.', ops: [] });
     return l;
   },
   itemHtml(i, g) {
     const ids = `data-id="${g.id}" data-it="${i.id}"`, nome = U.esc(i.titulo);
     const tre = (i.trechos || []).map(t => `<q>${U.esc(t.texto)}</q> <small>${U.esc(t.fonte ? this.rotulo(g, t.fonte) : t.rotulo || '')}</small>`);
-    const de = tre.length ? `<div class="rl-de">${tre.slice(0, 4).map(h => `<p>${h}</p>`).join('')}${tre.length > 4 ? `<details><summary>e mais ${U.plural(tre.length - 4, 'trecho')}</summary>${tre.slice(4).map(h => `<p>${h}</p>`).join('')}</details>` : ''}</div>` : '';
+    const de = (tre.length ? `<div class="rl-de">${tre.slice(0, 4).map(h => `<p>${h}</p>`).join('')}${tre.length > 4 ? `<details><summary>e mais ${U.plural(tre.length - 4, 'trecho')}</summary>${tre.slice(4).map(h => `<p>${h}</p>`).join('')}</details>` : ''}</div>` : '') + (i.mail ? Gmail.deHtml(i) : '');
     const cab = (extra = '') => `<strong>${nome}</strong><small>${extra}${this.TIPOS[i.aplicado ? i.aplicado.kind : this.tipoFinal(i, g)] || 'Tarefa'} · ${this.quando(i, g)}${i.responsavel ? ' · ' + U.esc(i.responsavel) : g.itens.some(o => o.responsavel) && i.situacao !== 'feito' ? ' · com você' : ''}</small>${i.observacao ? `<small class="rl-obs">Observação: ${U.esc(i.observacao)}</small>` : ''}`;
     if (i.aplicado) return `<li class="rl-it done"><div class="rl-main">${cab(`${U.icon('check', 13)} anotado ${this.FEITO[i.aplicado.kind] || ''} · `)}</div>${de}<div class="rl-ac"><button class="btn sm ghost" data-act="pcVoltar" ${ids} aria-label="Desfazer: ${nome}">Desfazer este</button></div></li>`;
     if (i.fora) return `<li class="rl-it off"><div class="rl-main"><s>${nome}</s><small>descartado</small></div><div class="rl-ac"><button class="btn sm ghost" data-act="pcFora" ${ids} aria-label="Trazer de volta: ${nome}">Trazer de volta</button></div></li>`;
@@ -7062,31 +7577,35 @@ const Pacote = {
       const feito = i.situacao === 'feito', id = U.uid(), x = this.campos(i, g), kind = this.tipoFinal(i, g), resp = i.responsavel || '';
       // Nada do que foi dito se perde: o que não tem campo próprio vai para a observação
       const obs = [i.observacao, i.hora && !x.dueDate && kind !== 'imprevisto' && !feito ? `Horário falado: ${i.hora}, sem dizer o dia.` : '', kind === 'compromisso' && i.duracao ? `Duração: ${U.fmtDur(i.duracao)}.` : ''].filter(Boolean).join('\n');
-      const liga = { audioId: g.id, audioItem: i.id, ...(g.veio ? { veio: Externa.marca(g.veio) } : {}) };
+      const liga = g.mail ? { veio: Gmail.veio(i) } : { audioId: g.id, audioItem: i.id, ...(g.veio ? { veio: Externa.marca(g.veio) } : {}) };
       if (kind === 'tarefa') S.tasks.push({ id, title: i.titulo, description: obs, category: g.tipo === 'feedback' ? 'equipe' : 'administrativo', priority: 'media', status: feito ? 'concluida' : 'pendente', responsible: resp, createdAt: now, completedAt: feito ? now : null, startDate: t, notes: '', ...(feito ? { dueDate: i.data || g.date, dueTime: '', dur: 0, repeat: '' } : x), ...liga });
       else if (kind === 'imprevisto') S.occurrences.push({ id, createdAt: now, scheduled: null, title: i.titulo, description: obs, priority: 'alta', status: feito ? 'concluida' : 'pendente', ...(feito ? { resolvedAt: now } : {}), date: feito ? (i.data || g.date) : g.date, time: i.hora || '', dueDate: feito ? '' : (i.data || ''), dueTime: '', responsible: resp, notes: '', ...liga });
       else S.events.push({ id, title: i.titulo, date: x.dueDate || i.data || g.date, time: i.hora || '', pautas: [], notes: obs, ...(resp ? { participantes: resp } : {}), ...liga });
       i.aplicado = { kind, id, date: kind === 'imprevisto' ? g.date : x.dueDate || (feito ? i.data || g.date : '') };
     });
+    if (g.mail) Gmail.decidir(itens);
   },
   /* Tira do app o que saiu destes itens (com as próximas ocorrências das repetidas). Os originais ficam e os itens voltam para a revisão */
   desfazer(g, itens) {
-    const ids = new Set(itens.filter(i => i.aplicado).flatMap(i => [i.id, i.aplicado.id])), fica = x => !(ids.has(x.id) || (x.audioId === g.id && ids.has(x.audioItem)));
+    const ids = new Set(itens.filter(i => i.aplicado).flatMap(i => [i.id, i.aplicado.id])), fica = x => !(ids.has(x.id) || (x.audioId === g.id && ids.has(x.audioItem)) || (g.mail && x.veio && ids.has(x.veio.item)));
     const saiu = S.occurrences.filter(o => !fica(o));
     S.tasks = S.tasks.filter(fica); S.events = S.events.filter(fica); S.occurrences = S.occurrences.filter(fica);
     saiu.forEach(o => { const d = o.scheduled && S.days[o.scheduled.date]; if (d) S.days[o.scheduled.date] = d.filter(b => b.id !== o.scheduled.blockId); });
     itens.forEach(i => { delete i.aplicado; });
+    if (g.mail) Gmail.devolver(itens);
   },
   /* Aprovou: diz onde ficou, com Desfazer; "Ver" leva ao lugar certo */
   aviso(g, itens) {
     const ids = itens.map(i => i.id), n = ids.length, um = itens[0], d = itens.map(i => i.aplicado.kind === 'tarefa' ? i.aplicado.date : i.aplicado.date || U.today()), todosSem = d.every(k => !k);
     const msg = n === 1 ? `Anotado: “${um.titulo}”. ${um.situacao === 'feito' ? 'Registrado como feito.' : um.aplicado.kind === 'imprevisto' ? 'Está nos imprevistos, em Hoje.' : d[0] ? `Fica para ${Capture.onde({ dueDate: d[0], dueTime: um.hora })}.` : 'Está na Caixa de entrada.'}`
       : `${n} itens anotados${todosSem ? ' na Caixa de entrada' : ''}.`;
-    UI.toast(msg, 'ok', { label: n === 1 ? 'Desfazer' : 'Desfazer pacote', feito: `Desfeito: ${n === 1 ? `“${um.titulo}” voltou` : `${n} itens voltaram`} para a revisão.`, onClick: () => { const h = Gravador.find(g.id); if (h) { Pacote.desfazer(h, h.itens.filter(i => ids.includes(i.id))); Pacote.salvar(); if (h.voz) Voz.janela(h.id); } } },
+    UI.toast(msg, 'ok', { label: n === 1 ? 'Desfazer' : 'Desfazer pacote', feito: `Desfeito: ${n === 1 ? `“${um.titulo}” voltou` : `${n} itens voltaram`} para a revisão.`, onClick: () => { const h = Pacote.de(g.id); if (h) { Pacote.desfazer(h, h.itens.filter(i => ids.includes(i.id))); Pacote.salvar(); if (h.voz) Voz.janela(h.id); } } },
       [{ label: 'Ver', on: false, onClick: () => { const k = d.filter(Boolean).sort().find(x => x >= U.today()) || ''; if (um.aplicado && um.aplicado.kind === 'imprevisto' && n === 1) App.go('dashboard'); else if (todosSem) Actions.tkSemData({}); else Agenda.abrir(k || U.today()); } }]);
   },
-  salvar() { commit(); Voz.paint(); },
-  achar(id, it) { const g = Gravador.find(id); return g ? [g, (g.itens || []).find(i => i.id === it)] : []; },
+  salvar() { commit(); Voz.paint(); Gmail.mudou(); },
+  /* A gravação de onde saíram os itens; 'gmail' = as propostas dos e-mails (js/gmail.js), que não são gravação */
+  de(id) { return id === 'gmail' ? Gmail.g() : Gravador.find(id); },
+  achar(id, it) { const g = this.de(id); return g ? [g, (g.itens || []).find(i => i.id === it)] : []; },
 
   editar(g, i) {
     const x = this.campos(i, g);
@@ -7159,7 +7678,7 @@ Object.assign(Actions, {
   pcTudo({ id }) { const g = Gravador.find(id); if (!g) return; const l = Pacote.marcados(g); if (!l.length) return; Pacote.aprovar(g, l); Pacote.salvar(); Pacote.aviso(g, l); },
   pcAprovar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; Pacote.aprovar(g, [i]); Pacote.salvar(); Pacote.aviso(g, [i]); },
   pcEditar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (i && !i.aplicado) Pacote.editar(g, i); },
-  pcFora({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; i.fora = !i.fora; Pacote.salvar(); if (Gravador.pedido(g) && i.fora && !Pacote.pendentes(g).length) UI.toast('Descartado. O áudio continua em Gravações.', 'ok', { label: 'Trazer de volta', onClick: () => { Actions.pcFora({ id, it }); Voz.janela(id); } }); },
+  pcFora({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; i.fora = !i.fora; if (g.mail) { Gmail[i.fora ? 'decidir' : 'devolver']([i]); Pacote.salvar(); return UI.toast(i.fora ? 'Descartado. Este e-mail não volta a aparecer.' : 'De volta para a revisão.', 'ok', i.fora ? { label: 'Desfazer descarte', feito: 'De volta para a revisão.', onClick: () => { const [h, j] = Pacote.achar(id, it); if (j) { j.fora = false; Gmail.devolver([j]); Pacote.salvar(); if (h && !Gmail.m) Gmail.janela(); } } } : undefined); } Pacote.salvar(); if (Gravador.pedido(g) && i.fora && !Pacote.pendentes(g).length) UI.toast('Descartado. O áudio continua em Gravações.', 'ok', { label: 'Trazer de volta', onClick: () => { Actions.pcFora({ id, it }); Voz.janela(id); } }); },
   pcDia({ id, it, d }) { const [, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; Object.assign(i, { data: d, pergunta: '', outraData: '', diaIncerto: false }); Pacote.salvar(); },
   pcVoltar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || !i.aplicado) return; Pacote.desfazer(g, [i]); Pacote.salvar(); UI.toast(`Desfeito: “${i.titulo}” voltou para a revisão.`); },
   pcDesfazer({ id }) {
@@ -7512,7 +8031,7 @@ const Tasks = {
     return [['', c.on ? `Padrão (${q})` : 'Padrão'], ...this.LEMBRETES];
   },
   detalhes(x) {
-    const l = [x.dur ? U.fmtDur(x.dur) : '', x.repeat ? this.repeatLabel(x.repeat, x.repeatDias).toLowerCase() : '', x.lembrete ? 'lembrete' : '', x.responsible || '', x.description || x.notes ? 'observação' : '', x.veio ? 'via Dito' : x.audioId ? 'de um áudio' : ''].filter(Boolean);
+    const l = [x.dur ? U.fmtDur(x.dur) : '', x.repeat ? this.repeatLabel(x.repeat, x.repeatDias).toLowerCase() : '', x.lembrete ? 'lembrete' : '', x.responsible || '', x.description || x.notes ? 'observação' : '', x.veio ? Externa.via(x.veio) : x.audioId ? 'de um áudio' : ''].filter(Boolean);
     return l.length ? `<small>${U.esc(l.join(' · '))}</small>` : '';
   },
   form(x, defaults = {}) {
@@ -7894,7 +8413,7 @@ Tasks.deslizar();
   <script>/* js/views/config.js */
 'use strict';
 /* Configurações: tudo o que não é do dia a dia, num lugar só (abre pela engrenagem do topo). Cada linha diz como está hoje e abre no lugar.
-   Geral · Cópia de segurança · Lembretes · Google Calendar, depois os outros ajustes e, no fim, "Como funciona". */
+   Geral · Cópia de segurança · Lembretes · Google Calendar · Gmail · WhatsApp, depois os outros ajustes e, no fim, "Como funciona". */
 Views.config = {
   title: 'Configurações', icon: 'settings', nav: 'Configurações',
   mount(root) {
@@ -7963,6 +8482,8 @@ Views.config = {
     ${Reminders.section(dob)}
 
     ${gcal}
+
+    ${Gmail.section(dob)}
 
     ${Cloud.available() ? '' : Externa.section(dob)}
     </div>
@@ -8166,6 +8687,7 @@ const Guide = {
     const l = (ic, t, x) => `<li>${U.icon(ic, 18)}<span><strong>${t}</strong>${x}</span></li>`;
     return `<ul class="como">
       ${l('plus', 'Capturar', 'Toque no + e escreva, fale ou anexe. Pode juntar vários áudios e textos: o app lê como uma conversa só, separa tarefa, reunião, imprevisto e feedback, e nada entra sem você aprovar. Do WhatsApp, use Compartilhar → FlowFire, ou mande ao Dito “anota no FlowFire: …”.')}
+      ${l('mail', 'Gmail', 'Ligado em Configurações, mostra em Hoje só os e-mails que pedem ação. Você aprova um por um.')}
       ${l('calendar', 'Hoje', 'O dia numa lista só, com as atrasadas no topo. O círculo conclui. Horários mostra os vãos livres, o intervalo e Ajustar horários.')}
       ${l('tasks', 'Tarefas', 'O que não é de hoje. O que ainda não tem dia fica na Caixa de entrada: deslize para a direita e vai para hoje, para a esquerda e vai para amanhã.')}
       ${l('right', 'Adiar', 'Deslize a tarefa para a esquerda e ela passa para o dia seguinte. Outro dia: ⋯ → Adiar para…')}
@@ -8789,14 +9311,15 @@ Object.assign(Actions, {
    e a pessoa toca em Salvar. Pilha, foto e áudio passam ainda pela leitura e pela revisão de sempre.
    veio = { via, id, em, texto }: vai na tarefa (ou compromisso, imprevisto, feedback) e na gravação; diz de onde veio e guarda o original. */
 const Externa = {
-  VIA: { dito: 'WhatsApp via Dito' },
+  VIA: { dito: 'WhatsApp via Dito', gmail: 'Gmail' },
   MAX_TEXTO: 4000, MAX_ITENS: 20, MAX_ARQ: 25 * 1024 * 1024,
 
   /* Ligada por padrão: não usa conta nem permissão e nada entra sem um toque em Salvar */
   ligada() { return S.settings.capturaExterna !== false; },
   nome(v) { return this.VIA[v && v.via] || 'fora do app'; },
   /* "Veio do WhatsApp via Dito, mandado em 25/12 às 21:40" */
-  frase(v) { const r = this.ref(v); return `Veio do ${this.nome(v)}${r ? `, mandado ${r.dia === U.today() ? 'hoje' : 'em ' + U.fmtShort(r.dia)} às ${U.fromMin(r.min)}` : ''}`; },
+  frase(v) { const r = this.ref(v); if (v.via === 'gmail') return `Veio do Gmail${v.de ? `, de ${v.de}` : ''}${r ? `, ${r.dia === U.today() ? 'hoje' : 'em ' + U.fmtShort(r.dia)} às ${U.fromMin(r.min)}` : ''}`; return `Veio do ${this.nome(v)}${r ? `, mandado ${r.dia === U.today() ? 'hoje' : 'em ' + U.fmtShort(r.dia)} às ${U.fromMin(r.min)}` : ''}`; },
+  via(v) { return v.via === 'gmail' ? 'do Gmail' : 'via Dito'; },
   /* Dia e minuto do envio: "amanhã" é contado a partir dele, não de quando o link foi aberto */
   ref(v) { const d = v && v.em ? new Date(v.em) : null; return d && !isNaN(d) ? { dia: U.key(d), min: d.getHours() * 60 + d.getMinutes() } : null; },
   marca(v, texto) { return { via: v.via, ...(v.id ? { id: v.id } : {}), ...(v.em ? { em: v.em } : {}), ...(texto ? { texto: String(texto).slice(0, this.MAX_TEXTO) } : {}) }; },
@@ -8869,9 +9392,12 @@ const Externa = {
   },
 
   /* ---------- Telas ---------- */
-  selo(x) { return x.veio ? `<span class="tk-veio">${U.icon('chat', 13)} via Dito</span>` : ''; },
+  selo(x) { return x.veio ? `<span class="tk-veio">${U.icon(x.veio.via === 'gmail' ? 'mail' : 'chat', 13)} ${this.via(x.veio)}</span>` : ''; },
   /* Quadro com a origem e o texto como foi mandado */
-  origemHtml(v) { return v ? `<div class="tk-origem"><span class="lbl">${U.icon('chat', 14)} ${U.esc(this.frase(v))}</span>${v.texto ? `<div class="rl-de"><p class="pre">${U.esc(v.texto)}</p></div>` : ''}</div>` : ''; },
+  origemHtml(v) {
+    if (v && v.via === 'gmail') return `<div class="tk-origem"><span class="lbl">${U.icon('mail', 14)} ${U.esc(this.frase(v))}</span>${v.assunto ? `<div class="rl-de"><p>${U.esc(v.assunto)}</p></div>` : ''}${Gmail.linkHtml(v.id)}</div>`;
+    return v ? `<div class="tk-origem"><span class="lbl">${U.icon('chat', 14)} ${U.esc(this.frase(v))}</span>${v.texto ? `<div class="rl-de"><p class="pre">${U.esc(v.texto)}</p></div>` : ''}</div>` : '';
+  },
   estado() { return Caixa.ligada() ? 'Caixa postal ligada' : this.ligada() ? 'Ligada' : 'Desligada'; },
   section(dob) {
     const on = this.ligada();
@@ -9409,6 +9935,7 @@ const App = {
     Drive.auto();
     Fire.init();
     GCal.init();
+    Gmail.init();
     Gravador.init();
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!document.querySelector('.modal-wrap') && ['dashboard', 'tarefas'].includes(this.route)) this.render(); Copias.diaria(); Drive.auto(); Fire.retomar(); } });
     window.addEventListener('online', () => { this.pintarStatus(); Fire.retomar(); });
