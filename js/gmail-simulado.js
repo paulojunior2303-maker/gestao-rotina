@@ -60,5 +60,5 @@ Object.assign(Actions, {
   gmSimLigar() { GmailSimulado.set({ dia: U.today(), mais: 0, semNet: false, vencida: false }); Gmail.setInfo({ sim: true }); return Gmail.ligar(); },
   async gmSimMais() { GmailSimulado.set({ mais: (GmailSimulado.st().mais || 0) + 1 }); await Gmail.sync({ interactive: true }); App.render(); },
   async gmSimNet() { const v = !GmailSimulado.st().semNet; GmailSimulado.set({ semNet: v }); await Gmail.sync({ interactive: true }); App.render(); },
-  async gmSimVence() { GmailSimulado.set({ vencida: true }); await Gmail.sync(); App.render(); UI.toast('Autorização vencida (simulado). Veja como fica em Hoje.'); },
+  async gmSimVence() { GmailSimulado.set({ vencida: true }); await Gmail.sync(); App.render(); UI.toast('Autorização vencida (simulado).'); },
 });
