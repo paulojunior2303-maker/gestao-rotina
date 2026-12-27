@@ -1,6 +1,6 @@
 'use strict';
 /* Configurações: tudo o que não é do dia a dia, num lugar só (abre pela engrenagem do topo). Cada linha diz como está hoje e abre no lugar.
-   Geral · Cópia de segurança · Lembretes · Google Calendar, depois os outros ajustes e, no fim, "Como funciona". */
+   Geral · Cópia de segurança · Lembretes · Google Calendar · Gmail · WhatsApp, depois os outros ajustes e, no fim, "Como funciona". */
 Views.config = {
   title: 'Configurações', icon: 'settings', nav: 'Configurações',
   mount(root) {
@@ -69,6 +69,8 @@ Views.config = {
     ${Reminders.section(dob)}
 
     ${gcal}
+
+    ${Gmail.section(dob)}
 
     ${Cloud.available() ? '' : Externa.section(dob)}
     </div>

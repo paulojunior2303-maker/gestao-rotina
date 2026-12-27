@@ -249,7 +249,7 @@ const Tasks = {
     return [['', c.on ? `Padrão (${q})` : 'Padrão'], ...this.LEMBRETES];
   },
   detalhes(x) {
-    const l = [x.dur ? U.fmtDur(x.dur) : '', x.repeat ? this.repeatLabel(x.repeat, x.repeatDias).toLowerCase() : '', x.lembrete ? 'lembrete' : '', x.responsible || '', x.description || x.notes ? 'observação' : '', x.veio ? 'via Dito' : x.audioId ? 'de um áudio' : ''].filter(Boolean);
+    const l = [x.dur ? U.fmtDur(x.dur) : '', x.repeat ? this.repeatLabel(x.repeat, x.repeatDias).toLowerCase() : '', x.lembrete ? 'lembrete' : '', x.responsible || '', x.description || x.notes ? 'observação' : '', x.veio ? Externa.via(x.veio) : x.audioId ? 'de um áudio' : ''].filter(Boolean);
     return l.length ? `<small>${U.esc(l.join(' · '))}</small>` : '';
   },
   form(x, defaults = {}) {

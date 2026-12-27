@@ -68,7 +68,7 @@ const Occ = {
         <div class="oc-info" data-act="occEdit" data-id="${o.id}">
           <span class="oc-tag">${run ? '<i class="run-dot"></i>resolvendo agora' : 'imprevisto'}</span>
           <strong>${U.esc(o.title)}${H.demo(o)}</strong>
-          <small>${o.createdAt ? 'registrado ' + ha(o.createdAt) : U.fmtShort(o.date) + (o.time ? ' ' + o.time : '')}${o.responsible ? ' · ' + U.esc(o.responsible) : ''}${o.veio ? ' · via Dito' : ''}${sch ? ` · ${sch.start} – ${sch.end}${run && o.scheduled.date === U.today() ? prazo(sch) : ''}` : ''}</small>
+          <small>${o.createdAt ? 'registrado ' + ha(o.createdAt) : U.fmtShort(o.date) + (o.time ? ' ' + o.time : '')}${o.responsible ? ' · ' + U.esc(o.responsible) : ''}${o.veio ? ` · ${Externa.via(o.veio)}` : ''}${sch ? ` · ${sch.start} – ${sch.end}${run && o.scheduled.date === U.today() ? prazo(sch) : ''}` : ''}</small>
         </div>
         <div class="oc-acoes">${run
           ? `<button class="oc-btn ghost" data-act="occStatus" data-id="${o.id}" data-s="pendente" aria-label="Pausar"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg></button><button class="oc-btn ok" data-act="occStatus" data-id="${o.id}" data-s="concluida">${U.icon('check', 16)} Resolvido</button>`

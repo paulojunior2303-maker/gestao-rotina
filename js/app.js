@@ -230,6 +230,7 @@ const App = {
     Drive.auto();
     Fire.init();
     GCal.init();
+    Gmail.init();
     Gravador.init();
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!document.querySelector('.modal-wrap') && ['dashboard', 'tarefas'].includes(this.route)) this.render(); Copias.diaria(); Drive.auto(); Fire.retomar(); } });
     window.addEventListener('online', () => { this.pintarStatus(); Fire.retomar(); });

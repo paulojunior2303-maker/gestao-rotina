@@ -177,16 +177,16 @@ const Pacote = {
     if (i.situacao === 'feito') return [];
     const t = U.today(), x = this.campos(i, g), l = [], am = U.addDays(t, 1);
     if (i.pergunta) l.push({ msg: U.esc(i.pergunta), ops: [...(i.outraData && i.outraData !== i.data ? [[`Mudar para ${Capture.dia(i.outraData)}`, i.outraData]] : []), ...(i.diaIncerto && i.data ? [['Tirar o dia', '']] : [])] });
-    if (!x.dueDate) l.push({ msg: i.hora ? `Falou ${i.hora}, mas não o dia. Que dia?` : i.tipo === 'compromisso' ? 'Não falou o dia. Sem dia, vai como tarefa para a Caixa de entrada.' : 'Não falou o dia: vai para a Caixa de entrada.', ops: [['Hoje', t], ['Amanhã', am]] });
+    if (!x.dueDate) l.push({ msg: i.mail ? 'Sem dia, vai para a Caixa de entrada.' : i.hora ? `Falou ${i.hora}, mas não o dia. Que dia?` : i.tipo === 'compromisso' ? 'Não falou o dia. Sem dia, vai como tarefa para a Caixa de entrada.' : 'Não falou o dia: vai para a Caixa de entrada.', ops: [['Hoje', t], ['Amanhã', am]] });
     else if (x.dueDate < t || (x.dueDate === t && x.dueTime && U.toMin(x.dueTime) < U.nowMin())) l.push({ msg: `${x.dueDate < t ? 'Esse dia' : 'Esse horário'} já passou: entra como atrasada.`, ops: [...(x.dueDate < t ? [['Hoje', t]] : []), ['Amanhã', am]] });
-    else if (i.tipo === 'compromisso' && !x.dueTime) l.push({ msg: 'Não falou o horário.', ops: [] });
+    else if (i.tipo === 'compromisso' && !x.dueTime) l.push({ msg: i.mail ? 'O e-mail não diz o horário.' : 'Não falou o horário.', ops: [] });
     if (i.trechos && !i.trechos.length && !i.meu) l.push({ msg: 'Não achei o trecho exato: confira nos originais.', ops: [] });
     return l;
   },
   itemHtml(i, g) {
     const ids = `data-id="${g.id}" data-it="${i.id}"`, nome = U.esc(i.titulo);
     const tre = (i.trechos || []).map(t => `<q>${U.esc(t.texto)}</q> <small>${U.esc(t.fonte ? this.rotulo(g, t.fonte) : t.rotulo || '')}</small>`);
-    const de = tre.length ? `<div class="rl-de">${tre.slice(0, 4).map(h => `<p>${h}</p>`).join('')}${tre.length > 4 ? `<details><summary>e mais ${U.plural(tre.length - 4, 'trecho')}</summary>${tre.slice(4).map(h => `<p>${h}</p>`).join('')}</details>` : ''}</div>` : '';
+    const de = (tre.length ? `<div class="rl-de">${tre.slice(0, 4).map(h => `<p>${h}</p>`).join('')}${tre.length > 4 ? `<details><summary>e mais ${U.plural(tre.length - 4, 'trecho')}</summary>${tre.slice(4).map(h => `<p>${h}</p>`).join('')}</details>` : ''}</div>` : '') + (i.mail ? Gmail.deHtml(i) : '');
     const cab = (extra = '') => `<strong>${nome}</strong><small>${extra}${this.TIPOS[i.aplicado ? i.aplicado.kind : this.tipoFinal(i, g)] || 'Tarefa'} · ${this.quando(i, g)}${i.responsavel ? ' · ' + U.esc(i.responsavel) : g.itens.some(o => o.responsavel) && i.situacao !== 'feito' ? ' · com você' : ''}</small>${i.observacao ? `<small class="rl-obs">Observação: ${U.esc(i.observacao)}</small>` : ''}`;
     if (i.aplicado) return `<li class="rl-it done"><div class="rl-main">${cab(`${U.icon('check', 13)} anotado ${this.FEITO[i.aplicado.kind] || ''} · `)}</div>${de}<div class="rl-ac"><button class="btn sm ghost" data-act="pcVoltar" ${ids} aria-label="Desfazer: ${nome}">Desfazer este</button></div></li>`;
     if (i.fora) return `<li class="rl-it off"><div class="rl-main"><s>${nome}</s><small>descartado</small></div><div class="rl-ac"><button class="btn sm ghost" data-act="pcFora" ${ids} aria-label="Trazer de volta: ${nome}">Trazer de volta</button></div></li>`;
@@ -212,31 +212,35 @@ const Pacote = {
       const feito = i.situacao === 'feito', id = U.uid(), x = this.campos(i, g), kind = this.tipoFinal(i, g), resp = i.responsavel || '';
       // Nada do que foi dito se perde: o que não tem campo próprio vai para a observação
       const obs = [i.observacao, i.hora && !x.dueDate && kind !== 'imprevisto' && !feito ? `Horário falado: ${i.hora}, sem dizer o dia.` : '', kind === 'compromisso' && i.duracao ? `Duração: ${U.fmtDur(i.duracao)}.` : ''].filter(Boolean).join('\n');
-      const liga = { audioId: g.id, audioItem: i.id, ...(g.veio ? { veio: Externa.marca(g.veio) } : {}) };
+      const liga = g.mail ? { veio: Gmail.veio(i) } : { audioId: g.id, audioItem: i.id, ...(g.veio ? { veio: Externa.marca(g.veio) } : {}) };
       if (kind === 'tarefa') S.tasks.push({ id, title: i.titulo, description: obs, category: g.tipo === 'feedback' ? 'equipe' : 'administrativo', priority: 'media', status: feito ? 'concluida' : 'pendente', responsible: resp, createdAt: now, completedAt: feito ? now : null, startDate: t, notes: '', ...(feito ? { dueDate: i.data || g.date, dueTime: '', dur: 0, repeat: '' } : x), ...liga });
       else if (kind === 'imprevisto') S.occurrences.push({ id, createdAt: now, scheduled: null, title: i.titulo, description: obs, priority: 'alta', status: feito ? 'concluida' : 'pendente', ...(feito ? { resolvedAt: now } : {}), date: feito ? (i.data || g.date) : g.date, time: i.hora || '', dueDate: feito ? '' : (i.data || ''), dueTime: '', responsible: resp, notes: '', ...liga });
       else S.events.push({ id, title: i.titulo, date: x.dueDate || i.data || g.date, time: i.hora || '', pautas: [], notes: obs, ...(resp ? { participantes: resp } : {}), ...liga });
       i.aplicado = { kind, id, date: kind === 'imprevisto' ? g.date : x.dueDate || (feito ? i.data || g.date : '') };
     });
+    if (g.mail) Gmail.decidir(itens);
   },
   /* Tira do app o que saiu destes itens (com as próximas ocorrências das repetidas). Os originais ficam e os itens voltam para a revisão */
   desfazer(g, itens) {
-    const ids = new Set(itens.filter(i => i.aplicado).flatMap(i => [i.id, i.aplicado.id])), fica = x => !(ids.has(x.id) || (x.audioId === g.id && ids.has(x.audioItem)));
+    const ids = new Set(itens.filter(i => i.aplicado).flatMap(i => [i.id, i.aplicado.id])), fica = x => !(ids.has(x.id) || (x.audioId === g.id && ids.has(x.audioItem)) || (g.mail && x.veio && ids.has(x.veio.item)));
     const saiu = S.occurrences.filter(o => !fica(o));
     S.tasks = S.tasks.filter(fica); S.events = S.events.filter(fica); S.occurrences = S.occurrences.filter(fica);
     saiu.forEach(o => { const d = o.scheduled && S.days[o.scheduled.date]; if (d) S.days[o.scheduled.date] = d.filter(b => b.id !== o.scheduled.blockId); });
     itens.forEach(i => { delete i.aplicado; });
+    if (g.mail) Gmail.devolver(itens);
   },
   /* Aprovou: diz onde ficou, com Desfazer; "Ver" leva ao lugar certo */
   aviso(g, itens) {
     const ids = itens.map(i => i.id), n = ids.length, um = itens[0], d = itens.map(i => i.aplicado.kind === 'tarefa' ? i.aplicado.date : i.aplicado.date || U.today()), todosSem = d.every(k => !k);
     const msg = n === 1 ? `Anotado: “${um.titulo}”. ${um.situacao === 'feito' ? 'Registrado como feito.' : um.aplicado.kind === 'imprevisto' ? 'Está nos imprevistos, em Hoje.' : d[0] ? `Fica para ${Capture.onde({ dueDate: d[0], dueTime: um.hora })}.` : 'Está na Caixa de entrada.'}`
       : `${n} itens anotados${todosSem ? ' na Caixa de entrada' : ''}.`;
-    UI.toast(msg, 'ok', { label: n === 1 ? 'Desfazer' : 'Desfazer pacote', feito: `Desfeito: ${n === 1 ? `“${um.titulo}” voltou` : `${n} itens voltaram`} para a revisão.`, onClick: () => { const h = Gravador.find(g.id); if (h) { Pacote.desfazer(h, h.itens.filter(i => ids.includes(i.id))); Pacote.salvar(); if (h.voz) Voz.janela(h.id); } } },
+    UI.toast(msg, 'ok', { label: n === 1 ? 'Desfazer' : 'Desfazer pacote', feito: `Desfeito: ${n === 1 ? `“${um.titulo}” voltou` : `${n} itens voltaram`} para a revisão.`, onClick: () => { const h = Pacote.de(g.id); if (h) { Pacote.desfazer(h, h.itens.filter(i => ids.includes(i.id))); Pacote.salvar(); if (h.voz) Voz.janela(h.id); } } },
       [{ label: 'Ver', on: false, onClick: () => { const k = d.filter(Boolean).sort().find(x => x >= U.today()) || ''; if (um.aplicado && um.aplicado.kind === 'imprevisto' && n === 1) App.go('dashboard'); else if (todosSem) Actions.tkSemData({}); else Agenda.abrir(k || U.today()); } }]);
   },
-  salvar() { commit(); Voz.paint(); },
-  achar(id, it) { const g = Gravador.find(id); return g ? [g, (g.itens || []).find(i => i.id === it)] : []; },
+  salvar() { commit(); Voz.paint(); Gmail.mudou(); },
+  /* A gravação de onde saíram os itens; 'gmail' = as propostas dos e-mails (js/gmail.js), que não são gravação */
+  de(id) { return id === 'gmail' ? Gmail.g() : Gravador.find(id); },
+  achar(id, it) { const g = this.de(id); return g ? [g, (g.itens || []).find(i => i.id === it)] : []; },
 
   editar(g, i) {
     const x = this.campos(i, g);
@@ -309,7 +313,7 @@ Object.assign(Actions, {
   pcTudo({ id }) { const g = Gravador.find(id); if (!g) return; const l = Pacote.marcados(g); if (!l.length) return; Pacote.aprovar(g, l); Pacote.salvar(); Pacote.aviso(g, l); },
   pcAprovar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; Pacote.aprovar(g, [i]); Pacote.salvar(); Pacote.aviso(g, [i]); },
   pcEditar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (i && !i.aplicado) Pacote.editar(g, i); },
-  pcFora({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; i.fora = !i.fora; Pacote.salvar(); if (Gravador.pedido(g) && i.fora && !Pacote.pendentes(g).length) UI.toast('Descartado. O áudio continua em Gravações.', 'ok', { label: 'Trazer de volta', onClick: () => { Actions.pcFora({ id, it }); Voz.janela(id); } }); },
+  pcFora({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; i.fora = !i.fora; if (g.mail) { Gmail[i.fora ? 'decidir' : 'devolver']([i]); Pacote.salvar(); return UI.toast(i.fora ? 'Descartado. Este e-mail não volta a aparecer.' : 'De volta para a revisão.', 'ok', i.fora ? { label: 'Desfazer descarte', feito: 'De volta para a revisão.', onClick: () => { const [h, j] = Pacote.achar(id, it); if (j) { j.fora = false; Gmail.devolver([j]); Pacote.salvar(); if (h && !Gmail.m) Gmail.janela(); } } } : undefined); } Pacote.salvar(); if (Gravador.pedido(g) && i.fora && !Pacote.pendentes(g).length) UI.toast('Descartado. O áudio continua em Gravações.', 'ok', { label: 'Trazer de volta', onClick: () => { Actions.pcFora({ id, it }); Voz.janela(id); } }); },
   pcDia({ id, it, d }) { const [, i] = Pacote.achar(id, it); if (!i || i.aplicado) return; Object.assign(i, { data: d, pergunta: '', outraData: '', diaIncerto: false }); Pacote.salvar(); },
   pcVoltar({ id, it }) { const [g, i] = Pacote.achar(id, it); if (!i || !i.aplicado) return; Pacote.desfazer(g, [i]); Pacote.salvar(); UI.toast(`Desfeito: “${i.titulo}” voltou para a revisão.`); },
   pcDesfazer({ id }) {

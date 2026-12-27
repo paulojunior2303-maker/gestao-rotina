@@ -1630,3 +1630,14 @@ input::placeholder, textarea::placeholder { padding-left: 4px; text-indent: 0; }
 .cx-sec h4 { margin: 0 0 4px; }
 .cx-sim { margin-top: 14px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); }
 .cx-sim p { margin: 0 0 8px; }
+
+/* Gmail (js/gmail.js): propostas a partir dos e-mails */
+.gm-de { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.gm-de small .ic { vertical-align: -2px; color: var(--accent); }
+.gm-de summary, .gm-viu > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--accent); }
+.gm-de p { margin: 0 0 6px; }
+.gm-de .pre { max-height: 260px; overflow: auto; padding: 10px 12px; border-radius: 11px; background: var(--surface-2); }
+.gm-de .link { display: inline-flex; align-items: center; min-height: 44px; }
+.gm-regras { margin: 0 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.gm-fonte { margin-top: 14px; }
+.gm-rev .rl-ac .btn.sm { min-height: 44px; }

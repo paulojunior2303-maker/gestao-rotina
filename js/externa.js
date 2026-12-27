@@ -8,14 +8,15 @@
    e a pessoa toca em Salvar. Pilha, foto e áudio passam ainda pela leitura e pela revisão de sempre.
    veio = { via, id, em, texto }: vai na tarefa (ou compromisso, imprevisto, feedback) e na gravação; diz de onde veio e guarda o original. */
 const Externa = {
-  VIA: { dito: 'WhatsApp via Dito' },
+  VIA: { dito: 'WhatsApp via Dito', gmail: 'Gmail' },
   MAX_TEXTO: 4000, MAX_ITENS: 20, MAX_ARQ: 25 * 1024 * 1024,
 
   /* Ligada por padrão: não usa conta nem permissão e nada entra sem um toque em Salvar */
   ligada() { return S.settings.capturaExterna !== false; },
   nome(v) { return this.VIA[v && v.via] || 'fora do app'; },
   /* "Veio do WhatsApp via Dito, mandado em 25/12 às 21:40" */
-  frase(v) { const r = this.ref(v); return `Veio do ${this.nome(v)}${r ? `, mandado ${r.dia === U.today() ? 'hoje' : 'em ' + U.fmtShort(r.dia)} às ${U.fromMin(r.min)}` : ''}`; },
+  frase(v) { const r = this.ref(v); if (v.via === 'gmail') return `Veio do Gmail${v.de ? `, de ${v.de}` : ''}${r ? `, ${r.dia === U.today() ? 'hoje' : 'em ' + U.fmtShort(r.dia)} às ${U.fromMin(r.min)}` : ''}`; return `Veio do ${this.nome(v)}${r ? `, mandado ${r.dia === U.today() ? 'hoje' : 'em ' + U.fmtShort(r.dia)} às ${U.fromMin(r.min)}` : ''}`; },
+  via(v) { return v.via === 'gmail' ? 'do Gmail' : 'via Dito'; },
   /* Dia e minuto do envio: "amanhã" é contado a partir dele, não de quando o link foi aberto */
   ref(v) { const d = v && v.em ? new Date(v.em) : null; return d && !isNaN(d) ? { dia: U.key(d), min: d.getHours() * 60 + d.getMinutes() } : null; },
   marca(v, texto) { return { via: v.via, ...(v.id ? { id: v.id } : {}), ...(v.em ? { em: v.em } : {}), ...(texto ? { texto: String(texto).slice(0, this.MAX_TEXTO) } : {}) }; },
@@ -88,9 +89,12 @@ const Externa = {
   },
 
   /* ---------- Telas ---------- */
-  selo(x) { return x.veio ? `<span class="tk-veio">${U.icon('chat', 13)} via Dito</span>` : ''; },
+  selo(x) { return x.veio ? `<span class="tk-veio">${U.icon(x.veio.via === 'gmail' ? 'mail' : 'chat', 13)} ${this.via(x.veio)}</span>` : ''; },
   /* Quadro com a origem e o texto como foi mandado */
-  origemHtml(v) { return v ? `<div class="tk-origem"><span class="lbl">${U.icon('chat', 14)} ${U.esc(this.frase(v))}</span>${v.texto ? `<div class="rl-de"><p class="pre">${U.esc(v.texto)}</p></div>` : ''}</div>` : ''; },
+  origemHtml(v) {
+    if (v && v.via === 'gmail') return `<div class="tk-origem"><span class="lbl">${U.icon('mail', 14)} ${U.esc(this.frase(v))}</span>${v.assunto ? `<div class="rl-de"><p>${U.esc(v.assunto)}</p></div>` : ''}${Gmail.linkHtml(v.id)}</div>`;
+    return v ? `<div class="tk-origem"><span class="lbl">${U.icon('chat', 14)} ${U.esc(this.frase(v))}</span>${v.texto ? `<div class="rl-de"><p class="pre">${U.esc(v.texto)}</p></div>` : ''}</div>` : '';
+  },
   estado() { return Caixa.ligada() ? 'Caixa postal ligada' : this.ligada() ? 'Ligada' : 'Desligada'; },
   section(dob) {
     const on = this.ligada();
